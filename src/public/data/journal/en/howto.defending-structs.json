@@ -1,0 +1,54 @@
+{
+  "id": "howto.defending-structs",
+  "title": "Defending Structs",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "Fleet Structs can be assigned to Defend allied Fleet or Planetary Structs. Defending serves two purposes:"
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/defender-counter-35.png",
+      "width": 32,
+      "text": "A Defender will attempt a pre-emptive **Counter-Attack** when the unit they are defending is targeted by an enemy Struct."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/defender-block-36.png",
+      "width": 32,
+      "text": "If the pre-emptive strike fails to destroy the aggressor, a Defender will attempt to **Block** the incoming attack, absorbing the DMG themselves. Note: Defenders can only Block DMG for units that share the same Battleground."
+    },
+    {
+      "type": "p",
+      "text": "You can use the Defend ability to protect critical Structs and even stack multiple Counter-Attacks. Click on a Struct to see which unit it is defending, and which units are defending it."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/defended.png",
+      "width": 32,
+      "text": "Indicates a Struct is being defended."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/defender.png",
+      "width": 32,
+      "text": "Indicates a Struct is defending another unit."
+    },
+    {
+      "type": "p",
+      "text": "Example: Your Tank and Pursuit Fighter are defending your SAM Launcher against an attack from an enemy Stealth Bomber."
+    },
+    {
+      "type": "p",
+      "text": "The defending Pursuit Fighter launches a pre-emptive Counter-Attack against the enemy Bomber, dealimg 1 DMG. However, your Tank does not Counter-Attack, as it cannot attack Air units like the Stealth Bomber."
+    },
+    {
+      "type": "p",
+      "text": "The attacking Bomber survives the pre-emptive strike, and launches its attack against your SAM. However, your Tank is able to block the incoming DMG, as it shares the same Battleground as the SAM Launcher."
+    },
+    {
+      "type": "p",
+      "text": "Finally, the SAM Launcher fires it's own Counter-Attack, dealing an additional 1 DMG to the enemy Stealth Bomber."
+    }
+  ]
+}

@@ -1,0 +1,238 @@
+#!/usr/bin/env node
+/**
+ * One-off import of the public Codex (https://playstructs.com/codex and
+ * /codex-lore) into the game's Journal content files.
+ *
+ * Writes, relative to the repository root:
+ *   src/public/data/journal/en/<id>.json    one file per entry
+ *   src/public/data/journal/en/index.json   id => title, in site order, with sections
+ *   src/public/img/journal/<name>           every image an entry uses
+ *
+ * Ids are howto.<slug> for /how-to-play/<slug> and codex.<slug> for
+ * /lore-entries/<slug>. After the import the JSON files are the source of truth:
+ * edit them, not the site. Re-running overwrites them, so review the diff.
+ *
+ * Usage: node tools/journal/import-codex.cjs [--dry-run]
+ * Needs Node 22+ (global fetch). No dependencies.
+ */
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const SITE = 'https://playstructs.com';
+const LISTS = [
+  {list: 'howto', path: '/codex', entryPrefix: '/how-to-play/', idPrefix: 'howto.'},
+  {list: 'codex', path: '/codex-lore', entryPrefix: '/lore-entries/', idPrefix: 'codex.'},
+];
+const ROOT = path.resolve(__dirname, '..', '..');
+const DATA_DIR = path.join(ROOT, 'src/public/data/journal/en');
+const IMAGE_DIR = path.join(ROOT, 'src/public/img/journal');
+const IMAGE_URL_PREFIX = '/img/journal/';
+const DRY_RUN = process.argv.includes('--dry-run');
+
+const ENTITIES = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'"};
+
+function decodeEntities(text) {
+  return text
+    .replace(/&#x([0-9a-f]+);/gi, (match, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#([0-9]+);/g, (match, dec) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&([a-z0-9#]+);/gi, (match, name) => ENTITIES[name.toLowerCase()] ?? match);
+}
+
+/** Rich-text HTML of one paragraph to Journal markup: <strong> becomes **…**, <br> a newline. */
+function paragraphText(html) {
+  const text = decodeEntities(
+    html
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/?(strong|b)>/gi, '**')
+      .replace(/<[^>]+>/g, '')
+  )
+    .replace(/\u200d/g, '')
+    .replace(/\*\*(\s*)\*\*/g, '$1')
+    // The site's bold spans sometimes include the space or line break after them.
+    .replace(/\*\*(\s*)([^*]*?\S)(\s*)\*\*/g, '$1**$2**$3')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{2,}/g, '\n')
+    .trim();
+  return text;
+}
+
+async function fetchText(url) {
+  const response = await fetch(url, {headers: {'User-Agent': 'structs-journal-import'}});
+  if (!response.ok) {
+    throw new Error(`${url}: HTTP ${response.status}`);
+  }
+  return response.text();
+}
+
+/** Sections and entry links of one index page, in page order. */
+function parseIndex(html, {entryPrefix}) {
+  const sections = [];
+  const pattern = new RegExp(`class="category-label">([^<]+)<|href="(${entryPrefix.replace(/\//g, '\\/')}[a-z0-9-]+)"`, 'g');
+  for (const match of html.matchAll(pattern)) {
+    if (match[1]) {
+      sections.push({title: decodeEntities(match[1]).trim(), slugs: []});
+    } else if (sections.length > 0) {
+      const slug = match[2].slice(entryPrefix.length);
+      if (!sections.at(-1).slugs.includes(slug)) {
+        sections.at(-1).slugs.push(slug);
+      }
+    }
+  }
+  return sections;
+}
+
+/** Title and content blocks of one entry page. */
+function parseEntry(html) {
+  const title = decodeEntities((html.match(/class="codex-title">([^<]*)</) || [])[1] || '').trim();
+  const richStart = html.indexOf('codex-rich-text w-richtext');
+  if (!title || richStart === -1) {
+    throw new Error('entry page has no title or rich text');
+  }
+  const body = html.slice(html.indexOf('>', richStart) + 1);
+  const end = body.search(/<\/div><\/div><\/div><\/div>/);
+  const rich = end === -1 ? body : body.slice(0, end);
+
+  // Figures stay raw here; finishBlocks() decides icon row or image once the
+  // image's size is known.
+  const blocks = [];
+  for (const match of rich.matchAll(/<figure([^>]*)>.*?<img[^>]*src="([^"]+)"[^>]*>.*?<\/figure>|<p>(.*?)<\/p>/gs)) {
+    if (match[2]) {
+      const maxWidth = (match[1].match(/max-width:\s*([0-9]+)px/) || [])[1];
+      blocks.push({type: 'figure', src: match[2], floated: /floatleft/.test(match[1]), maxWidth: maxWidth ? Number(maxWidth) : null});
+      continue;
+    }
+    const text = paragraphText(match[3]);
+    if (text) {
+      blocks.push({type: 'p', text});
+    }
+  }
+  return {title, blocks};
+}
+
+/** Pixel size of a PNG from its IHDR header. */
+function pngSize(buffer) {
+  if (!buffer || buffer.length < 24 || buffer.toString('ascii', 12, 16) !== 'IHDR') {
+    return null;
+  }
+  return {width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20)};
+}
+
+/** Widest image the site floats beside text that still reads as an icon. */
+const ICON_MAX_WIDTH = 72;
+
+/**
+ * A small floated figure and the paragraph after it become an icon row, shown at
+ * the width the site gives it (its max-width, else its own width). Anything
+ * larger is a standalone image above its paragraph.
+ */
+function finishBlocks(raw, sizeOf) {
+  const blocks = [];
+  for (let i = 0; i < raw.length; i++) {
+    const block = raw[i];
+    if (block.type !== 'figure') {
+      blocks.push(block);
+      continue;
+    }
+    const size = sizeOf(block.src);
+    const width = block.maxWidth ?? size?.width ?? ICON_MAX_WIDTH;
+    const next = raw[i + 1];
+    if (block.floated && width <= ICON_MAX_WIDTH && next?.type === 'p') {
+      blocks.push({type: 'icon-row', icon: block.src, width, text: next.text});
+      i++;
+    } else {
+      blocks.push({type: 'image', src: block.src, width: size?.width ?? width, alt: ''});
+    }
+  }
+  return blocks;
+}
+
+/** CDN file name without Webflow's hash prefix: ".../69ab39d4..._Alpha%20Ore.png" -> "alpha-ore.png". */
+function imageName(url) {
+  const file = decodeURIComponent(url.split('/').pop().split('?')[0]);
+  return file.replace(/^[0-9a-f]{24}_/, '').toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9.-]/g, '');
+}
+
+async function main() {
+  const index = {lists: {}, titles: {}};
+  const entries = [];
+  const images = new Map();
+
+  for (const list of LISTS) {
+    const sections = parseIndex(await fetchText(SITE + list.path), list);
+    index.lists[list.list] = sections.map(section => ({
+      title: section.title,
+      ids: section.slugs.map(slug => list.idPrefix + slug),
+    }));
+    for (const section of sections) {
+      for (const slug of section.slugs) {
+        entries.push({id: list.idPrefix + slug, url: SITE + list.entryPrefix + slug});
+      }
+    }
+  }
+
+  const downloads = new Map();
+  for (const entry of entries) {
+    const {title, blocks: raw} = parseEntry(await fetchText(entry.url));
+    for (const block of raw) {
+      if (block.type === 'figure' && !downloads.has(block.src)) {
+        const response = await fetch(block.src);
+        if (!response.ok) {
+          throw new Error(`${block.src}: HTTP ${response.status}`);
+        }
+        downloads.set(block.src, Buffer.from(await response.arrayBuffer()));
+      }
+    }
+    const blocks = finishBlocks(raw, src => pngSize(downloads.get(src)));
+    for (const block of blocks) {
+      for (const key of ['icon', 'src']) {
+        if (block[key]) {
+          const remote = block[key];
+          let name = images.get(remote) ?? imageName(remote);
+          if ([...images.entries()].some(([url, other]) => other === name && url !== remote)) {
+            name = name.replace(/(\.[a-z0-9]+)$/, `-${images.size}$1`);
+          }
+          images.set(remote, name);
+          block[key] = IMAGE_URL_PREFIX + name;
+        }
+      }
+    }
+    entry.title = title;
+    entry.blocks = blocks;
+    index.titles[entry.id] = title;
+    console.log(`${entry.id}: ${title} (${blocks.length} blocks)`);
+  }
+
+  if (DRY_RUN) {
+    console.log(`\n${entries.length} entries, ${images.size} images (dry run, nothing written)`);
+    return;
+  }
+
+  fs.mkdirSync(DATA_DIR, {recursive: true});
+  fs.mkdirSync(IMAGE_DIR, {recursive: true});
+  for (const entry of entries) {
+    const file = {id: entry.id, title: entry.title, blocks: entry.blocks};
+    fs.writeFileSync(path.join(DATA_DIR, `${entry.id}.json`), JSON.stringify(file, null, 2) + '\n');
+  }
+  // Entries written for the game (not on the site) keep their titles across re-imports.
+  const indexFile = path.join(DATA_DIR, 'index.json');
+  if (fs.existsSync(indexFile)) {
+    const previous = JSON.parse(fs.readFileSync(indexFile, 'utf8')).titles ?? {};
+    for (const [id, title] of Object.entries(previous)) {
+      index.titles[id] ??= title;
+    }
+  }
+  fs.writeFileSync(indexFile, JSON.stringify(index, null, 2) + '\n');
+
+  for (const [url, name] of images) {
+    fs.writeFileSync(path.join(IMAGE_DIR, name), downloads.get(url));
+  }
+
+  console.log(`\nWrote ${entries.length} entries and ${images.size} images.`);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

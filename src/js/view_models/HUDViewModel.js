@@ -127,6 +127,7 @@ export class HUDViewModel extends AbstractViewModel {
       const allowedControllers = [
         'Fleet',
         'Guild',
+        'Journal',
         'Account',
       ];
       if (!allowedControllers.includes(MenuPage.router.currentController)) {

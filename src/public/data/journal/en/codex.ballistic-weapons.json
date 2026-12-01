@@ -1,0 +1,18 @@
+{
+  "id": "codex.ballistic-weapons",
+  "title": "Ballistic Weapons",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "Ballistic Weapons utilize mass accelerators to propel metal slugs at targets, with modern accelerators able to achieve incredible projectile speeds and, consequently, devastating impacts."
+    },
+    {
+      "type": "p",
+      "text": "In terrestrial engagements, ballistic weaponry remains limited by practical considerations, such as gravity, atmosphere, and the ability to withstand recoil. Conversely, in space-based combat, larger-scale ships such as the CT-C \"Cataclysm\" Battleship are able to withstand an incredible amount of recoil, allowing projectiles to be accelerated to a meaningful fraction of the speed of light, while the absence of gravity permits slugs to travel accurately across vast distances."
+    },
+    {
+      "type": "p",
+      "text": "The efficacy of mass accelerator weapons in space-based warfare depends largely on the maneuverability of the enemy vessel compared to the travel time of in-flight projectiles. For this reason, military vessels typically combine an array of both ballistic and self-guided \"Smart\" munitions, allowing them to adapt to battlefield demands."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "codex.structs-military",
+  "title": "Military",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "In addition to their role as the de facto mining labour force of the galaxy, Structs have also become a popular private military force. With a prevailing reputation for honouring their contracts, even in the face of internal conflicts, many species prefer to contract factions within the Structs Conglomerate to perform any defensive or military operations—rather than risking the lives of their own citizens."
+    }
+  ]
+}

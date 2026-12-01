@@ -1,0 +1,38 @@
+{
+  "id": "howto.action-bar",
+  "title": "Action Bar",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "You can learn more about a tile or Struct, as well as issue commands, via the **Action Bar**. Select a tile to expand the Action Bar."
+    },
+    {
+      "type": "image",
+      "src": "/img/journal/action-bar.png",
+      "width": 592,
+      "alt": ""
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/defensive-button.png",
+      "width": 44,
+      "text": "**Action Buttons** allow you to deploy or command Structs. Press-and-hold any button to reveal information about that action or ability."
+    },
+    {
+      "type": "image",
+      "src": "/img/journal/properties-screen.png",
+      "width": 176,
+      "alt": ""
+    },
+    {
+      "type": "p",
+      "text": "The **Property Screen** displays information about a Struct, such as it's status or passive abilities. Press-and-hold an icon to reveal information about it."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/power-switch.png",
+      "width": 36,
+      "text": "The **Power Switch** activates or deactivates a Struct. Deactivated Structs do not consume Energy."
+    }
+  ]
+}

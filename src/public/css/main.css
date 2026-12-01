@@ -1630,6 +1630,209 @@ img.glitch-logo {
   gap: var(--spacing-xl);
 }
 
+/* ---- Journal (Figma 12747:566451, 12763:568488, 12763:569486, 12806:878654, 12806:598513) ---- */
+
+.journal-index-row {
+  text-decoration: none;
+}
+
+/*
+ * Figma draws these 1px strokes inside the box, so they add no size: rows are
+ * 48px (64px on the Journal menu) with 8px/16px padding measured from the
+ * outer edge. An inset outline does the same; a border would add 2px.
+ */
+#menu-page-template-content .journal-index-row,
+#menu-page-template-content .journal-row,
+#menu-page-template-content .journal-box,
+#menu-page-template-content .journal-data {
+  border: none;
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+
+.journal-index-row-body {
+  display: flex;
+  min-width: 1px;
+  flex: 1 0 0;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: space-between;
+}
+
+.journal-index-label {
+  display: flex;
+  align-items: center;
+  color: var(--text-body);
+}
+
+.journal-unread {
+  color: var(--text-accent);
+}
+
+.journal-chevron {
+  display: flex;
+  padding: var(--spacing-md);
+  align-items: center;
+}
+
+.journal-list,
+.journal-entry {
+  display: flex;
+  width: 100%;
+  /* The menu body centres text; the Journal reads left-aligned, as in Figma. */
+  text-align: left;
+  padding: var(--spacing-xl);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--spacing-xl);
+}
+
+.journal-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.journal-row,
+a.journal-row:link,
+a.journal-row:visited {
+  display: flex;
+  width: 100%;
+  margin-bottom: -1px;
+  padding: var(--spacing-md) var(--spacing-md) var(--spacing-md) var(--spacing-xl);
+  border: 1px solid var(--border);
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 12px var(--spacing-xl);
+
+  text-decoration: none;
+}
+
+.journal-row:last-child {
+  margin-bottom: 0;
+}
+
+.journal-row-new {
+  color: var(--text-player-primary);
+}
+
+.journal-row-title {
+  min-width: 1px;
+  flex: 1 0 0;
+  overflow: hidden;
+  color: var(--text-body);
+  text-overflow: ellipsis;
+}
+
+.journal-entry-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-xl);
+}
+
+.journal-entry-title {
+  min-width: 1px;
+  margin: 0;
+  flex: 1 0 0;
+  color: var(--text-body);
+}
+
+.journal-box,
+.journal-data {
+  display: flex;
+  width: 100%;
+  padding: var(--spacing-xl);
+  border: 1px solid var(--border);
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: stretch;
+  color: var(--text-body);
+}
+
+/* Codex paragraphs are separated by one empty 20px line; How to Play blocks by 24px. */
+.journal-box-basic {
+  gap: 20px;
+}
+
+.journal-box-howto {
+  gap: var(--spacing-xxl);
+}
+
+.journal-box p {
+  margin: 0;
+}
+
+.journal-icon-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-xxl);
+}
+
+.journal-icon-row-icon {
+  display: flex;
+  min-width: 32px;
+  justify-content: center;
+}
+
+.journal-icon-row-icon img,
+.journal-image {
+  max-width: 100%;
+  image-rendering: pixelated;
+}
+
+.journal-icon-row p {
+  min-width: 1px;
+  flex: 1 0 0;
+}
+
+.journal-unit-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.journal-unit-still {
+  --tile-width: 128px;
+  --tile-height: 128px;
+
+  width: 128px;
+  height: 128px;
+}
+
+.journal-unit-titles {
+  display: flex;
+  min-width: 1px;
+  padding: var(--spacing-md) 0;
+  flex: 1 0 0;
+  flex-direction: column;
+  gap: var(--spacing-md);
+}
+
+.journal-unit-subtitle {
+  color: var(--text-accent);
+}
+
+.journal-data {
+  padding: var(--spacing-md) var(--spacing-xl);
+}
+
+.journal-data-row {
+  display: flex;
+  min-height: 36px;
+  padding: var(--spacing-xs) 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.journal-data-label {
+  min-width: 80px;
+  color: var(--text-hint);
+}
+
 .menu-index-btn {
   display: flex;
   padding: var(--spacing-xl);

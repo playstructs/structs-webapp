@@ -33,6 +33,8 @@ import {DestroyedStructManager} from "./managers/DestroyedStructManager";
 import {NotificationDialogue} from "./framework/NotificationDialogue";
 import {MapDialogue} from "./framework/MapDialogue";
 import {Ticker} from "./framework/Ticker";
+import {ObjectiveServices} from "./objectives/ObjectiveServices";
+import {JournalController} from "./controllers/JournalController";
 import {TickerFeed} from "./view_models/components/hud/TickerFeed";
 import {HUD_IDS} from "./constants/HUDConstants";
 import {DialogueKeyboardControls} from "./framework/DialogueKeyboardControls";
@@ -255,6 +257,14 @@ MenuPage.router.registerController(accountController);
 MenuPage.router.registerController(genericController);
 MenuPage.router.registerController(guildController);
 MenuPage.router.registerController(fleetController);
+
+// The Performance Review's state and the Journal. Off in the tutorial and for
+// spectators, whose sessions are not a real player's.
+const objectiveServices = new ObjectiveServices(gameState, guildAPI);
+if (!offlineMode) {
+  objectiveServices.init();
+}
+MenuPage.router.registerController(new JournalController(gameState, objectiveServices));
 MenuPage.initListeners();
 MenuPage.sui.cheatsheet.setContentBuilder(new CheatsheetContentBuilder(gameState));
 global.menuPage = MenuPage;

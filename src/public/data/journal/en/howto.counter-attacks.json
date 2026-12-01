@@ -1,0 +1,50 @@
+{
+  "id": "howto.counter-attacks",
+  "title": "Counter-Attacks",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "Many Structs have the ability to respond to enemy attacks with a **Counter-Attack**."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/counter-indicator.png",
+      "width": 48,
+      "text": "A Struct with the Counter-Attack Ability will automatically attempt to **Counter-Attack** when targeted by an enemy."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/land-30.png",
+      "width": 36,
+      "text": "Counter-Attacks are limited by what **Battlegrounds** they can target. Review a Struct’s abilities in to understand which Battlegrounds it can launch Counter-Attacks against."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/defender-block.png",
+      "width": 48,
+      "text": "Defenders **cannot Block** DMG from Counter-Attacks. Counter-Attack DMG is always dealt to the Struct that triggered the Counter-Attack."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/defender-counter.png",
+      "width": 48,
+      "text": "**Defenders** will launch Counter-Attacks, if they are able, on behalf of the Structs they are defending."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/adv.-counterattack.png",
+      "width": 36,
+      "text": "Some Structs have specialized Counter-Attack abilities, such as **Adv. Counter-Attack**. Review the abilities of each Struct to understand their capabilities."
+    },
+    {
+      "type": "image",
+      "src": "/img/journal/counter-example.png",
+      "width": 256,
+      "alt": ""
+    },
+    {
+      "type": "p",
+      "text": "Example: An enemy SAM Launcher attacks the player’s Stealth Bomber, which possesses the Counter-Attack ability. In response, the player’s Stealth Bomber automatically launches a Counter-Attack, striking the enemy SAM Launcher for 1 DMG."
+    }
+  ]
+}

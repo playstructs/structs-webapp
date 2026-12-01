@@ -1,0 +1,36 @@
+{
+  "id": "howto.weapon-types",
+  "title": "Weapon Types",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "Struct weaponry comes in two types:"
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/ballistic-weapon.png",
+      "width": 24,
+      "text": "**Ballistic Weapons**"
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/smart-weapon.png",
+      "width": 24,
+      "text": "**Smart Weapons**"
+    },
+    {
+      "type": "p",
+      "text": "Some Structs have **Defensive Abilities** that can defeat certain types of attacks. Pay attention to Weapon Types to avoid costly mistakes."
+    },
+    {
+      "type": "image",
+      "src": "/img/journal/signal-jamming-example.png",
+      "width": 256,
+      "alt": ""
+    },
+    {
+      "type": "p",
+      "text": "Example: You attack an enemy Battleship with a **Smart Weapon.** The enemy Battleship successfully defends using the **Signal Jamming** ability, avoiding damage."
+    }
+  ]
+}

@@ -28,6 +28,7 @@ import {RichTextTest} from "./RichTextTest";
 import {MapDialogueTest} from "./MapDialogueTest";
 import {ObjectivesFoundationTest} from "./ObjectivesFoundationTest";
 import {TickerTest} from "./TickerTest";
+import {JournalTest} from "./JournalTest";
 
 (new NumberFormatterTest()).run();
 (new PermissionManagerTest()).run();
@@ -58,5 +59,6 @@ import {TickerTest} from "./TickerTest";
 (new MapDialogueTest()).run();
 (new ObjectivesFoundationTest()).run();
 (new TickerTest()).run();
+(new JournalTest()).run();
 
 (new APIReadinessTest()).run();

@@ -1,0 +1,34 @@
+{
+  "id": "howto.structs-basics",
+  "title": "Structs Basics",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "Structs is a space-based strategy game. You command Structs, a race of advanced machines, on a mission to acquire Alpha Matter, the fuel of galactic civilization."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/alpha-ore.png",
+      "width": 36,
+      "text": "Travel from world to world, establishing Alpha Bases to harvest Alpha Ore."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/defender-32.png",
+      "width": 32,
+      "text": "Build an army of Structs to defend your Alpha Base from Raiders in player-versus-player battles."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/attacker-32.png",
+      "width": 32,
+      "text": "Launch Raids against enemy players to steal their Alpha Ore."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/alpha-matter.png",
+      "width": 36,
+      "text": "Refine Ore into Alpha Matter, and use it fuel your armies and the growth of your Guild by infusing it in the Guild Reactor."
+    }
+  ]
+}

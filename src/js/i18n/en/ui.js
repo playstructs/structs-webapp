@@ -25,4 +25,13 @@ export default {
   'journal.entry': 'Entry',
   'journal.details': 'Details',
   'journal.data': 'Data',
+  'journal.subtitle.planetary-struct': 'Planetary Struct',
+  'journal.subtitle.fleet-struct': 'Fleet Struct',
+  'journal.section.basics': 'Basics',
+  'journal.section.combat-fundamentals': 'Combat Fundamentals',
+  'journal.section.raids': 'Raids',
+  'journal.section.galactic-history': 'Galactic History',
+  'journal.section.science-technology': 'Science & Technology',
+  'journal.section.structs-conglomerate': 'Structs Conglomerate',
+  'journal.section.struct-variants': 'Struct Variants',
 };
