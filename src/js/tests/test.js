@@ -21,6 +21,12 @@ import {SectorBlitzTest} from "./SectorBlitzTest";
 import {MapTileSelectionListenerTest} from "./MapTileSelectionListenerTest";
 import {SpectatorGuardTest} from "./SpectatorGuardTest";
 import {PlanetCardDepartTest} from "./PlanetCardDepartTest";
+import {ObjectiveStateMergeTest} from "./ObjectiveStateMergeTest";
+import {ObjectiveStateStoreTest} from "./ObjectiveStateStoreTest";
+import {ObjectiveFactListenerTest} from "./ObjectiveFactListenerTest";
+import {RichTextTest} from "./RichTextTest";
+import {MapDialogueTest} from "./MapDialogueTest";
+import {ObjectivesFoundationTest} from "./ObjectivesFoundationTest";
 
 (new NumberFormatterTest()).run();
 (new PermissionManagerTest()).run();
@@ -44,5 +50,11 @@ import {PlanetCardDepartTest} from "./PlanetCardDepartTest";
 (new MapTileSelectionListenerTest()).run();
 (new SpectatorGuardTest()).run();
 (new PlanetCardDepartTest()).run();
+(new ObjectiveStateMergeTest()).run();
+(new ObjectiveStateStoreTest()).run();
+(new ObjectiveFactListenerTest()).run();
+(new RichTextTest()).run();
+(new MapDialogueTest()).run();
+(new ObjectivesFoundationTest()).run();
 
 (new APIReadinessTest()).run();

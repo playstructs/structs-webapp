@@ -1,0 +1,149 @@
+import {NotificationDialogue} from "./NotificationDialogue";
+import {EVENTS} from "../constants/Events";
+
+export const MAP_DIALOGUE_POSITIONS = {
+  TOP: 'top',
+  BOTTOM: 'bottom',
+};
+
+/** Rejection reason when another dialogue takes the panel mid-line. */
+export class MapDialogueInterrupted extends Error {
+  constructor() {
+    super('Map dialogue interrupted by another dialogue');
+    this.name = 'MapDialogueInterrupted';
+  }
+}
+
+/**
+ * Lines of dialogue shown over the map in the notification dialogue panel,
+ * keeping the rest of the HUD in view: at the bottom it covers only the action
+ * bars, at the top only the status bars. Used by the Performance Review.
+ *
+ * Raid and Sector Blitz dialogues open the same panel without asking; when they
+ * do, the line being shown here is withdrawn and its promise rejects with
+ * MapDialogueInterrupted so the caller can show it again later.
+ *
+ * The tutorial keeps its own TutorialDialogue; this class carries none of its
+ * behaviour (portrait menu, tutorial styling).
+ */
+export class MapDialogue {
+
+  static PANEL_CLASS = 'map-dialogue';
+
+  static current = null;
+
+  static initialized = false;
+
+  /** Listens for other dialogues taking the panel. Call once at startup. */
+  static init() {
+    if (MapDialogue.initialized) {
+      return;
+    }
+    MapDialogue.initialized = true;
+    window.addEventListener(EVENTS.NOTIFICATION_DIALOGUE_SHOWN, () => MapDialogue.interrupt());
+  }
+
+  /** @return {boolean} */
+  static isOpen() {
+    return MapDialogue.current !== null;
+  }
+
+  /**
+   * Shows one line.
+   *
+   * @param {string} html the line, already rendered (RichText)
+   * @param {object} [options]
+   * @param {string} [options.position] MAP_DIALOGUE_POSITIONS value
+   * @param {string} [options.indicatorHTML] the 40x40 portrait or icon
+   * @param {function(HTMLElement): void} [options.onIndicatorMounted] e.g. to start a lottie
+   * @param {string} [options.theme] 'neutral' or 'enemy'
+   * @param {boolean} [options.okButton] false for a line that advances by itself
+   * @return {Promise<void>} resolves on OK (never, without an OK button, until hide());
+   *   rejects with MapDialogueInterrupted if another dialogue takes the panel
+   */
+  static show(html, {
+    position = MAP_DIALOGUE_POSITIONS.BOTTOM,
+    indicatorHTML = '',
+    onIndicatorMounted = null,
+    theme = 'neutral',
+    okButton = true,
+  } = {}) {
+    MapDialogue.settle(null);
+
+    const panel = document.getElementById(NotificationDialogue.dialoguePanelId);
+    const btnA = document.getElementById(NotificationDialogue.dialogueBtnAId);
+    const isTop = position === MAP_DIALOGUE_POSITIONS.TOP;
+
+    if (theme === 'enemy') {
+      NotificationDialogue.setDialogueScreenThemeToEnemy();
+    } else {
+      NotificationDialogue.setDialogueScreenThemeToNeutral();
+    }
+    NotificationDialogue.setDialogueIndicatorContent(indicatorHTML);
+    if (onIndicatorMounted) {
+      onIndicatorMounted(document.getElementById(NotificationDialogue.dialogueIndicatorContentId));
+    }
+    NotificationDialogue.setDialogueScreenContent(html);
+
+    panel.classList.add(MapDialogue.PANEL_CLASS);
+    panel.classList.toggle('mod-top', isTop);
+    document.body.classList.toggle('map-dialogue-top', isTop);
+    document.body.classList.toggle('map-dialogue-bottom', !isTop);
+    btnA.classList.toggle('hidden', !okButton);
+    panel.classList.remove('hidden');
+
+    return new Promise((resolve, reject) => {
+      MapDialogue.current = {resolve, reject};
+      NotificationDialogue.dialogueBtnAHandler = okButton
+        ? () => MapDialogue.settle(null)
+        : () => {};
+    });
+  }
+
+  /** Hides the panel and resolves the line being shown, if any. */
+  static hide() {
+    MapDialogue.settle(null);
+    MapDialogue.clearPanel();
+  }
+
+  /** Withdraws the line being shown because another dialogue took the panel. */
+  static interrupt() {
+    if (!MapDialogue.isOpen()) {
+      return;
+    }
+    MapDialogue.settle(new MapDialogueInterrupted());
+    // The other dialogue now owns the panel's content; only undo our layout.
+    MapDialogue.clearLayout();
+  }
+
+  static settle(error) {
+    const current = MapDialogue.current;
+    if (!current) {
+      return;
+    }
+    MapDialogue.current = null;
+    NotificationDialogue.clearDialogueBtnAHandler();
+    if (error) {
+      current.reject(error);
+    } else {
+      current.resolve();
+    }
+  }
+
+  static clearPanel() {
+    const panel = document.getElementById(NotificationDialogue.dialoguePanelId);
+    panel.classList.add('hidden');
+    document.getElementById(NotificationDialogue.dialogueBtnAId).classList.remove('hidden');
+    NotificationDialogue.clearDialogueScreen();
+    NotificationDialogue.setDialogueIndicatorContent('');
+    NotificationDialogue.setDialogueScreenThemeToNeutral();
+    MapDialogue.clearLayout();
+  }
+
+  static clearLayout() {
+    const panel = document.getElementById(NotificationDialogue.dialoguePanelId);
+    panel.classList.remove(MapDialogue.PANEL_CLASS, 'mod-top');
+    document.body.classList.remove('map-dialogue-top', 'map-dialogue-bottom');
+    document.getElementById(NotificationDialogue.dialogueBtnAId).classList.remove('hidden');
+  }
+}

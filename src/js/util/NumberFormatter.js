@@ -56,6 +56,44 @@ export class NumberFormatter {
   }
 
   /**
+   * Unit labels by power of 1000, cased as the Figma status bar writes them
+   * ("+7.63kw"). Plan TODO-6 decides the casing; change it here only.
+   */
+  static POWER_UNITS = ['w', 'kw', 'Mw', 'Gw', 'Tw', 'Pw'];
+
+  /**
+   * Formats watts for the status bar: whole watts below 1000, otherwise two
+   * decimals in the largest unit that fits, truncated (never shows more power
+   * than there is).
+   *
+   * @param {number|string} watts
+   * @param {boolean} [signed] prefix + for zero and above
+   * @return {{value: string, unit: string}} e.g. {value: '+7.63', unit: 'kw'}
+   */
+  formatPower(watts, signed = true) {
+    const units = NumberFormatter.POWER_UNITS;
+    const amount = Math.trunc(Number(watts) || 0);
+    const sign = amount < 0 ? '-' : (signed ? '+' : '');
+    const magnitude = Math.abs(amount);
+
+    let index = 0;
+    while (index < units.length - 1 && magnitude >= 1000 ** (index + 1)) {
+      index++;
+    }
+
+    if (index === 0) {
+      return {value: `${sign}${magnitude}`, unit: units[0]};
+    }
+
+    // Whole hundredths of the unit, in integers so 7630 W is exactly 7.63 kW.
+    const hundredths = Math.trunc(magnitude / (10 ** (3 * index - 2)));
+    const whole = Math.trunc(hundredths / 100);
+    const fraction = String(hundredths % 100).padStart(2, '0');
+
+    return {value: `${sign}${whole}.${fraction}`, unit: units[index]};
+  }
+
+  /**
    * @param {number} ms milliseconds
    * @return {string}
    */

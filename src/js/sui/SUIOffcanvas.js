@@ -9,6 +9,7 @@ export class SUIOffcanvas extends SUIFeature {
     this.placement = 'left';
     this.theme = 'player';
     this.narrow = 'narrow';
+    this.objectives = 'objectives';
     this.viewController = new AbortController();
     this.outsideClickTimer = null;
 
@@ -22,14 +23,16 @@ export class SUIOffcanvas extends SUIFeature {
   }
 
   setPlacement(placement) {
-    this.placement = placement;
+    // Remove the current class before switching, or the old one lingers.
     this.offcanvasElm.classList.remove(`sui-mod-${this.placement}`);
+    this.placement = placement;
     this.offcanvasElm.classList.add(`sui-mod-${this.placement}`);
   }
 
   setTheme(theme) {
-    this.theme = theme;
+    // Remove the current class before switching, or the old one lingers.
     this.offcanvasElm.classList.remove(`sui-theme-${this.theme}`);
+    this.theme = theme;
     this.offcanvasElm.classList.add(`sui-theme-${this.theme}`);
   }
 
@@ -38,12 +41,16 @@ export class SUIOffcanvas extends SUIFeature {
     clearTimeout(this.outsideClickTimer);
     document.removeEventListener('click', this.handleOutsideClick);
     this.offcanvasElm.classList.add('hidden');
-    this.offcanvasElm.classList.remove(`sui-mod-${this.narrow}`);
+    this.clearWidth();
   }
 
   unhide() {
     this.offcanvasElm.classList.remove('hidden');
-    this.offcanvasElm.classList.remove(`sui-mod-${this.narrow}`);
+    this.clearWidth();
+  }
+
+  clearWidth() {
+    this.offcanvasElm.classList.remove(`sui-mod-${this.narrow}`, `sui-mod-${this.objectives}`);
   }
 
   open(qualitativeWidth = '') {

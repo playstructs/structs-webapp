@@ -349,6 +349,44 @@ export class GuildAPI {
   }
 
   /**
+   * The logged-in player's Performance Review state.
+   *
+   * @return {Promise<{state: object, revision: number}>}
+   */
+  async getObjectiveState(options = {}) {
+    const jsonResponse = await this.ajax.get(`${this.apiUrl}/player/objective-state`, options);
+    const response = this.guildAPIResponseFactory.make(jsonResponse);
+    this.handleResponseFailure(response);
+    return response.data;
+  }
+
+  /**
+   * Merges the given state into the logged-in player's saved state.
+   *
+   * @param {object} state
+   * @return {Promise<{state: object, revision: number}>} the merged state
+   */
+  async putObjectiveState(state, options = {}) {
+    const jsonResponse = await this.ajax.put(`${this.apiUrl}/player/objective-state`, {state}, options);
+    const response = this.guildAPIResponseFactory.make(jsonResponse);
+    this.handleResponseFailure(response);
+    return response.data;
+  }
+
+  /**
+   * When the logged-in player first mined, refined, seized ore and infused a
+   * Guild Reactor (epoch ms or null), and every struct type they have owned.
+   *
+   * @return {Promise<{mined: ?number, refined: ?number, seized: ?number, reactor_infused: ?number, struct_types: Object<string, number>}>}
+   */
+  async getObjectiveFacts(options = {}) {
+    const jsonResponse = await this.ajax.get(`${this.apiUrl}/player/objective-facts`, options);
+    const response = this.guildAPIResponseFactory.make(jsonResponse);
+    this.handleResponseFailure(response);
+    return response.data;
+  }
+
+  /**
    * @param {string} playerId
    * @param {boolean} forceRefresh
    * @return {Promise<PlayerOreStats>}

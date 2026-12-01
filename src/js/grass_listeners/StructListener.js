@@ -23,6 +23,11 @@ import {ClearDefendTargetsEvent} from "../events/ClearDefendTargetsEvent";
 import {StructCountChangedEvent} from "../events/StructCountChangedEvent";
 import {TaskCmdReconcileEvent} from "../events/TaskCmdReconcileEvent";
 import {Struct} from "../models/Struct";
+import {StructBuiltEvent} from "../events/StructBuiltEvent";
+import {StructDestroyedEvent} from "../events/StructDestroyedEvent";
+import {StructMovedEvent} from "../events/StructMovedEvent";
+import {StructDefenseChangedEvent} from "../events/StructDefenseChangedEvent";
+import {StructAttackResolvedEvent} from "../events/StructAttackResolvedEvent";
 
 export class StructListener extends AbstractGrassListener {
 
@@ -289,6 +294,20 @@ export class StructListener extends AbstractGrassListener {
         window.dispatchEvent(new TaskCmdKillEvent(messageData.detail.struct_id));
       }
 
+      // Announced from both listeners, since the player's fleet reports on the
+      // raided planet's subject; listeners decide by owner, not by sender.
+      if (removePendingBuild && struct) {
+        window.dispatchEvent(new StructBuiltEvent(struct));
+      }
+      if (structDestroyed) {
+        const destroyedStruct = structBeforeStatusChange ?? struct;
+        window.dispatchEvent(new StructDestroyedEvent(
+          messageData.detail.struct_id,
+          destroyedStruct?.owner ?? null,
+          !!destroyedStruct && this.structManager.isCommandStruct(destroyedStruct)
+        ));
+      }
+
       // An extractor or refinery going on or offline, or being destroyed,
       // leaves the planet's shared ore clock where it was, so no clock event
       // follows to say this struct's work has started or stopped. Only the work
@@ -406,7 +425,12 @@ export class StructListener extends AbstractGrassListener {
         ));
       }
 
-      await this.structManager.refreshStruct(structId, mapType);
+      const movedStruct = await this.structManager.refreshStruct(structId, mapType);
+
+      // After the refresh, so listeners read the struct's new ambit.
+      if (movedStruct) {
+        window.dispatchEvent(new StructMovedEvent(movedStruct, oldStruct?.operating_ambit ?? null));
+      }
     };
 
     this.gameState.animationEventQueue.enqueue(departEvent);
@@ -449,6 +473,8 @@ export class StructListener extends AbstractGrassListener {
       this.structManager.refreshStruct(defenderStructId, mapType, false, false),
       this.structManager.refreshStruct(protectedStructId, mapType, false, false)
     ]).then(() => {
+      window.dispatchEvent(new StructDefenseChangedEvent(defenderStructId, protectedStructId, true));
+
       // Only clear actionBarLock if this was triggered by the current player's action
       if (
         this.gameState.actionBarLock.getCurrentAction() === STRUCT_ACTIONS.DEFENSE_SET
@@ -480,6 +506,8 @@ export class StructListener extends AbstractGrassListener {
       this.structManager.refreshStruct(defenderStructId, mapType, false, false),
       this.structManager.refreshStruct(protectedStructId, mapType, false, false)
     ]).then(() => {
+      window.dispatchEvent(new StructDefenseChangedEvent(defenderStructId, protectedStructId, false));
+
       // Only clear actionBarLock if this was triggered by the current player's action
       if (
         this.gameState.actionBarLock.getCurrentAction() === STRUCT_ACTIONS.DEFENSE_CLEAR
@@ -865,6 +893,8 @@ export class StructListener extends AbstractGrassListener {
     );
 
     Promise.all(refreshPromises).then(() => {
+      window.dispatchEvent(new StructAttackResolvedEvent(messageData.detail));
+
       // Only clear actionBarLock if this was triggered by the current player's attack action
       if (
         (this.gameState.actionBarLock.getCurrentAction() === STRUCT_ACTIONS.ATTACK_PRIMARY_WEAPON

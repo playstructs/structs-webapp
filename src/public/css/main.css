@@ -2502,6 +2502,7 @@ only screen and (min-height: 2048px) {
   #raid-map-container,
   #preview-map-container,
   #loading-screen,
+  #sui-offcanvas,
   #sui-cheatsheet-container,
   .map-pip {
     transform: scale(4);
@@ -2647,6 +2648,23 @@ body.tutorial-dialogue-top #status-bar-top-left,
 body.tutorial-dialogue-top #status-bar-top-right-alpha-base,
 body.tutorial-dialogue-bottom #action-bar-player,
 body.tutorial-dialogue-bottom #action-bar-alpha-base-enemy {
+  visibility: hidden;
+}
+
+/*
+ * Performance Review dialogue over the map (MapDialogue): like the tutorial's
+ * narrator it hides only the HUD panels on its side of the screen.
+ */
+#notification-dialogue.map-dialogue.mod-top {
+  top: 0;
+  bottom: auto;
+  transform-origin: top left;
+}
+
+body.map-dialogue-top #status-bar-top-left,
+body.map-dialogue-top #status-bar-top-right-alpha-base,
+body.map-dialogue-bottom #action-bar-player,
+body.map-dialogue-bottom #action-bar-alpha-base-enemy {
   visibility: hidden;
 }
 
