@@ -1,5 +1,6 @@
 import {NotificationDialogue} from "./NotificationDialogue";
 import {EVENTS} from "../constants/Events";
+import {Ticker} from "./Ticker";
 
 export const MAP_DIALOGUE_POSITIONS = {
   TOP: 'top',
@@ -91,6 +92,7 @@ export class MapDialogue {
     document.body.classList.toggle('map-dialogue-bottom', !isTop);
     btnA.classList.toggle('hidden', !okButton);
     panel.classList.remove('hidden');
+    Ticker.refresh();
 
     return new Promise((resolve, reject) => {
       MapDialogue.current = {resolve, reject};
@@ -104,6 +106,7 @@ export class MapDialogue {
   static hide() {
     MapDialogue.settle(null);
     MapDialogue.clearPanel();
+    Ticker.refresh();
   }
 
   /** Withdraws the line being shown because another dialogue took the panel. */

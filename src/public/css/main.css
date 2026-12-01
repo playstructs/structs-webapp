@@ -1142,6 +1142,24 @@ common-group - no padding
   pointer-events: initial;
 }
 
+/* The ticker rides on the player's action bar, 16px above it (prototype 12747:562441). */
+#hud-ticker {
+  position: absolute;
+  bottom: calc(100% + var(--spacing-xl));
+  left: 2px;
+  pointer-events: none;
+}
+
+/* Narrower than 360px the status bar wraps to two rows (Figma Status Bar note). */
+@media only screen and (max-width: 359px) {
+  .status-bar-panel-top-right {
+    /* Directly under the first row: 2px inset + 32px panel + the two 4px border rims. */
+    top: 42px;
+    right: auto;
+    left: 2px;
+  }
+}
+
 /* Page Specific Styling Start */
 
 .connecting-logo-swap-container {

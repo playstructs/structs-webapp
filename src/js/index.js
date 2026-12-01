@@ -32,6 +32,9 @@ import {PLAYER_TYPES} from "./constants/PlayerTypes";
 import {DestroyedStructManager} from "./managers/DestroyedStructManager";
 import {NotificationDialogue} from "./framework/NotificationDialogue";
 import {MapDialogue} from "./framework/MapDialogue";
+import {Ticker} from "./framework/Ticker";
+import {TickerFeed} from "./view_models/components/hud/TickerFeed";
+import {HUD_IDS} from "./constants/HUDConstants";
 import {DialogueKeyboardControls} from "./framework/DialogueKeyboardControls";
 import {MapPanController} from "./framework/MapPanController";
 import {AnimationEventQueue} from "./data_structures/AnimationEventQueue";
@@ -341,6 +344,13 @@ async function startApplication() {
   }
   hudContainer.innerHTML = HUDViewModel.render();
   HUDViewModel.initPageCode();
+
+  // The map ticker rides on the player's action bar. Its asset lines are for
+  // the live game only, not the tutorial's simulation or a spectator's view.
+  new Ticker().mount(document.getElementById(HUD_IDS.ACTION_BAR_PLAYER));
+  if (!offlineMode) {
+    new TickerFeed(gameState).start();
+  }
 
   MenuPage.sui.autoInitAll();
 

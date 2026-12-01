@@ -1,3 +1,4 @@
+import {Ticker} from "./Ticker";
 import {MenuPageRouter} from "./MenuPageRouter";
 import {NavItemDTO} from "../dtos/NavItemDTO";
 import {SUI} from "../sui/SUI";
@@ -243,6 +244,7 @@ export class MenuPage {
 
   static closeBtnHandler() {
     document.getElementById(MenuPage.pageLayoutId).classList.add('hidden');
+    Ticker.refresh();
   }
 
   static close() {
@@ -253,6 +255,7 @@ export class MenuPage {
 
   static open() {
     document.getElementById(MenuPage.pageLayoutId).classList.remove('hidden');
+    Ticker.refresh();
   }
 
   static initCloseBtnListener() {
@@ -430,5 +433,6 @@ export class MenuPage {
 
   static hideLoadingScreen() {
     document.getElementById(MenuPage.loadingScreenId).classList.add('hidden');
+    Ticker.refresh();
   }
 }

@@ -2630,6 +2630,71 @@ label.sui-form-element-group-label {
 
 /* ---- HUD Elements Start ---- */
 
+/* Net power readout: "+7.63" with the unit in small type (Figma 1319:323054). */
+.energy-usage-unit {
+  font-size: 8px;
+  line-height: 12px;
+}
+
+/*
+ * Map ticker (Figma Ticker 1618:383794): one translucent box, 8px padding and
+ * 8px between lines. The text shadow is part of the design.
+ */
+.hud-ticker {
+  display: flex;
+  width: max-content;
+  padding: var(--spacing-md);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-md);
+
+  background-color: var(--surface-ticker);
+}
+
+.hud-ticker-line {
+  display: flex;
+  min-height: 16px;
+  align-items: center;
+  gap: var(--spacing-sm);
+
+  transition: opacity 2s linear;
+}
+
+.hud-ticker-line.sui-mod-hidden {
+  opacity: 0;
+}
+
+.hud-ticker-text {
+  color: var(--text-ticker);
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  white-space: nowrap;
+  text-box: trim-both cap alphabetic;
+  text-shadow:
+    0 -1px 1px rgba(0, 0, 0, 0.5),
+    -1px 0 1px rgba(0, 0, 0, 0.5),
+    1px 0 1px #000000,
+    0 1px 1px #000000;
+}
+
+.hud-ticker-line i.sui-icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* A deployed struct's own still, shrunk to the 16px sprite size. */
+.hud-ticker-sprite {
+  --tile-width: 16px;
+  --tile-height: 16px;
+
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+}
+
 .sui-status-bar {
   display: flex;
   width: 100%;
@@ -2638,12 +2703,14 @@ label.sui-form-element-group-label {
   justify-content: space-between;
 }
 
+/* Figma Status Bar 1319:323054: 8px sides, no vertical padding, 12px gaps. */
 .sui-status-bar-panel {
   display: flex;
-  padding: var(--spacing-sm) var(--spacing-md);
+  min-height: 32px;
+  padding: 0 var(--spacing-md);
   align-items: center;
   justify-content: center;
-  gap: var(--spacing-xl);
+  gap: var(--spacing-lg);
 
   background-clip: padding-box;
   background-color: var(--surface-player-body);

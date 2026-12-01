@@ -27,6 +27,7 @@ import {ObjectiveFactListenerTest} from "./ObjectiveFactListenerTest";
 import {RichTextTest} from "./RichTextTest";
 import {MapDialogueTest} from "./MapDialogueTest";
 import {ObjectivesFoundationTest} from "./ObjectivesFoundationTest";
+import {TickerTest} from "./TickerTest";
 
 (new NumberFormatterTest()).run();
 (new PermissionManagerTest()).run();
@@ -56,5 +57,6 @@ import {ObjectivesFoundationTest} from "./ObjectivesFoundationTest";
 (new RichTextTest()).run();
 (new MapDialogueTest()).run();
 (new ObjectivesFoundationTest()).run();
+(new TickerTest()).run();
 
 (new APIReadinessTest()).run();
