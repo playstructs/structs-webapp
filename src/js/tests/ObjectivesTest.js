@@ -15,6 +15,7 @@ import {PLAYER_TYPES} from "../constants/PlayerTypes";
 import {MAP_CONTAINER_IDS} from "../constants/MapConstants";
 import {hasCopy, PENDING_COPY, t} from "../i18n/Copy";
 import {MapDialogueInterrupted} from "../framework/MapDialogue";
+import {SUIOffcanvas} from "../sui/SUIOffcanvas";
 
 const NOW = 1764600000000;
 
@@ -722,5 +723,15 @@ export class ObjectivesTest extends DTestSuite {
 
     this.assertEquals(shown.length, 3);
     this.assertEquals(!!store.state.s['journal-intro-test'], true);
+  });
+  dismissingKeepsThePanelOpenTest = new DTest('dismissingKeepsThePanelOpenTest', function() {
+    const panel = {contains: () => false};
+    // Dismiss re-rendered the panel, so its link is no longer inside it; the click's path still is.
+    const dismissClick = {target: {}, composedPath: () => [{}, panel, {}]};
+    const outsideClick = {target: {}, composedPath: () => [{}, {}]};
+
+    this.assertEquals(SUIOffcanvas.isInside(dismissClick, panel), true);
+    this.assertEquals(SUIOffcanvas.isInside(outsideClick, panel), false);
+    this.assertEquals(SUIOffcanvas.isInside({target: {}}, {contains: () => true}), true);
   });
 }
