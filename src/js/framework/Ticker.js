@@ -146,14 +146,23 @@ export class Ticker {
    * @return {boolean} true while a dialogue, the menu or the loading screen covers the map
    */
   static isMapCovered(doc) {
+    const panel = doc?.getElementById?.('notification-dialogue');
+    return (!!panel && !panel.classList.contains('hidden')) || Ticker.isMapCoveredByScreen(doc);
+  }
+
+  /**
+   * @param {Document} doc
+   * @return {boolean} true while the menu or loading screen covers the map, or the
+   *   HUD is hidden: everything that covers it except the dialogue panel
+   */
+  static isMapCoveredByScreen(doc) {
     const visible = id => {
       const element = doc?.getElementById?.(id);
       return !!element && !element.classList.contains('hidden');
     };
     const hudContainer = doc?.getElementById?.('hud-container');
 
-    return visible('notification-dialogue')
-      || visible('menu-page-layout')
+    return visible('menu-page-layout')
       || visible('loading-screen')
       || (!!hudContainer && hudContainer.classList.contains('hidden'));
   }

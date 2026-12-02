@@ -3,7 +3,8 @@ import {OBJECTIVES, OBJECTIVES_BY_ID, ARRIVAL, INTRO, VETERAN_INTRO, JOURNAL_INT
 import {conditionKinds, STRUCT_PREDICATES, CONTEXT_SOURCES} from "../objectives/conditions";
 import {SPEAKER_PRESENTATION} from "../objectives/speakers";
 import {ObjectiveEngine} from "../objectives/ObjectiveEngine";
-import {ACQUISITION_SPACING_MS, DialogueDirector} from "../objectives/DialogueDirector";
+import {ACQUISITION_SPACING_MS, DialogueDirector, LOCK_RETRY_MS} from "../objectives/DialogueDirector";
+import {EVENTS} from "../constants/Events";
 import {FeatureGates} from "../objectives/FeatureGates";
 import {emptyDocument, merge, sanitize} from "../objectives/ObjectiveStateMerge";
 import {ObjectivesOffcanvas} from "../view_models/components/offcanvas/ObjectivesOffcanvas";
@@ -13,6 +14,7 @@ import {JOURNAL_ENTRIES, JOURNAL_UNLOCK} from "../journal/JournalManifest";
 import {PLAYER_TYPES} from "../constants/PlayerTypes";
 import {MAP_CONTAINER_IDS} from "../constants/MapConstants";
 import {hasCopy, PENDING_COPY, t} from "../i18n/Copy";
+import {MapDialogueInterrupted} from "../framework/MapDialogue";
 
 const NOW = 1764600000000;
 
@@ -100,6 +102,44 @@ function makeEngine(store, gameState) {
 }
 
 const has = (state, id, field) => !!state.o?.[id]?.[field];
+
+/** A window event as the game sends it. */
+function gameEvent(type, extra = {}) {
+  return Object.assign(new CustomEvent(type), extra);
+}
+
+/**
+ * Lets pending promise callbacks run. Microtasks only: a real timer would also
+ * let other suites' leftover timers fire before the runner finishes.
+ */
+async function settle() {
+  for (let turn = 0; turn < 20; turn++) {
+    await Promise.resolve();
+  }
+}
+
+/** Timers that only fire when the test says so. */
+function manualTimers() {
+  return {
+    pending: [],
+    setTimeout(callback, delay) {
+      this.pending.push({callback, delay});
+      return this.pending.length;
+    },
+    clearTimeout() {},
+  };
+}
+
+/** A MapDialogue stand-in that records each line and resolves at once. */
+function recordingDialogue(shown, show = () => Promise.resolve()) {
+  return {
+    show: (html) => {
+      shown.push(html);
+      return show(html);
+    },
+    hide() {},
+  };
+}
 
 export class ObjectivesTest extends DTestSuite {
 
@@ -420,5 +460,267 @@ export class ObjectivesTest extends DTestSuite {
     } finally {
       FeatureGates.stateProvider = previous;
     }
+  });
+  prerequisitesFormNoCyclesTest = new DTest('prerequisitesFormNoCyclesTest', function() {
+    const visiting = new Set();
+    const done = new Set();
+    const visit = (id) => {
+      if (done.has(id)) {
+        return;
+      }
+      this.assertEquals(visiting.has(id), false);
+      visiting.add(id);
+      for (const requirement of OBJECTIVES_BY_ID.get(id).prerequisites) {
+        if (requirement.id) {
+          visit(requirement.id);
+        }
+      }
+      visiting.delete(id);
+      done.add(id);
+    };
+    OBJECTIVES.forEach(definition => visit(definition.id));
+    this.assertEquals(done.size, OBJECTIVES.length);
+  });
+
+  startingWithoutACmdShipTriggersItsObjectiveTest = new DTest('startingWithoutACmdShipTriggersItsObjectiveTest', function() {
+    const {gameState, keyPlayer} = makeWorld();
+    keyPlayer.structs['5-1'].isDestroyed = () => true;
+    const store = makeStore({v: 1, e: 0, s: {catchup: NOW, intro: NOW, 'trigger.intro': NOW}});
+    const {engine, sequences} = makeEngine(store, gameState);
+    engine.ready = false;
+
+    engine.start();
+    try {
+      this.assertEquals(!!store.state.s['trigger.cmd-ship-destroyed'], true);
+      this.assertEquals(has(store.state, 'contextual.new-cmd-ship', 'a'), true);
+      // The intro was already read, so nothing is queued again.
+      this.assertEquals(sequences.length, 0);
+    } finally {
+      engine.stop();
+    }
+  });
+
+  gameEventsDriveTheEngineAndNothingIsLostBeforeStartTest = new DTest('gameEventsDriveTheEngineAndNothingIsLostBeforeStartTest', function() {
+    const {gameState, keyPlayer} = makeWorld();
+    const store = makeStore({v: 1, e: 0, s: {catchup: NOW, intro: NOW, 'trigger.intro': NOW}, o: {
+      'alpha.deploy-extractor': {a: NOW, c: NOW}, 'alpha.extract-ore': {a: NOW},
+    }});
+    const {engine} = makeEngine(store, gameState);
+    engine.ready = false;
+
+    // Ore mined on another device arrives before this tab's engine is ready.
+    engine.recordFact('mined', NOW - 1000);
+    this.assertEquals(has(store.state, 'alpha.extract-ore', 'c'), false);
+
+    // Other suites' components still listen on window and look up their elements.
+    const getElementById = document.getElementById;
+    document.getElementById = () => null;
+    engine.start();
+    try {
+      this.assertEquals(has(store.state, 'alpha.extract-ore', 'c'), true);
+
+      // Another player's ore count changing is ignored; the player's own is not.
+      keyPlayer.planet.undiscovered_ore = 0;
+      window.dispatchEvent(gameEvent(EVENTS.UNDISCOVERED_ORE_COUNT_CHANGED, {playerType: PLAYER_TYPES.RAID_ENEMY}));
+      this.assertEquals(has(store.state, 'contextual.new-planet', 'a'), false);
+      window.dispatchEvent(gameEvent(EVENTS.UNDISCOVERED_ORE_COUNT_CHANGED, {playerType: PLAYER_TYPES.PLAYER}));
+      this.assertEquals(has(store.state, 'contextual.new-planet', 'a'), true);
+
+      keyPlayer.player.planet_id = '2-7';
+      window.dispatchEvent(gameEvent(EVENTS.PLAYER_PLANET_CHANGED));
+      this.assertEquals(has(store.state, 'contextual.new-planet', 'c'), true);
+    } finally {
+      engine.stop();
+    }
+
+    // A stopped engine no longer listens.
+    try {
+      keyPlayer.structs['5-4'] = makeStruct('5-4', 'Tank');
+      window.dispatchEvent(gameEvent(EVENTS.STRUCT_BUILT));
+      this.assertEquals(has(store.state, 'combat.deploy-tank', 'c'), false);
+    } finally {
+      document.getElementById = getElementById;
+    }
+  });
+
+  missedDialoguePlaysNextLoadWithThePlanetNameTest = new DTest('missedDialoguePlaysNextLoadWithThePlanetNameTest', async function() {
+    const {gameState, keyPlayer} = makeWorld();
+    keyPlayer.planet.name = 'Kepler <IV>';
+    const store = makeStore({v: 1, e: 0, s: {'dlg.contextual.new-planet.a': NOW}, o: {
+      'contextual.new-planet': {a: NOW - 10, c: NOW},
+    }});
+    const shown = [];
+
+    // Completed while the map was covered, then the page was closed.
+    const earlier = new DialogueDirector({gameState, store, mapDialogue: recordingDialogue(shown), isMapClear: () => false, locks: null});
+    earlier.start();
+    earlier.refresh();
+    earlier.stop();
+    this.assertEquals(shown.length, 0);
+
+    const director = new DialogueDirector({gameState, store, mapDialogue: recordingDialogue(shown), isMapClear: () => true, locks: null});
+    director.start();
+    await director.refresh();
+    director.stop();
+
+    this.assertEquals(shown.length, 2);
+    this.assertEquals(shown[0].includes('Kepler &lt;IV&gt;'), true);
+    this.assertEquals(!!store.state.s['dlg.contextual.new-planet.c'], true);
+  });
+
+  interruptedDialogueResumesAtTheSameLineTest = new DTest('interruptedDialogueResumesAtTheSameLineTest', async function() {
+    const {gameState} = makeWorld();
+    const store = makeStore({v: 1, e: 0, o: {'contextual.new-planet': {a: NOW}}});
+    const shown = [];
+    let mapClear = true;
+    const mapDialogue = recordingDialogue(shown, () => {
+      if (shown.length === 2 && mapClear) {
+        // A raid dialogue takes the panel on the second line.
+        mapClear = false;
+        return Promise.reject(new Error('interrupted'));
+      }
+      return Promise.resolve();
+    });
+    const director = new DialogueDirector({gameState, store, mapDialogue, isMapClear: () => mapClear, locks: null});
+    director.start();
+
+    await director.refresh();
+    this.assertEquals(shown.length, 2);
+    this.assertEquals(!!store.state.s?.['dlg.contextual.new-planet.a'], false);
+
+    // The raid dialogue closes.
+    mapClear = true;
+    await director.refresh();
+    director.stop();
+
+    this.assertEquals(shown.length, 5);
+    this.assertEquals(shown[2], shown[1]);
+    this.assertEquals(!!store.state.s['dlg.contextual.new-planet.a'], true);
+  });
+
+  twoTabsPlayDialogueOnceTest = new DTest('twoTabsPlayDialogueOnceTest', async function() {
+    const {gameState} = makeWorld();
+    // Both tabs see the same synced state.
+    const store = makeStore();
+    let requests = 0;
+    let held = false;
+    const locks = {
+      request: (name, options, callback) => {
+        requests++;
+        if (held) {
+          return Promise.resolve(callback(null));
+        }
+        held = true;
+        return Promise.resolve(callback({name})).finally(() => { held = false; });
+      },
+    };
+
+    let release;
+    const answered = new Promise(resolve => { release = resolve; });
+    const shownA = [];
+    const shownB = [];
+    const timersB = manualTimers();
+    const tabA = new DialogueDirector({gameState, store, mapDialogue: recordingDialogue(shownA, () => answered), isMapClear: () => true, locks});
+    const tabB = new DialogueDirector({gameState, store, mapDialogue: recordingDialogue(shownB), isMapClear: () => true, locks, timers: timersB});
+    // As the engine does: each tab queues the intro once its director has started.
+    tabA.start();
+    tabB.start();
+    tabA.enqueueSequence('intro', INTRO);
+    tabB.enqueueSequence('intro', INTRO);
+    await settle();
+
+    // B found the lock taken and waits, instead of asking again straight away.
+    this.assertEquals(requests, 2);
+    this.assertEquals(shownB.length, 0);
+    this.assertArrayEquals(timersB.pending.map(timer => timer.delay), [LOCK_RETRY_MS]);
+
+    release();
+    await settle();
+    this.assertEquals(!!store.state.s.intro, true);
+
+    // B tries again after A has finished: the intro is already played.
+    timersB.pending.shift().callback();
+    tabA.stop();
+    tabB.stop();
+    this.assertEquals(shownB.length, 0);
+    this.assertEquals(shownA.length, INTRO.length);
+    this.assertEquals(requests, 2);
+  });
+  briefingReplacesTheMapLineTest = new DTest('briefingReplacesTheMapLineTest', async function() {
+    const {gameState} = makeWorld();
+    const store = makeStore();
+    const calls = [];
+    const mapDialogue = {
+      show: () => { calls.push('line'); return Promise.resolve(); },
+      hide: () => calls.push('hide'),
+    };
+    const briefing = {show: (screen) => { calls.push(screen); return Promise.resolve(); }};
+    const director = new DialogueDirector({gameState, store, mapDialogue, briefing, closeBriefing: () => calls.push('close'), isMapClear: () => true, locks: null});
+    director.start();
+    director.enqueueSequence('arrival', ARRIVAL);
+    await settle();
+    director.stop();
+
+    const firstScreen = calls.findIndex(call => call !== 'line' && call !== 'hide');
+    this.assertEquals(firstScreen > 0, true);
+    // The map line is taken down before the first briefing screen, not left over it.
+    this.assertEquals(calls[firstScreen - 1], 'hide');
+    this.assertEquals(calls.filter(call => call === 'hide').length, 2);
+    this.assertEquals(calls.includes('close'), true);
+    this.assertEquals(!!store.state.s.arrival, true);
+  });
+  sameMomentDialogueKeepsDefinitionOrderTest = new DTest('sameMomentDialogueKeepsDefinitionOrderTest', function() {
+    const {gameState} = makeWorld();
+    // One evaluation completed four objectives and gave a fifth at the same moment.
+    const store = makeStore({v: 1, e: 0, o: {
+      'combat.deploy-tank': {a: NOW, c: NOW},
+      'alpha.refine-ore': {a: NOW, c: NOW},
+      'alpha.deploy-extractor': {a: NOW, c: NOW},
+      'alpha.infuse-reactor': {a: NOW},
+      'alpha.extract-ore': {a: NOW, c: NOW},
+    }});
+    const director = new DialogueDirector({gameState, store, mapDialogue: {}, isMapClear: () => true, locks: null});
+
+    this.assertArrayEquals(director.pendingBatches().map(batch => batch.key), [
+      'dlg.alpha.deploy-extractor.c',
+      'dlg.alpha.extract-ore.c',
+      'dlg.alpha.refine-ore.c',
+      'dlg.combat.deploy-tank.c',
+      'dlg.alpha.infuse-reactor.a',
+    ]);
+  });
+  openingTheMenuFollowsThePortraitLineTest = new DTest('openingTheMenuFollowsThePortraitLineTest', async function() {
+    const {gameState} = makeWorld();
+    const store = makeStore();
+    const shown = [];
+    let mapClear = true;
+    const covered = () => {
+      mapClear = false;
+      return Promise.reject(new MapDialogueInterrupted(MapDialogueInterrupted.COVERED));
+    };
+    // The menu opens over the first showing of line 1, and over the portrait line.
+    const mapDialogue = recordingDialogue(shown, () => ([1, 3].includes(shown.length) ? covered() : Promise.resolve()));
+    const director = new DialogueDirector({gameState, store, mapDialogue, isMapClear: () => mapClear, locks: null});
+    director.start();
+    director.enqueueSequence('journal-intro-test', JOURNAL_INTRO);
+    await settle();
+
+    // A plain line comes back when the menu closes.
+    this.assertEquals(shown.length, 1);
+    mapClear = true;
+    await director.refresh();
+    await settle();
+
+    // Line 1 again, then the portrait line, withdrawn by the menu it pointed at: done, not repeated.
+    this.assertEquals(shown.length, 3);
+    this.assertEquals(shown[1], shown[0]);
+    this.assertEquals(!!store.state.s['journal-intro-portrait'], true);
+    mapClear = true;
+    await director.refresh();
+    await settle();
+    director.stop();
+
+    this.assertEquals(shown.length, 3);
+    this.assertEquals(!!store.state.s['journal-intro-test'], true);
   });
 }

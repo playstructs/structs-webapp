@@ -2,6 +2,7 @@ import {DTest, DTestSuite} from "../framework/DTestFramework";
 import {MAP_DIALOGUE_POSITIONS, MapDialogue, MapDialogueInterrupted} from "../framework/MapDialogue";
 import {NotificationDialogue} from "../framework/NotificationDialogue";
 import {NotificationDialogueShownEvent} from "../events/NotificationDialogueShownEvent";
+import {EVENTS} from "../constants/Events";
 
 class FakeClassList {
   constructor(...names) {
@@ -127,5 +128,28 @@ export class MapDialogueTest extends DTestSuite {
       this.assertEquals(document.body.classList.contains('map-dialogue-bottom'), false);
       this.assertEquals(new MapDialogueInterrupted() instanceof Error, true);
     });
+  });
+  coveringTheMapWithdrawsTheLineTest = new DTest('coveringTheMapWithdrawsTheLineTest', async function() {
+    let shown;
+    withFakeDom((elements) => {
+      elements['menu-page-layout'] = {id: 'menu-page-layout', classList: new FakeClassList('hidden')};
+      MapDialogue.init();
+      shown = MapDialogue.show('A line', {});
+
+      // Its own panel showing does not count as covering the map.
+      window.dispatchEvent(new CustomEvent(EVENTS.MAP_COVERAGE_CHANGED));
+      this.assertEquals(MapDialogue.isOpen(), true);
+
+      // The player opens the menu.
+      elements['menu-page-layout'].classList.remove('hidden');
+      window.dispatchEvent(new CustomEvent(EVENTS.MAP_COVERAGE_CHANGED));
+      this.assertEquals(MapDialogue.isOpen(), false);
+      this.assertEquals(elements[NotificationDialogue.dialoguePanelId].classList.contains('hidden'), true);
+      this.assertEquals(document.body.classList.contains('map-dialogue-bottom'), false);
+    });
+
+    const error = await shown.then(() => null, rejection => rejection);
+    this.assertEquals(error instanceof MapDialogueInterrupted, true);
+    this.assertEquals(error.reason, MapDialogueInterrupted.COVERED);
   });
 }

@@ -7,11 +7,24 @@ export const MAP_DIALOGUE_POSITIONS = {
   BOTTOM: 'bottom',
 };
 
-/** Rejection reason when another dialogue takes the panel mid-line. */
+/** Rejection reason when a line is withdrawn before the player answers it. */
 export class MapDialogueInterrupted extends Error {
-  constructor() {
-    super('Map dialogue interrupted by another dialogue');
+
+  /** Another dialogue took the panel. */
+  static DIALOGUE = 'dialogue';
+
+  /** The menu or loading screen now covers the map, or the HUD was hidden. */
+  static COVERED = 'covered';
+
+  /**
+   * @param {string} [reason] DIALOGUE or COVERED
+   */
+  constructor(reason = MapDialogueInterrupted.DIALOGUE) {
+    super(reason === MapDialogueInterrupted.COVERED
+      ? 'Map dialogue withdrawn because the map was covered'
+      : 'Map dialogue interrupted by another dialogue');
     this.name = 'MapDialogueInterrupted';
+    this.reason = reason;
   }
 }
 
@@ -22,7 +35,9 @@ export class MapDialogueInterrupted extends Error {
  *
  * Raid and Sector Blitz dialogues open the same panel without asking; when they
  * do, the line being shown here is withdrawn and its promise rejects with
- * MapDialogueInterrupted so the caller can show it again later.
+ * MapDialogueInterrupted so the caller can show it again later. The same
+ * happens when the menu or loading screen covers the map, so a line meant for
+ * the map is never left on top of a menu.
  *
  * The tutorial keeps its own TutorialDialogue; this class carries none of its
  * behaviour (portrait menu, tutorial styling).
@@ -35,13 +50,14 @@ export class MapDialogue {
 
   static initialized = false;
 
-  /** Listens for other dialogues taking the panel. Call once at startup. */
+  /** Listens for other dialogues taking the panel and for the map being covered. Call once at startup. */
   static init() {
     if (MapDialogue.initialized) {
       return;
     }
     MapDialogue.initialized = true;
     window.addEventListener(EVENTS.NOTIFICATION_DIALOGUE_SHOWN, () => MapDialogue.interrupt());
+    window.addEventListener(EVENTS.MAP_COVERAGE_CHANGED, () => MapDialogue.withdrawIfCovered());
   }
 
   /** @return {boolean} */
@@ -117,6 +133,16 @@ export class MapDialogue {
     MapDialogue.settle(new MapDialogueInterrupted());
     // The other dialogue now owns the panel's content; only undo our layout.
     MapDialogue.clearLayout();
+  }
+
+  /** Takes the line down while the menu or loading screen covers the map; the caller shows it again later. */
+  static withdrawIfCovered() {
+    if (!MapDialogue.isOpen() || !Ticker.isMapCoveredByScreen(document)) {
+      return;
+    }
+    MapDialogue.settle(new MapDialogueInterrupted(MapDialogueInterrupted.COVERED));
+    // Still this class's line in the panel, so it goes with it.
+    MapDialogue.clearPanel();
   }
 
   static settle(error) {

@@ -3,6 +3,8 @@ import {PLAYER_TYPES} from "../constants/PlayerTypes";
 import {MAP_CONTAINER_IDS} from "../constants/MapConstants";
 import {OBJECTIVES} from "./definitions/index";
 import {presentationFor} from "./speakers";
+import {POINT_AT} from "./definitions/builders";
+import {MapDialogueInterrupted} from "../framework/MapDialogue";
 import {RichText} from "../util/RichText";
 import {t} from "../i18n/Copy";
 
@@ -12,6 +14,9 @@ import {t} from "../i18n/Copy";
  * (plan TODO-4; set to 0 to play everything straight through).
  */
 export const ACQUISITION_SPACING_MS = 30000;
+
+/** How long a tab waits before asking again while another tab is playing dialogue. */
+export const LOCK_RETRY_MS = 2000;
 
 /**
  * Plays Performance Review dialogue when the player is on their map with nothing
@@ -106,7 +111,8 @@ export class DialogueDirector {
    */
   pendingBatches() {
     const state = this.store.getState();
-    const batches = this.sequences.map(sequence => ({
+    // A sequence another tab already played is marked in the state (finish below).
+    const batches = this.sequences.filter(sequence => !state.s?.[sequence.id]).map(sequence => ({
       key: `seq.${sequence.id}`,
       kind: 'sequence',
       steps: sequence.steps,
@@ -147,7 +153,11 @@ export class DialogueDirector {
     }
 
     // In the order things happened; a completion before the acquisition it unlocked.
-    objectiveBatches.sort((a, b) => a.at - b.at || (a.kind === 'completion' ? -1 : 1));
+    // One evaluation stamps everything it changes with the same time, so ties
+    // keep definition order (the sort is stable): the comparator must return 0
+    // for two batches of the same kind, or a tie would be reshuffled.
+    const kindOrder = batch => (batch.kind === 'completion' ? 0 : 1);
+    objectiveBatches.sort((a, b) => a.at - b.at || kindOrder(a) - kindOrder(b));
     return [...batches, ...objectiveBatches];
   }
 
@@ -163,27 +173,46 @@ export class DialogueDirector {
 
     const wait = this.spacingWait(next);
     if (wait > 0) {
-      if (this.retryTimer === null) {
-        this.retryTimer = this.timers.setTimeout(() => {
-          this.retryTimer = null;
-          this.refresh();
-        }, wait);
-      }
+      this.refreshLater(wait);
       return;
     }
 
     this.playing = true;
+    let lockBusy = false;
     const play = () => this.playBatch(next);
     const run = this.locks
-      ? this.locks.request(`objectives-dialogue:${this.playerId()}`, {ifAvailable: true}, lock => (lock ? play() : null))
+      ? this.locks.request(`objectives-dialogue:${this.playerId()}`, {ifAvailable: true}, lock => {
+        if (!lock) {
+          lockBusy = true;
+          return null;
+        }
+        return play();
+      })
       : play();
 
-    Promise.resolve(run)
+    return Promise.resolve(run)
       .catch(error => console.warn('[Objectives] dialogue failed:', error))
       .finally(() => {
         this.playing = false;
-        this.refresh();
+        // Another tab is playing: ask again later rather than at once, or the
+        // two would spin on the lock for as long as its dialogue stays open.
+        if (lockBusy) {
+          this.refreshLater(LOCK_RETRY_MS);
+        } else {
+          this.refresh();
+        }
       });
+  }
+
+  /** @param {number} delayMs */
+  refreshLater(delayMs) {
+    if (this.retryTimer !== null) {
+      return;
+    }
+    this.retryTimer = this.timers.setTimeout(() => {
+      this.retryTimer = null;
+      this.refresh();
+    }, delayMs);
   }
 
   /** @return {number} ms to hold an acquisition that follows another acquisition */
@@ -218,6 +247,10 @@ export class DialogueDirector {
 
       try {
         if (step.screen && this.briefing) {
+          if (!usedBriefing) {
+            // The last map line stays up between lines; the briefing has its own panel.
+            this.mapDialogue.hide();
+          }
           usedBriefing = true;
           await this.briefing.show(step.screen, html, speaker);
         } else {
@@ -229,8 +262,13 @@ export class DialogueDirector {
           await this.showLine(html, step, speaker);
         }
       } catch (error) {
-        // Another dialogue took the panel: hand the rest back and resume here later.
-        this.resumeAt.set(batch.key, index);
+        // Opening the menu is what a line pointing at the portrait asks for: it has done its job.
+        const followed = error?.reason === MapDialogueInterrupted.COVERED && step.pointAt === POINT_AT.PORTRAIT;
+        if (followed && step.once) {
+          this.store.apply({s: {[step.once]: this.now()}});
+        }
+        // Otherwise another dialogue or the menu took over: resume at this line later.
+        this.resumeAt.set(batch.key, followed ? index + 1 : index);
         this.clearPointer();
         return;
       } finally {
