@@ -1,0 +1,14 @@
+{
+  "id": "codex.hs-5-homestead-continental-power-plant",
+  "title": "HS-5 \"Homestead\" Continental Power Plant",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "Larger cousin to the MG-4 Field Generator, the HS-5 “Homestead” Continental Power Plant is a larger-scale and more efficient Alpha Matter Generator."
+    },
+    {
+      "type": "p",
+      "text": "Typically, Homestead-series generators are installed on well-secured worlds being developed as future colonies. However, despite the risk posed by pirates, the HS-5 is sometimes deployed in frontier space to meet particularly demanding energy needs."
+    }
+  ]
+}

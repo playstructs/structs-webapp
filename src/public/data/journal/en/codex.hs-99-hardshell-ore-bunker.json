@@ -1,0 +1,18 @@
+{
+  "id": "codex.hs-99-hardshell-ore-bunker",
+  "title": "HS-99 \"Hardshell\" Ore Bunker",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The HS-99 Underground Ore Defense Bunker is a protective Struct designed in response to the escalation of pirate activities in ASC space."
+    },
+    {
+      "type": "p",
+      "text": "Marketed as the “Hardshell”, The HS-99 is an armoured underground bunker for the storage of raw Alpha Ore. Managed by an onboard Struct intelligence, this facility carefully controls for interior conditions and responds to external factors to ensure the volatile Ore remains undisturbed, even in combat situations."
+    },
+    {
+      "type": "p",
+      "text": "The HS-99 features an underground rail system that connects to the LS-0 Extractor and GR-3 Alpha Refinery. This allows Ore to be transferred throughout the system for storage and refinement without exposing it to external hazards or risk of theft during transport."
+    }
+  ]
+}

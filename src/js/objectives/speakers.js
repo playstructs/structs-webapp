@@ -1,10 +1,18 @@
 /**
  * Who says a dialogue line: the 40x40 indicator beside it and the panel theme
- * (plan 3.6). Pirate and Shadowy Figure use stand-ins until their portraits exist
- * (plan TODO-3); swapping one in is a change to its row here.
+ * (plan 3.6). Portraits are 64x64 art framed in the 40x40 indicator the way the
+ * HR Bot's is.
  */
 
 const HR_BOT_LOTTIE = '/lottie/hr-bot/data.json';
+
+/**
+ * @param {string} src a 64x64 portrait
+ * @return {string}
+ */
+function portraitHTML(src) {
+  return `<div class="tutorial-dialogue-portrait map-dialogue-portrait"><img src="${src}" alt=""></div>`;
+}
 
 /**
  * @param {HTMLElement} container
@@ -39,11 +47,11 @@ export const SPEAKER_PRESENTATION = {
     theme: 'neutral',
   },
   pirate: {
-    indicatorHTML: '<i class="sui-icon-md icon-incoming sui-text-destructive"></i>',
+    indicatorHTML: portraitHTML('/img/portraits/pirate.gif'),
     theme: 'enemy',
   },
   shadowy: {
-    indicatorHTML: '<img class="map-dialogue-silhouette" src="/img/hrbot-silhouette.png" alt="">',
+    indicatorHTML: portraitHTML('/img/portraits/shadowy-figure.png'),
     theme: 'neutral',
   },
 };

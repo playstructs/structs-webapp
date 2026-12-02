@@ -1,0 +1,22 @@
+{
+  "id": "codex.rt-4-rolling-thunder-stealth-bomber",
+  "title": "RT-4 \"Rolling Thunder\" Stealth Bomber",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The RT-4 “Rolling Thunder” Stealth Bomber is a specialized in-atmosphere bombardment Struct."
+    },
+    {
+      "type": "p",
+      "text": "In the early years of Structs-led mining operations, pirate guilds operating conventional military equipment were typically repelled before making planetfall, eliminating the need for planetary bombardment by defending fleet commanders."
+    },
+    {
+      "type": "p",
+      "text": "More recently, raids carried out by Structs, perhaps as a form of corporate or political espionage, have become increasingly prevalent. This new generation of raiders has exploited the capabilities of the ST-21 Command Ship to circumvent orbital defenses and rapidly deploy ground forces planetside."
+    },
+    {
+      "type": "p",
+      "text": "In response, the RT-4 Bomber was developed to bombard enemy forces at land and sea. Crucially, when its next-generation stealth drive is engaged, the RT-4 is able to tactically disengage from combat, evading most long-range detection."
+    }
+  ]
+}

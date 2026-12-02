@@ -1,0 +1,18 @@
+{
+  "id": "codex.lg-5-longshot-sam-launcher",
+  "title": "LG-5 \"Longshot\" SAM Launcher",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The LG-5 Multi-Target Missile Launcher, nicknamed \"Longshot,\" is a mobile missile platform designed in response to pirate bombing runs, which escalated following the rollout of the popular BR-9 “Breakaway” Tank."
+    },
+    {
+      "type": "p",
+      "text": "The Longshot was developed with four massive legs that allow it to navigate the unpredictable terrain of uncharted worlds, from which it is able to launch it’s RPTR Guided Missiles against both air and space-based targets."
+    },
+    {
+      "type": "p",
+      "text": "Armchair commenters in online discussion groups have criticized the Longshot Launcher's design, questioning why a long-range missile platform needs an expensive mobility system."
+    }
+  ]
+}

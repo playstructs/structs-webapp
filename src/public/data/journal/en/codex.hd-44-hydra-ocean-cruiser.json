@@ -1,0 +1,18 @@
+{
+  "id": "codex.hd-44-hydra-ocean-cruiser",
+  "title": "HD-44 \"Hydra\" Ocean Cruiser",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The HD-44 \"Hydra\" Cruiser is a heavily-armed warship designed for combat operations on ocean worlds."
+    },
+    {
+      "type": "p",
+      "text": "Considered the in-atmosphere sibling of the CT-C Battleship, the Hydra is designed as a powerhouse of planetary defense, able to respond to a multitude of potential enemy tactics across a given world."
+    },
+    {
+      "type": "p",
+      "text": "To this end, the HD-44 Cruiser features a compliment of PBM-17 Planetary Bombardment Missiles that can target enemy deployments across land and sea. Additionally, the Hydra is equipped with Model 7 Anti-Air Ballistic Cannons to deter enemy bombing runs, and an Electronic Warfare Suite to defeat incoming \"Smart\" armaments."
+    }
+  ]
+}

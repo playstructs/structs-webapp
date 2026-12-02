@@ -1724,9 +1724,13 @@ a.objective-dismiss:visited {
   padding: var(--spacing-md);
 }
 
-.map-dialogue-silhouette {
-  width: 40px;
-  height: 40px;
+/* Same framing as the HR Bot's lottie (.tutorial-dialogue-portrait svg). */
+.map-dialogue-portrait img {
+  position: absolute;
+  top: -8px;
+  left: -12px;
+  width: 64px;
+  height: 64px;
   image-rendering: pixelated;
 }
 
@@ -1747,9 +1751,20 @@ a.objective-dismiss:visited {
   gap: var(--spacing-xxl);
 }
 
-/* Planet artwork is still to come (plan TODO-7); until then only the battleground list shows. */
-.briefing-planet-art:empty {
-  display: none;
+/* The 80x80 planet at 2x inside the friendly focus brackets (prototype 10762:1179984). */
+.briefing-planet-art {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  flex-shrink: 0;
+}
+
+.briefing-planet-art img {
+  position: absolute;
+  inset: 0;
+  width: 160px;
+  height: 160px;
+  image-rendering: pixelated;
 }
 
 .briefing-battlegrounds {
