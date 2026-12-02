@@ -1,0 +1,156 @@
+import {MenuPage} from "../../framework/MenuPage";
+import {NavItemDTO} from "../../dtos/NavItemDTO";
+import {StructStillBuilder} from "../../builders/StructStillBuilder";
+import {PLAYER_TYPES} from "../../constants/PlayerTypes";
+import {AMBITS} from "../../constants/Ambits";
+import {RichText} from "../../util/RichText";
+import {t} from "../../i18n/Copy";
+
+/**
+ * The full-panel screens the Performance Review shows behind some lines
+ * (prototype frames 10762:1179984, 10762:1177433, 10762:1177897, 10762:1178132,
+ * 10762:1179432). Built like HRBotTalkingTemplate: a title-only nav, a screen,
+ * and the menu's dialogue panel for the line.
+ *
+ * Those prototype frames are flattened images in Figma, so their inner spacing
+ * is matched by eye.
+ */
+export class BriefingTemplate {
+
+  /**
+   * The Alpha Base grid: three rows by four columns, filled column by column.
+   * Column 1 is the CMD Ship, column 2 Planetary Structs, columns 3-4 Fleet Structs.
+   */
+  static ALPHA_BASE_COLUMNS = [
+    ['Command Ship', null, null],
+    ['Ore Extractor', 'Ore Refinery', 'Planetary Defense Cannon'],
+    ['Destroyer', 'Starfighter', 'Tank'],
+    ['Frigate', 'Pursuit Fighter', 'Mobile Artillery'],
+  ];
+
+  /** Which columns each Alpha Base step fills, and which it highlights. */
+  static ALPHA_BASE_STEPS = {
+    'alpha-base-1': {filled: 1, highlighted: [0]},
+    'alpha-base-2': {filled: 2, highlighted: [1]},
+    'alpha-base-3': {filled: 4, highlighted: [2, 3]},
+  };
+
+  /**
+   * @param {GameState} gameState
+   */
+  constructor(gameState) {
+    this.gameState = gameState;
+    this.structStillBuilder = new StructStillBuilder(gameState);
+  }
+
+  /** @return {string} the planet's name, for {planet} */
+  planetName() {
+    return this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].planet?.name ?? '';
+  }
+
+  structStillHTML(typeName) {
+    try {
+      const structType = this.gameState.structTypes.getStructType(typeName);
+      return this.structStillBuilder.build(structType).renderHTML();
+    } catch (error) {
+      return '';
+    }
+  }
+
+  /**
+   * @param {string} screenId
+   * @return {{label: string, html: string}}
+   */
+  screen(screenId) {
+    if (screenId === 'planet-scan') {
+      const planet = this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].planet;
+      const ambits = planet?.getAmbits?.() ?? [AMBITS.SPACE, AMBITS.AIR, AMBITS.LAND, AMBITS.WATER];
+      return {
+        label: this.planetName(),
+        html: `
+          <div class="briefing-screen briefing-planet-scan">
+            <div class="briefing-planet-art" aria-hidden="true"></div>
+            <ul class="briefing-battlegrounds">
+              ${ambits.map(ambit => {
+                const name = ambit.toLowerCase();
+                return `<li class="briefing-battleground"><i class="sui-icon sui-icon-${name}"></i><span class="sui-text-label">${RichText.escape(t(`briefing.battleground.${name}`))}</span></li>`;
+              }).join('')}
+            </ul>
+          </div>
+        `,
+      };
+    }
+
+    if (screenId === 'planetary-beacon') {
+      return {
+        label: t('briefing.sn-corporation'),
+        html: `
+          <div class="briefing-screen briefing-beacon">
+            <div class="briefing-beacon-art"><img src="/img/tiles/beacon/land.gif" alt=""></div>
+            <div class="briefing-beacon-card">
+              <div class="briefing-beacon-title sui-text-display">${RichText.escape(t('briefing.planetary-beacon.title'))}</div>
+              <div class="briefing-beacon-text sui-text-paragraph">${RichText.escape(t('briefing.planetary-beacon.text'))}</div>
+            </div>
+          </div>
+        `,
+      };
+    }
+
+    const step = BriefingTemplate.ALPHA_BASE_STEPS[screenId];
+    if (step) {
+      const columns = BriefingTemplate.ALPHA_BASE_COLUMNS.map((column, index) => `
+        <div class="briefing-grid-column ${step.highlighted.includes(index) ? 'sui-mod-active' : ''}">
+          ${column.map(typeName => `
+            <div class="briefing-grid-cell">${index < step.filled && typeName ? this.structStillHTML(typeName) : ''}</div>
+          `).join('')}
+        </div>
+      `).join('');
+      return {
+        label: t('briefing.alpha-base'),
+        html: `<div class="briefing-screen briefing-alpha-base"><div class="briefing-grid">${columns}</div></div>`,
+      };
+    }
+
+    return {label: '', html: ''};
+  }
+
+  /**
+   * Shows a screen with one line under it.
+   *
+   * @param {string} screenId
+   * @param {string} lineHTML rendered line
+   * @param {{indicatorHTML: string, onIndicatorMounted?: Function}} speaker
+   * @return {Promise<void>} resolves on OK
+   */
+  show(screenId, lineHTML, speaker) {
+    const {label, html} = this.screen(screenId);
+
+    MenuPage.setNavItems([new NavItemDTO('nav-item-briefing', RichText.escape(label))], 'nav-item-briefing');
+    MenuPage.disableCloseBtn();
+    MenuPage.setBodyContent(`<div class="full-screen-content-container briefing-container">${html}</div>`);
+    MenuPage.useOpaqueBackground();
+
+    MenuPage.setDialogueIndicatorContent(speaker.indicatorHTML);
+    speaker.onIndicatorMounted?.(document.getElementById(MenuPage.dialogueIndicatorContentId));
+    MenuPage.setDialogueScreenContent(lineHTML);
+    MenuPage.disableDialogueBtnB();
+    MenuPage.clearDialogueBtnBHandler();
+    MenuPage.enableDialogueBtnA();
+    MenuPage.showDialoguePanel();
+    MenuPage.open();
+
+    return new Promise(resolve => {
+      MenuPage.dialogueBtnAHandler = () => {
+        MenuPage.dialogueBtnAHandler = () => {};
+        resolve();
+      };
+    });
+  }
+
+  /** Puts the menu back as it was and returns to the map. */
+  static close() {
+    MenuPage.hideAndClearDialoguePanel();
+    MenuPage.enableCloseBtn();
+    MenuPage.close();
+  }
+}

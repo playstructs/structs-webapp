@@ -260,7 +260,7 @@ MenuPage.router.registerController(fleetController);
 
 // The Performance Review's state and the Journal. Off in the tutorial and for
 // spectators, whose sessions are not a real player's.
-const objectiveServices = new ObjectiveServices(gameState, guildAPI);
+const objectiveServices = new ObjectiveServices(gameState, guildAPI, {grassManager});
 if (!offlineMode) {
   objectiveServices.init();
 }
@@ -360,6 +360,7 @@ async function startApplication() {
   new Ticker().mount(document.getElementById(HUD_IDS.ACTION_BAR_PLAYER));
   if (!offlineMode) {
     new TickerFeed(gameState).start();
+    HUDViewModel.topLeftStatusBar.objectivesButtonComponent.clickHandler = () => objectiveServices.openObjectivesPanel();
   }
 
   MenuPage.sui.autoInitAll();
@@ -409,6 +410,8 @@ async function startApplication() {
   } else {
     const tutorialExit = TutorialMode.consumeExited();
     const returningFromTutorial = tutorialExit !== null;
+    // The Performance Review opens with the arrival briefing after the tutorial's FTL jump.
+    objectiveServices.arrivedFromTutorial = tutorialExit === TutorialMode.EXIT_COMPLETED;
     const savedAddress = gameState.signingAccount?.address;
     const savedPlayerId = gameState.keyPlayers[PLAYER_TYPES.PLAYER].id;
     const current = startupRecovery.current;

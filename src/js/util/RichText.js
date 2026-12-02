@@ -35,8 +35,8 @@ export class RichText {
     return RichText.escape(text)
       .replace(/\*\*(.+?)\*\*/g, '<span class="sui-text-neutral-primary">$1</span>')
       .replace(/\[\[(.+?)\]\]/g, '<span class="sui-text-accent">$1</span>')
-      .replace(/\{icon:png:([a-z0-9-]+)\}/g, '<i class="sui-icon sui-icon-$1"></i>')
-      .replace(/\{icon:([a-z0-9-]+)\}/g, '<i class="sui-icon-sm icon-$1"></i>')
+      .replace(/\{icon:png:([a-z0-9-]+)\}/g, '<i class="sui-icon sui-icon-$1 rich-text-icon"></i>')
+      .replace(/\{icon:([a-z0-9-]+)\}/g, '<i class="sui-icon-sm icon-$1 rich-text-icon"></i>')
       // Last, so a value can never be read as markup.
       .replace(/\{([A-Za-z][A-Za-z0-9_]*)\}/g, (match, name) => (
         Object.prototype.hasOwnProperty.call(vars, name) ? RichText.escape(vars[name]) : match

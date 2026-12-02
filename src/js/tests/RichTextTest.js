@@ -21,11 +21,11 @@ export class RichTextTest extends DTestSuite {
     },
     {
       text: 'Select the {icon:png:objectives} **Objectives Menu**.',
-      expected: 'Select the <i class="sui-icon sui-icon-objectives"></i> <span class="sui-text-neutral-primary">Objectives Menu</span>.',
+      expected: 'Select the <i class="sui-icon sui-icon-objectives rich-text-icon"></i> <span class="sui-text-neutral-primary">Objectives Menu</span>.',
     },
     {
       text: 'Use {icon:ballistic-weapon} Ballistic Weapons.',
-      expected: 'Use <i class="sui-icon-sm icon-ballistic-weapon"></i> Ballistic Weapons.',
+      expected: 'Use <i class="sui-icon-sm icon-ballistic-weapon rich-text-icon"></i> Ballistic Weapons.',
     },
     {
       text: 'Fleet has arrived at {planet}.',

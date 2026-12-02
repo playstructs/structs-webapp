@@ -307,6 +307,14 @@ a.sui-mod-disabled:visited {
   color: var(--text-accent);
 }
 
+/* Icons inside a line of text (RichText {icon:…}) sit at 12px, as in the prototype dialogue. */
+i.rich-text-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+  vertical-align: -1px;
+}
+
 /* ---- Text End ---- */
 
 
@@ -536,7 +544,8 @@ i.sui-icon-settings {
 }
 
 i.sui-icon-journal-folder,
-i.sui-icon-journal-how-to-play {
+i.sui-icon-journal-how-to-play,
+i.sui-icon-journal-performance-review {
   width: var(--icon-lg);
   height: var(--icon-lg);
 
@@ -545,6 +554,10 @@ i.sui-icon-journal-how-to-play {
 
 i.sui-icon-journal-how-to-play {
   background-image: url("/img/sui/icon/journal-how-to-play.svg");
+}
+
+i.sui-icon-journal-performance-review {
+  background-image: url("/img/sui/icon/journal-performance-review.svg");
 }
 
 i.sui-icon-journal-document,

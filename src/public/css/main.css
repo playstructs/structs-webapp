@@ -1630,6 +1630,225 @@ img.glitch-logo {
   gap: var(--spacing-xl);
 }
 
+/* ---- Objectives panel (Figma Objective Menu 12790:588178) ---- */
+
+/* The panel title is underlined like the title variant of the Menu Nav. */
+.sui-offcanvas-header:has(.objectives-panel-title) {
+  border-bottom: 2px solid var(--accent-primary-active);
+  color: var(--accent-primary-active);
+}
+
+.objectives-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+/* Rows share their 1px strokes, drawn inside the box as Figma does. */
+.objective-row {
+  display: flex;
+  width: 100%;
+  margin-bottom: -1px;
+  padding: 12px;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 12px;
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+
+.objective-row:last-child {
+  margin-bottom: 0;
+}
+
+.objective-text {
+  min-width: 1px;
+  margin: 0;
+  flex: 1 0 0;
+  color: var(--text-body);
+}
+
+.objective-progress {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--spacing-md);
+}
+
+.objective-tip,
+a.objective-tip:link,
+a.objective-tip:visited {
+  display: flex;
+  padding: var(--spacing-md);
+  text-decoration: none;
+}
+
+.objective-progress-bar {
+  min-width: 1px;
+  flex: 1 0 0;
+}
+
+.objective-count {
+  color: var(--text-hint);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.objective-done {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.objective-dismiss-row {
+  display: flex;
+  width: 100%;
+  min-height: 32px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.objective-dismiss,
+a.objective-dismiss:link,
+a.objective-dismiss:visited {
+  display: flex;
+  align-items: center;
+  color: var(--text-body);
+  text-decoration: none;
+}
+
+.objective-dismiss-icon {
+  display: flex;
+  padding: var(--spacing-md);
+}
+
+.map-dialogue-silhouette {
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+
+/* ---- Briefing screens (prototype 10762:1179984, 10762:1177433, 10762:1179432) ---- */
+
+.briefing-container {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+.briefing-screen {
+  display: flex;
+  padding: var(--spacing-xl);
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-xxl);
+}
+
+/* Planet artwork is still to come (plan TODO-7); until then only the battleground list shows. */
+.briefing-planet-art:empty {
+  display: none;
+}
+
+.briefing-battlegrounds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+
+.briefing-battleground {
+  display: flex;
+  min-width: 160px;
+  padding: var(--spacing-md) var(--spacing-xl);
+  align-items: center;
+  gap: 12px;
+  color: var(--accent-primary);
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+
+.briefing-battleground i.sui-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.briefing-grid {
+  display: flex;
+  outline: 1px solid var(--accent-primary);
+  outline-offset: -1px;
+}
+
+.briefing-grid-column {
+  display: flex;
+  flex-direction: column;
+}
+
+.briefing-grid-column.sui-mod-active {
+  border-bottom: none;
+  background-color: var(--surface-player-highlight);
+}
+
+/* Struct art sits inside a transparent 128px tile, so it is drawn larger than the cell to fill it as the prototype does. */
+.briefing-grid-cell {
+  --tile-width: 60px;
+  --tile-height: 60px;
+
+  overflow: visible;
+
+  display: flex;
+  width: 46px;
+  height: 46px;
+  align-items: center;
+  justify-content: center;
+  outline: 1px solid var(--accent-primary);
+  outline-offset: -1px;
+}
+
+/* The beacon fills a quarter of its 128px tile; drawn at 3x and cropped to the beacon, as in the prototype. */
+.briefing-grid-cell .struct-still {
+  max-width: none;
+  max-height: none;
+  flex: none;
+}
+
+.briefing-beacon-art {
+  width: 120px;
+  height: 120px;
+  overflow: hidden;
+}
+
+.briefing-beacon-art img {
+  width: 384px;
+  height: 384px;
+  margin: -132px;
+  image-rendering: pixelated;
+}
+
+.briefing-beacon-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.briefing-beacon-title {
+  padding: 0 var(--spacing-sm);
+  color: var(--text-player-highlight);
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+
+.briefing-beacon-text {
+  padding: var(--spacing-xs) var(--spacing-md);
+  color: var(--text-body);
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+
 /* ---- Journal (Figma 12747:566451, 12763:568488, 12763:569486, 12806:878654, 12806:598513) ---- */
 
 .journal-index-row {

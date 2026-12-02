@@ -122,6 +122,31 @@ export class ObjectiveStateStoreTest extends DTestSuite {
     this.assertEquals(store.dirty, false);
   });
 
+  savedDirtyClearsOnceTheServerHasEverythingTest = new DTest('savedDirtyClearsOnceTheServerHasEverythingTest', function() {
+    const {store, storage} = loadedStore();
+    store.apply({s: {intro: 1764599000000}});
+    this.assertEquals(JSON.parse(storage.getItem('objectiveState:1-101')).dirty, true);
+
+    store.mergeIn(JSON.parse(encode(store.getState())), true);
+
+    this.assertEquals(store.dirty, false);
+    this.assertEquals(JSON.parse(storage.getItem('objectiveState:1-101')).dirty, false);
+  });
+
+  otherTabsUnsentChangesKeepTheSavedFlagTest = new DTest('otherTabsUnsentChangesKeepTheSavedFlagTest', function() {
+    const storage = new MemoryStorage();
+    const tabA = loadedStore({storage});
+    const tabB = loadedStore({storage});
+    tabA.store.apply({s: {intro: 1764599000000}});
+
+    // B's server copy has only its own view; A's change in storage is still unsent.
+    tabB.store.mergeIn({v: 1, e: 0}, true);
+
+    this.assertEquals(tabB.store.dirty, true);
+    this.assertEquals(tabB.store.getState().s.intro, 1764599000000);
+    this.assertEquals(JSON.parse(storage.getItem('objectiveState:1-101')).dirty, true);
+  });
+
   higherEpochFromServerReplacesLocalTest = new DTest('higherEpochFromServerReplacesLocalTest', function() {
     const {store, storage} = loadedStore();
     store.apply({s: {intro: 1764599000000}});

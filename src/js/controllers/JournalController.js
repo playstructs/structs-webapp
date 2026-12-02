@@ -2,6 +2,7 @@ import {AbstractController} from "../framework/AbstractController";
 import {JournalIndexViewModel} from "../view_models/journal/JournalIndexViewModel";
 import {JournalListViewModel} from "../view_models/journal/JournalListViewModel";
 import {JournalEntryViewModel} from "../view_models/journal/JournalEntryViewModel";
+import {JournalObjectivesViewModel} from "../view_models/journal/JournalObjectivesViewModel";
 import {JOURNAL_LISTS} from "../journal/JournalManifest";
 
 /**
@@ -35,5 +36,10 @@ export class JournalController extends AbstractController {
    */
   entry(options = {}) {
     new JournalEntryViewModel(this.gameState, this.services, options.id).render();
+  }
+
+  /** Completed Performance Review objectives. */
+  objectives() {
+    new JournalObjectivesViewModel(this.services).render();
   }
 }

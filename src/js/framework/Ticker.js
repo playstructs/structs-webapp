@@ -1,3 +1,5 @@
+import {EVENTS} from "../constants/Events";
+
 /**
  * The map ticker (Figma Ticker 3871:148911): a short feed of recent events above
  * the player's action bar.
@@ -66,9 +68,14 @@ export class Ticker {
     Ticker.instance?.push(line);
   }
 
-  /** Re-checks whether the map is covered and starts or holds line timers. */
+  /**
+   * Re-checks whether the map is covered and starts or holds line timers. Also
+   * announces the change, for anything else waiting on a clear map (objective
+   * dialogue).
+   */
   static refresh() {
     Ticker.instance?.refresh();
+    globalThis.window?.dispatchEvent?.(new CustomEvent(EVENTS.MAP_COVERAGE_CHANGED));
   }
 
   /**

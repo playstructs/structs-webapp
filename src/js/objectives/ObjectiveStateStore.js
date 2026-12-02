@@ -237,15 +237,25 @@ export class ObjectiveStateStore {
   /**
    * Reads what other tabs saved and merges before writing, so tabs never
    * overwrite each other's progress.
+   *
+   * The saved dirty flag is taken over only when the saved copy brought in
+   * something this tab lacked: that is another tab's change, which may not have
+   * reached the server. Anything this tab already had is covered by its own
+   * flag, so the flag clears once the server has everything.
    */
   writeLocal() {
-    if (!this.storage) {
+    // Without a player there is no key to save under; nothing is written.
+    if (!this.storage || !this.playerId) {
       return;
     }
     const local = this.readLocal();
+    const before = encode(this.state);
     this.state = merge(this.state, local.state);
+    if (local.dirty && encode(this.state) !== before) {
+      this.dirty = true;
+    }
     try {
-      this.storage.setItem(this.storageKey(), JSON.stringify({state: this.state, dirty: this.dirty || local.dirty}));
+      this.storage.setItem(this.storageKey(), JSON.stringify({state: this.state, dirty: this.dirty}));
     } catch (error) {
       console.debug('[Objectives] could not save state locally:', error);
     }

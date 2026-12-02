@@ -21,10 +21,11 @@ export class JournalIndexViewModel extends AbstractViewModel {
       {list: JOURNAL_LISTS.CODEX, labelKey: 'journal.codex', icon: 'journal-folder', buttonId: 'journal-index-codex'},
       {list: JOURNAL_LISTS.HOWTO, labelKey: 'journal.howto', icon: 'journal-how-to-play', buttonId: 'journal-index-howto'},
     ];
+    this.performanceReviewRow = {list: null, labelKey: 'journal.performance-review', icon: 'journal-performance-review', buttonId: 'journal-index-performance-review'};
   }
 
   renderRowHTML(row, state) {
-    const unread = JournalState.unreadCount(row.list, state);
+    const unread = row.list ? JournalState.unreadCount(row.list, state) : 0;
     const unreadHTML = unread > 0
       ? `<span class="journal-unread sui-text-label">${RichText.escape(t('journal.unread').replace('{n}', unread))}</span>`
       : '';
@@ -44,11 +45,21 @@ export class JournalIndexViewModel extends AbstractViewModel {
   }
 
   initPageCode() {
-    for (const row of this.rows) {
+    for (const row of this.visibleRows(this.services.store.getState())) {
       document.getElementById(row.buttonId).addEventListener('click', () => {
-        MenuPage.router.goto('Journal', 'list', {list: row.list});
+        if (row.list) {
+          MenuPage.router.goto('Journal', 'list', {list: row.list});
+        } else {
+          MenuPage.router.goto('Journal', 'objectives');
+        }
       });
     }
+  }
+
+  /** The Performance Review row appears once an objective is completed (plan D13). */
+  visibleRows(state) {
+    const anyCompleted = Object.values(state.o ?? {}).some(entry => entry.c);
+    return anyCompleted ? [...this.rows, this.performanceReviewRow] : this.rows;
   }
 
   render() {
@@ -58,7 +69,7 @@ export class JournalIndexViewModel extends AbstractViewModel {
     MenuPage.setPageTemplateHeaderBtn(t('journal.title'));
     MenuPage.setPageTemplateContent(`
       <div class="menu-index-layout journal-index">
-        ${this.rows.map(row => this.renderRowHTML(row, state)).join('')}
+        ${this.visibleRows(state).map(row => this.renderRowHTML(row, state)).join('')}
       </div>
     `);
     MenuPage.hideAndClearDialoguePanel();

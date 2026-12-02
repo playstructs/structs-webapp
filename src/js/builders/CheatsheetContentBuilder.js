@@ -1,3 +1,6 @@
+import {OBJECTIVES_BY_ID} from "../objectives/definitions/index";
+import {RichText} from "../util/RichText";
+import {t} from "../i18n/Copy";
 import {SUICheatsheetContentBuilder} from "../sui/SUICheatsheetContentBuilder";
 import {
   STRUCT_DESCRIPTIONS,
@@ -770,6 +773,17 @@ export class CheatsheetContentBuilder extends SUICheatsheetContentBuilder {
     let html = '';
 
     switch (dataset.suiCheatsheet) {
+      // The tip on a Performance Review objective (Figma 12790:589232).
+      case 'objective': {
+        const definition = OBJECTIVES_BY_ID.get(dataset.objectiveId);
+        html = this.renderer.renderContentHTML(
+          t('objectives.cheatsheet.title'),
+          null,
+          null,
+          definition ? RichText.render(t(definition.cheatsheetKey)) : ''
+        );
+        break;
+      }
       // Opening the deploy menu is free; only the Struct chosen from it costs battery.
       case 'deploy':
         html = this.renderer.renderContentHTML(

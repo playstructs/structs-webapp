@@ -1,4 +1,6 @@
 import enUi from "./en/ui";
+import enObjectives from "./en/objectives";
+import enSequences from "./en/sequences";
 
 /**
  * Player-facing wording for the Performance Review, ticker and Journal, looked up
@@ -8,7 +10,7 @@ import enUi from "./en/ui";
  * keys it lacks fall back to English.
  */
 const CATALOGS = {
-  en: {...enUi},
+  en: {...enUi, ...enObjectives, ...enSequences},
 };
 
 /**
@@ -39,6 +41,9 @@ export function t(key) {
   }
   return text;
 }
+
+/** Keys whose copy is still being written (plan TODO-1); they are empty, and their lines are skipped. */
+export const PENDING_COPY = ['seq.veteran-intro.1', 'seq.veteran-intro.2'];
 
 /**
  * @param {string} key

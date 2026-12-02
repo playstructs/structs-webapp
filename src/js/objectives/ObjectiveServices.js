@@ -7,11 +7,20 @@ import {JournalState} from "../journal/JournalState";
 import {JOURNAL_ENTRIES} from "../journal/JournalManifest";
 import {Ticker} from "../framework/Ticker";
 import {t} from "../i18n/Copy";
+import {ObjectiveEngine} from "./ObjectiveEngine";
+import {DialogueDirector} from "./DialogueDirector";
+import {FeatureGates} from "./FeatureGates";
+import {MapDialogue} from "../framework/MapDialogue";
+import {BriefingTemplate} from "../view_models/templates/BriefingTemplate";
+import {TutorialPointer} from "../tutorial/TutorialPointer";
+import {ObjectivesButtonComponent} from "../view_models/components/hud/ObjectivesButtonComponent";
+import {ObjectivesOffcanvas} from "../view_models/components/offcanvas/ObjectivesOffcanvas";
+import {ObjectiveStateChangedEvent} from "../events/ObjectiveStateChangedEvent";
 
 /**
- * The Performance Review's shared pieces for the logged-in player: the synced
- * state store and the Journal content, plus the one Journal rule that needs no
- * objectives: a struct's first build unlocks its Codex entry.
+ * The Performance Review for the logged-in player: the synced state store, the
+ * Journal content and its struct rule (a struct's first build unlocks its Codex
+ * entry), and the objectives engine with its dialogue director and panel.
  *
  * Starts once the player has a planet: after login, or, for a brand-new player,
  * on arriving at their first planet (signup never sends LoginCompleteEvent).
@@ -27,16 +36,29 @@ export class ObjectiveServices {
    * @param {JournalRepository} [deps.journal]
    * @param {function(): number} [deps.now]
    * @param {function({iconHTML: string, text: string}): void} [deps.tick]
+   * @param {?GrassManager} [deps.grassManager] for the ledger facts listener
    */
-  constructor(gameState, guildAPI, {store = null, journal = null, now = () => Date.now(), tick = line => Ticker.push(line)} = {}) {
+  constructor(gameState, guildAPI, {
+    store = null,
+    journal = null,
+    now = () => Date.now(),
+    tick = line => Ticker.push(line),
+    grassManager = null,
+  } = {}) {
     this.gameState = gameState;
+    this.guildAPI = guildAPI;
     this.store = store ?? new ObjectiveStateStore({guildAPI});
     this.journal = journal ?? new JournalRepository();
     this.now = now;
     this.tick = tick;
+    this.grassManager = grassManager;
     this.playerId = null;
     this.ready = null;
     this.lifecycle = null;
+    this.engine = null;
+    this.director = null;
+    /** Set by index.js on the first boot after finishing the tutorial. */
+    this.arrivedFromTutorial = false;
   }
 
   /** Listens for the moments the player has a planet. Call once at startup. */
@@ -44,6 +66,13 @@ export class ObjectiveServices {
     const startIfReady = () => this.startIfReady();
     window.addEventListener(EVENTS.LOGIN_COMPLETE, startIfReady);
     window.addEventListener(EVENTS.PLAYER_PLANET_CHANGED, startIfReady);
+    window.addEventListener(EVENTS.OBJECTIVE_STATE_CHANGED, () => this.updateObjectivesButton());
+
+    // The Field Generator gate applies once the player's history is known (catch-up done).
+    FeatureGates.stateProvider = () => {
+      const state = this.store.isLoaded() ? this.store.getState() : null;
+      return state?.s?.catchup ? state : null;
+    };
   }
 
   /** @return {Promise<void>} resolves when the store has the server copy merged in */
@@ -71,7 +100,66 @@ export class ObjectiveServices {
     this.ready = this.store.start(playerId).then(() => {
       // Structs that already stand were built before this session: no ticker lines.
       this.unlockForBuiltStructs(false);
+      this.startObjectives();
     });
+  }
+
+  startObjectives() {
+    this.engine?.stop();
+    this.director?.stop();
+
+    this.director = new DialogueDirector({
+      gameState: this.gameState,
+      store: this.store,
+      mapDialogue: MapDialogue,
+      briefing: new BriefingTemplate(this.gameState),
+      closeBriefing: () => BriefingTemplate.close(),
+      pointer: new TutorialPointer(),
+    });
+    this.engine = new ObjectiveEngine({
+      gameState: this.gameState,
+      store: this.store,
+      guildAPI: this.guildAPI,
+      grassManager: this.grassManager,
+      director: this.director,
+      unlockJournalEntry: (entryId, announce) => this.unlockJournalEntry(entryId, announce),
+      tick: this.tick,
+      now: this.now,
+    });
+
+    this.director.start();
+    this.store.subscribe((state, source) => {
+      if (source === 'remote') {
+        // Another tab or device changed something: update quietly, then let the
+        // engine and director see it.
+        window.dispatchEvent(new ObjectiveStateChangedEvent());
+        this.engine?.requestEvaluate();
+      }
+    });
+    this.engine.start({arrivedFromTutorial: this.arrivedFromTutorial})
+      .then(() => this.updateObjectivesButton())
+      .catch(error => console.warn('[Objectives] engine failed to start:', error));
+  }
+
+  /** Shows the Objectives button once the player has an objective. */
+  updateObjectivesButton() {
+    const state = this.store.getState();
+    const hasObjectives = Object.values(state.o ?? {}).some(entry => entry.a);
+    ObjectivesButtonComponent.setVisible(hasObjectives);
+  }
+
+  openObjectivesPanel() {
+    new ObjectivesOffcanvas(this.gameState, this).render();
+  }
+
+  /**
+   * @param {string} objectiveId
+   */
+  dismissObjective(objectiveId) {
+    if (this.store.getState().o?.[objectiveId]?.c) {
+      this.store.apply({o: {[objectiveId]: {d: this.now()}}});
+      window.dispatchEvent(new ObjectiveStateChangedEvent());
+    }
   }
 
   /**
