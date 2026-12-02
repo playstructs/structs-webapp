@@ -18,6 +18,7 @@ import {ObjectivesOffcanvas} from "../view_models/components/offcanvas/Objective
 import {ObjectiveStateChangedEvent} from "../events/ObjectiveStateChangedEvent";
 import {FEATURE_FLAGS} from "../constants/FeatureFlags";
 import {JOURNAL_UNLOCK} from "../journal/JournalManifest";
+import {OBJECTIVES} from "./definitions/index";
 
 /**
  * The Performance Review for the logged-in player: the synced state store, the
@@ -157,10 +158,19 @@ export class ObjectiveServices {
       .catch(error => console.warn('[Objectives] engine failed to start:', error));
   }
 
-  /** Shows the Objectives button once the player has an objective. */
+  /**
+   * @param {string} objectiveId
+   * @return {boolean} whether its dialogue has told the player of it, so the panel lists it
+   */
+  isDisclosed(objectiveId) {
+    return this.director?.isDisclosed(objectiveId)
+      ?? DialogueDirector.wasDisclosed(this.store.getState(), objectiveId);
+  }
+
+  /** Shows the Objectives button once the player has been told of an objective. */
   updateObjectivesButton() {
     const state = this.store.getState();
-    const hasObjectives = Object.values(state.o ?? {}).some(entry => entry.a);
+    const hasObjectives = OBJECTIVES.some(definition => state.o?.[definition.id]?.a && this.isDisclosed(definition.id));
     ObjectivesButtonComponent.setVisible(FEATURE_FLAGS.OBJECTIVES && hasObjectives);
   }
 

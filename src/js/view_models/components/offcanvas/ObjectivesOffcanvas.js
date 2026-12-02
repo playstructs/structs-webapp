@@ -5,11 +5,17 @@ import {progress} from "../../../objectives/conditions";
 import {ProgressBarComponent} from "../ProgressBarComponent";
 import {RichText} from "../../../util/RichText";
 import {t} from "../../../i18n/Copy";
+import {DialogueDirector} from "../../../objectives/DialogueDirector";
+import {NotificationDialogue} from "../../../framework/NotificationDialogue";
 
 /**
  * The Objectives panel (Figma Objective Menu 12790:588178): open objectives with
  * their progress, then completed ones until dismissed. Opened from the
  * Objectives button in the status bar.
+ *
+ * An objective is listed only once its dialogue has told the player of it.
+ * Opened while a line of dialogue is showing, the panel covers the line and
+ * leaves it there for when the panel closes.
  */
 export class ObjectivesOffcanvas {
 
@@ -24,14 +30,16 @@ export class ObjectivesOffcanvas {
 
   /**
    * @param {object} state
+   * @param {function(string): boolean} [isDisclosed] whether the player has been told of an objective
    * @return {{open: object[], completed: object[]}} definitions in panel order
    */
-  static rows(state) {
+  static rows(state, isDisclosed = id => DialogueDirector.wasDisclosed(state, id)) {
     const entry = definition => state.o?.[definition.id];
-    const open = OBJECTIVES
+    const listed = OBJECTIVES.filter(definition => isDisclosed(definition.id));
+    const open = listed
       .filter(definition => entry(definition)?.a && !entry(definition).c)
       .sort((a, b) => entry(a).a - entry(b).a);
-    const completed = OBJECTIVES
+    const completed = listed
       .filter(definition => entry(definition)?.c && !entry(definition).d)
       .sort((a, b) => entry(a).c - entry(b).c);
     return {open, completed};
@@ -80,7 +88,7 @@ export class ObjectivesOffcanvas {
 
   renderHTML() {
     const state = this.services.store.getState();
-    const {open, completed} = ObjectivesOffcanvas.rows(state);
+    const {open, completed} = ObjectivesOffcanvas.rows(state, id => this.services.isDisclosed(id));
     if (open.length === 0 && completed.length === 0) {
       return '<div class="objectives-panel"></div>';
     }
@@ -105,6 +113,14 @@ export class ObjectivesOffcanvas {
 
     // Keep the panel current while it is open; setContent() from anything else aborts this.
     window.addEventListener(EVENTS.OBJECTIVE_STATE_CHANGED, () => this.refresh(), {signal});
+
+    // A dialogue line under the panel waits for it: a click there only closes the
+    // panel, rather than also answering a line the player cannot fully see.
+    document.getElementById(NotificationDialogue.dialoguePanelId)?.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      offcanvas.close();
+    }, {capture: true, signal});
   }
 
   refresh() {

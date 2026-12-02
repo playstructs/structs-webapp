@@ -1,0 +1,22 @@
+{
+  "id": "codex.lk-7-lookout-planetary-defense-cannon",
+  "title": "LK-7 \"Lookout\" Planetary Defense Cannon",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The LK-7 “Lookout” Planetary Defense Cannon is a defensive installation marketed as the “ultimate deterrent” against raiders and pirates in frontier space."
+    },
+    {
+      "type": "p",
+      "text": "The primary role of the Lookout is to provide fire support for a Struct force defending an Alpha Base. Ironically, this “pirate deterrent” is equally popular among raiders, who use it to defend their own bases--leading some online commenters to accuse the company of deliberately failing to vet their customers."
+    },
+    {
+      "type": "p",
+      "text": "A Struct intelligence operating a Lookout PDC has access to a planetary sensor-net designed to quickly identify enemy units engaged in offensive operations."
+    },
+    {
+      "type": "p",
+      "text": "The exceptional targeting of the LK-7 then allows counter-strikes to be launched against enemy forces across all types of planetary battlegrounds."
+    }
+  ]
+}

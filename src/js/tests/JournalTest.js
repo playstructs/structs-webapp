@@ -4,7 +4,7 @@ import {
   JOURNAL_LISTS,
   JOURNAL_SECTIONS,
   JOURNAL_UNLOCK,
-  PENDING_JOURNAL_ENTRIES,
+  GAME_JOURNAL_ENTRIES,
   STRUCT_CODEX_ENTRIES
 } from "../journal/JournalManifest";
 import {JournalState} from "../journal/JournalState";
@@ -59,7 +59,7 @@ export class JournalTest extends DTestSuite {
       const data = ENTRY_DATA.get(id);
       this.assertEquals(!!data, true);
       this.assertEquals(typeof journalIndex.titles[id], 'string');
-      this.assertEquals(data.blocks.length > 0 || PENDING_JOURNAL_ENTRIES.includes(id), true);
+      this.assertEquals(data.blocks.length > 0, true);
     }
     // And no content file is left out of the manifest.
     for (const id of ENTRY_DATA.keys()) {
@@ -73,7 +73,7 @@ export class JournalTest extends DTestSuite {
       const manifest = JOURNAL_SECTIONS
         .filter(section => section.list === list)
         .flatMap(section => section.entries.map(entry => entry.id))
-        .filter(id => !PENDING_JOURNAL_ENTRIES.includes(id));
+        .filter(id => !GAME_JOURNAL_ENTRIES.includes(id));
       this.assertArrayEquals(manifest, imported);
     }
     for (const section of JOURNAL_SECTIONS) {
@@ -108,6 +108,8 @@ export class JournalTest extends DTestSuite {
   firstBuildUnlocksItsCodexEntryButNotTheCommandShipTest = new DTest('firstBuildUnlocksItsCodexEntryButNotTheCommandShipTest', function() {
     this.assertEquals(STRUCT_CODEX_ENTRIES['Ore Extractor'], 'codex.ls-0-laser-sword-ore-extractor');
     this.assertEquals(STRUCT_CODEX_ENTRIES['Command Ship'], undefined);
+    // Every other struct type has an entry.
+    this.assertEquals(Object.keys(STRUCT_CODEX_ENTRIES).length, 21);
 
     const {objectiveServices, applied} = services();
     objectiveServices.onStructBuilt({owner: '1-101', type: 14});
@@ -116,9 +118,10 @@ export class JournalTest extends DTestSuite {
     objectiveServices.onStructBuilt({owner: '1-101', type: 9});
     objectiveServices.onStructBuilt({owner: '1-999', type: 14});
 
-    // Once, only for the Extractor, only for the player's own struct.
-    this.assertEquals(applied.length, 1);
+    // Once each, not for the Command Ship, only for the player's own structs.
+    this.assertEquals(applied.length, 2);
     this.assertEquals(applied[0].j['codex.ls-0-laser-sword-ore-extractor'].u, 1764600000000);
+    this.assertEquals(applied[1].j['codex.br-9-breakaway-tank'].u, 1764600000000);
   });
 
   alreadyUnlockedRewardsAreSilentTest = new DTest('alreadyUnlockedRewardsAreSilentTest', function() {

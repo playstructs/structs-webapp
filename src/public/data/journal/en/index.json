@@ -127,6 +127,24 @@
     "codex.command-ship": "ST-21 \"Spearpoint\" Command Ship",
     "codex.ls-0-laser-sword-ore-extractor": "LS-0 \"Laser Sword\" Ore Extractor",
     "codex.gr-3-greybox-ore-refinery": "GR-3 \"Greybox\" Ore Refinery",
-    "codex.field-generator": "Field Generator"
+    "codex.field-generator": "MG-4 \"Magenta\" Field Generator",
+    "codex.t70-shieldwall-orbital-shield-generator": "T70 \"Shieldwall\" Orbital Shield Generator",
+    "codex.ob-6-observer-jamming-satellite": "OB-6 \"Observer\" Jamming Satellite",
+    "codex.hs-99-hardshell-ore-bunker": "HS-99 \"Hardshell\" Ore Bunker",
+    "codex.lk-7-lookout-planetary-defense-cannon": "LK-7 \"Lookout\" Planetary Defense Cannon",
+    "codex.hs-5-homestead-continental-power-plant": "HS-5 \"Homestead\" Continental Power Plant",
+    "codex.cs-8-constellation-world-engine": "CS-8 \"Constellation\" World Engine",
+    "codex.ct-c-cataclysm-battleship": "CT-C \"Cataclysm\" Battleship",
+    "codex.gb-1-gambit-starfighter": "GB-1 \"Gambit\" Starfighter",
+    "codex.sk-4-skylight-frigate": "SK-4 \"Skylight\" Frigate",
+    "codex.sq-11-squall-pursuit-fighter": "SQ-11 \"Squall\" Pursuit Fighter",
+    "codex.rt-4-rolling-thunder-stealth-bomber": "RT-4 \"Rolling Thunder\" Stealth Bomber",
+    "codex.skmr-skimmer-high-altitude-interceptor": "SKMR \"Skimmer\" High Altitude Interceptor",
+    "codex.ac-4-archer-mobile-artillery": "AC-4 \"Archer\" Mobile Artillery",
+    "codex.br-9-breakaway-tank": "BR-9 \"Breakaway\" Tank",
+    "codex.lg-5-longshot-sam-launcher": "LG-5 \"Longshot\" SAM Launcher",
+    "codex.hd-44-hydra-ocean-cruiser": "HD-44 \"Hydra\" Ocean Cruiser",
+    "codex.kr-3-kraken-destroyer": "KR-3 \"Kraken\" Destroyer",
+    "codex.lv-2-leviathan-submersible": "LV-2 \"Leviathan\" Submersible"
   }
 }

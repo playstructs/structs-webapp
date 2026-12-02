@@ -1,0 +1,18 @@
+{
+  "id": "codex.kr-3-kraken-destroyer",
+  "title": "KR-3 \"Kraken\" Destroyer",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The KR-3 \"Kraken\" is a Destroyer-class sea-based combat vessel."
+    },
+    {
+      "type": "p",
+      "text": "One of the longest-serving lines of combat Struct, the Kraken is designed to engage targets at sea and air with versatile 05-PRY guided missiles."
+    },
+    {
+      "type": "p",
+      "text": "Although it lacks the specialized combat features of some of its contemporaries, it is considered a cost-effective and adaptable combat Struct for operations on worlds with liquid oceans."
+    }
+  ]
+}

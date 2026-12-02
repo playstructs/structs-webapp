@@ -1,0 +1,26 @@
+{
+  "id": "codex.ct-c-cataclysm-battleship",
+  "title": "CT-C \"Cataclysm\" Battleship",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The CT-C \"Cataclysm\" Class Battleship is the largest and most advanced combat Struct currently manufactured by the ST-21 Command Ship."
+    },
+    {
+      "type": "p",
+      "text": "The Cataclysm is the latest model in a long-standing Structs product line. For many years, client worlds felt a heavily-armed Struct warship was an unnecessary expense for most mining colonies. However, the continuing escalation of pirate activities and incidents of espionage have resulted in consistent year-over-year demand for the Cataclysm and its predecessors."
+    },
+    {
+      "type": "p",
+      "text": "With a T70 \"Skypiercer\" Mass Accelerator Cannon serving as it’s primary armament, the Cataclysm is able to precision-target enemy units and encampments both planetside and in orbit, making it an effective response to various battlefield scenarios."
+    },
+    {
+      "type": "p",
+      "text": "Although it is considered a war crime to orbitally bombard any planet containing Alpha Ore deposits, criminal raiders still employ the CT-C Battleship in their operations. Although the CT-C is more than capable of delivering a projectile to the planet surface with impact force equivalent to a nuclear weapon, projectile speeds must be significantly limited when engaging in planetary bombardment to avoid catastrophic space-distortion reactions from Alpha Ore deposits."
+    },
+    {
+      "type": "p",
+      "text": "Defensively, the CT-C also employs a sophisticated electronic warfare suite, capable of defeating many popular \"smart\" armaments."
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "codex.sk-4-skylight-frigate",
+  "title": "SK-4 \"Skylight\" Frigate",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The SK-4 \"Skylight\" Class Frigate is a popular space-superiority combat vessel, named for it's characteristic front-facing sensor-dome."
+    },
+    {
+      "type": "p",
+      "text": "Equipped with RPTR missiles and a sophisticated long-range targeting suite, the SK-4 class is capable of engaging air and space-based targets from orbit."
+    },
+    {
+      "type": "p",
+      "text": "The Frigate’s earth-coloured outer hull and cylindrical propulsion pods have led some online commenters to assign it colourful nicknames based on popular caffeinated drinks."
+    }
+  ]
+}

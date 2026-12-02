@@ -1,0 +1,18 @@
+{
+  "id": "codex.sq-11-squall-pursuit-fighter",
+  "title": "SQ-11 \"Squall\" Pursuit Fighter",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The SQ-11 Pursuit Fighter, nicknamed \"Squall\" by piloting intelligences, is an in-atmosphere air-to-air combat Struct."
+    },
+    {
+      "type": "p",
+      "text": "The primary role of the SQ-11 is to establish air superiority and create tactical opportunities for specialized attack aircraft such as the RT-4 Stealth Bomber."
+    },
+    {
+      "type": "p",
+      "text": "Squall fighters are equipped with an electronic warfare suite to protect against \"smart\" weapons, making them a persistent nuisance to enemy aircraft that rely heavily on such guided weapon systems."
+    }
+  ]
+}

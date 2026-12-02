@@ -5,6 +5,10 @@
  * that folder's index.json (imported from playstructs.com by
  * tools/journal/import-codex.cjs). This file decides structure only.
  *
+ * Struct entries the site lacks were written for the game from the Design
+ * System's struct pages (Figma Structs Design System 6947:128940, 6412:337267);
+ * they are marked gameOnly, which the importer leaves alone.
+ *
  * unlock:
  *   'start'  open to every player from the beginning, and treated as already read
  *   'locked' hidden until state.j[id].u is set, by an objective reward or, when
@@ -28,6 +32,10 @@ export const JOURNAL_LAYOUTS = {
 
 const locked = (id, extra = {}) => ({id, unlock: JOURNAL_UNLOCK.LOCKED, ...extra});
 const start = (id) => ({id, unlock: JOURNAL_UNLOCK.START});
+/** A struct's Codex entry, unlocked by its first build. */
+const struct = (id, structType, extra = {}) => locked(id, {layout: JOURNAL_LAYOUTS.UNIT, structType, ...extra});
+/** The same, for a struct the site has no entry for. */
+const gameStruct = (id, structType) => struct(id, structType, {gameOnly: true});
 
 /** @type {{list: string, id: string, titleKey: string, entries: object[]}[]} */
 export const JOURNAL_SECTIONS = [
@@ -98,16 +106,38 @@ export const JOURNAL_SECTIONS = [
   {
     list: JOURNAL_LISTS.CODEX, id: 'struct-variants', titleKey: 'journal.section.struct-variants', entries: [
       // Every player has a Command Ship, so its entry comes from the Move the CMD Ship objective, not a build.
-      locked('codex.command-ship', {layout: JOURNAL_LAYOUTS.UNIT, structType: 'Command Ship', unlockOnBuild: false}),
-      locked('codex.ls-0-laser-sword-ore-extractor', {layout: JOURNAL_LAYOUTS.UNIT, structType: 'Ore Extractor'}),
-      locked('codex.gr-3-greybox-ore-refinery', {layout: JOURNAL_LAYOUTS.UNIT, structType: 'Ore Refinery'}),
-      locked('codex.field-generator', {layout: JOURNAL_LAYOUTS.UNIT, structType: 'Field Generator'}),
+      struct('codex.command-ship', 'Command Ship', {unlockOnBuild: false}),
+      struct('codex.ls-0-laser-sword-ore-extractor', 'Ore Extractor'),
+      struct('codex.gr-3-greybox-ore-refinery', 'Ore Refinery'),
+      // Planetary, then fleet, each in struct type order.
+      gameStruct('codex.t70-shieldwall-orbital-shield-generator', 'Orbital Shield Generator'),
+      gameStruct('codex.ob-6-observer-jamming-satellite', 'Jamming Satellite'),
+      gameStruct('codex.hs-99-hardshell-ore-bunker', 'Ore Bunker'),
+      gameStruct('codex.lk-7-lookout-planetary-defense-cannon', 'Planetary Defense Cannon'),
+      gameStruct('codex.field-generator', 'Field Generator'),
+      gameStruct('codex.hs-5-homestead-continental-power-plant', 'Continental Power Plant'),
+      gameStruct('codex.cs-8-constellation-world-engine', 'World Engine'),
+      gameStruct('codex.ct-c-cataclysm-battleship', 'Battleship'),
+      gameStruct('codex.gb-1-gambit-starfighter', 'Starfighter'),
+      gameStruct('codex.sk-4-skylight-frigate', 'Frigate'),
+      gameStruct('codex.sq-11-squall-pursuit-fighter', 'Pursuit Fighter'),
+      gameStruct('codex.rt-4-rolling-thunder-stealth-bomber', 'Stealth Bomber'),
+      gameStruct('codex.skmr-skimmer-high-altitude-interceptor', 'High Altitude Interceptor'),
+      gameStruct('codex.ac-4-archer-mobile-artillery', 'Mobile Artillery'),
+      gameStruct('codex.br-9-breakaway-tank', 'Tank'),
+      gameStruct('codex.lg-5-longshot-sam-launcher', 'SAM Launcher'),
+      gameStruct('codex.hd-44-hydra-ocean-cruiser', 'Cruiser'),
+      gameStruct('codex.kr-3-kraken-destroyer', 'Destroyer'),
+      gameStruct('codex.lv-2-leviathan-submersible', 'Submersible'),
     ],
   },
 ];
 
-/** Entries whose content is still being written (plan TODO-2); they may have no blocks. */
-export const PENDING_JOURNAL_ENTRIES = ['codex.field-generator'];
+/** Entries written for the game rather than imported, so absent from the site's order in index.json. */
+export const GAME_JOURNAL_ENTRIES = JOURNAL_SECTIONS
+  .flatMap(section => section.entries)
+  .filter(entry => entry.gameOnly)
+  .map(entry => entry.id);
 
 /** @type {Map<string, object>} id => entry, with its list and section id added */
 export const JOURNAL_ENTRIES = new Map(

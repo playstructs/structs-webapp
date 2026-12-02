@@ -29,8 +29,12 @@ node tools/journal/import-codex.cjs
 ```
 
 Since then the JSON files are the source of truth. Re-running overwrites every
-imported entry and image (titles of game-only entries such as
-`codex.field-generator` are kept), so review the diff before committing.
+imported entry and image, so review the diff before committing.
+
+Entries the site lacks, such as the Codex entries for most Struct Variants, were
+written for the game from the lore on the Structs Design System's struct pages
+in Figma. They are marked `gameOnly` in the manifest; the importer leaves their
+files and titles alone, and they are left out of the site order in `index.json`.
 
 ## Adding or changing an entry
 

@@ -7,11 +7,13 @@ import {POINT_AT} from "./definitions/builders";
 import {MapDialogueInterrupted} from "../framework/MapDialogue";
 import {RichText} from "../util/RichText";
 import {t} from "../i18n/Copy";
+import {ObjectiveStateChangedEvent} from "../events/ObjectiveStateChangedEvent";
 
 /**
- * A second objective given in the same moment as another waits this long after
- * the previous dialogue ends, so a new player is not read nine lines in a row
- * (plan TODO-4; set to 0 to play everything straight through).
+ * Objectives given in the same moment are announced this far apart, counted
+ * from the end of one's dialogue to the start of the next, so a new player is
+ * not read nine lines in a row. Confirmed by design (plan TODO-4); set to 0 to
+ * play everything straight through.
  */
 export const ACQUISITION_SPACING_MS = 30000;
 
@@ -27,6 +29,10 @@ export const LOCK_RETRY_MS = 2000;
  * completion. Flags are set when a batch finishes, so dialogue missed by a
  * reload plays next time, on whichever device the player is using. Scripted
  * sequences (arrival, intro) are queued by the engine and play first.
+ *
+ * An objective is disclosed once its dialogue has begun (isDisclosed): until
+ * then the Objectives panel leaves it out, so objectives given together appear
+ * one by one as each is announced.
  */
 export class DialogueDirector {
 
@@ -69,8 +75,14 @@ export class DialogueDirector {
     this.sequences = [];
     /** Where an interrupted batch resumes, by batch key. */
     this.resumeAt = new Map();
+    /** Objectives whose dialogue has begun but not finished (finishing sets dlg.<id>.a). */
+    this.disclosing = new Set();
     this.playing = false;
-    this.lastEnded = {at: 0, kind: null};
+    /**
+     * The last objective announced: when it was given (o.a) and when its
+     * dialogue ended. Anything given no later than it waits out the spacing.
+     */
+    this.lastAnnounced = {givenAt: -Infinity, endedAt: 0};
     this.retryTimer = null;
     this.lifecycle = null;
   }
@@ -86,6 +98,7 @@ export class DialogueDirector {
     this.lifecycle?.abort();
     this.lifecycle = null;
     this.sequences = [];
+    this.disclosing.clear();
     if (this.retryTimer !== null) {
       this.timers.clearTimeout(this.retryTimer);
       this.retryTimer = null;
@@ -136,6 +149,7 @@ export class DialogueDirector {
         objectiveBatches.push({
           key: acquisitionKey,
           kind: 'acquisition',
+          objectiveId: definition.id,
           steps: definition.acquisitionDialogue,
           at: entry.a,
           finish: () => this.store.apply({s: {[acquisitionKey]: this.now()}}),
@@ -145,6 +159,7 @@ export class DialogueDirector {
         objectiveBatches.push({
           key: completionKey,
           kind: 'completion',
+          objectiveId: definition.id,
           steps: definition.completionDialogue,
           at: entry.c,
           finish: () => this.store.apply({s: {[acquisitionKey]: this.now(), [completionKey]: this.now()}}),
@@ -166,14 +181,15 @@ export class DialogueDirector {
     if (this.playing || !this.lifecycle) {
       return;
     }
-    const next = this.pendingBatches()[0];
-    if (!next || !this.isMapClear()) {
+    const pending = this.pendingBatches();
+    if (pending.length === 0 || !this.isMapClear()) {
       return;
     }
 
-    const wait = this.spacingWait(next);
-    if (wait > 0) {
-      this.refreshLater(wait);
+    // A completion need not wait out the spacing between two new objectives.
+    const next = pending.find(batch => this.spacingWait(batch) === 0);
+    if (!next) {
+      this.refreshLater(this.spacingWait(pending[0]));
       return;
     }
 
@@ -215,12 +231,46 @@ export class DialogueDirector {
     }, delayMs);
   }
 
-  /** @return {number} ms to hold an acquisition that follows another acquisition */
+  /**
+   * An objective given alongside (or before) the last one announced waits until
+   * the spacing has passed; one given since, such as the next objective a
+   * completion just unlocked, plays at once. Other dialogue never waits.
+   *
+   * @return {number} ms to hold the batch
+   */
   spacingWait(batch) {
-    if (batch.kind !== 'acquisition' || this.lastEnded.kind !== 'acquisition') {
+    if (batch.kind !== 'acquisition' || batch.at > this.lastAnnounced.givenAt) {
       return 0;
     }
-    return Math.max(0, this.lastEnded.at + ACQUISITION_SPACING_MS - this.now());
+    return Math.max(0, this.lastAnnounced.endedAt + ACQUISITION_SPACING_MS - this.now());
+  }
+
+  /**
+   * @param {string} objectiveId
+   * @return {boolean} whether the player has been told of this objective, so the
+   *   Objectives panel may list it
+   */
+  isDisclosed(objectiveId) {
+    return DialogueDirector.wasDisclosed(this.store.getState(), objectiveId) || this.disclosing.has(objectiveId);
+  }
+
+  /**
+   * @param {object} state
+   * @param {string} objectiveId
+   * @return {boolean} whether its acquisition dialogue has finished (or, for an
+   *   objective completed first, its completion dialogue), or catch-up skipped it
+   */
+  static wasDisclosed(state, objectiveId) {
+    return !!state.s?.[`dlg.${objectiveId}.a`];
+  }
+
+  /** Lists the objective in the panel from the batch's first line. */
+  disclose(batch) {
+    if (!batch.objectiveId || this.isDisclosed(batch.objectiveId)) {
+      return;
+    }
+    this.disclosing.add(batch.objectiveId);
+    window.dispatchEvent(new ObjectiveStateChangedEvent());
   }
 
   /**
@@ -233,6 +283,7 @@ export class DialogueDirector {
     }
 
     let usedBriefing = false;
+    let shownAny = false;
     const vars = {planet: this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].planet?.name ?? ''};
 
     for (let index = this.resumeAt.get(batch.key) ?? 0; index < batch.steps.length; index++) {
@@ -244,6 +295,8 @@ export class DialogueDirector {
 
       const html = RichText.render(text, vars);
       const speaker = presentationFor(step.speaker);
+      this.disclose(batch);
+      shownAny = true;
 
       try {
         if (step.screen && this.briefing) {
@@ -286,7 +339,11 @@ export class DialogueDirector {
     this.mapDialogue.hide();
     this.resumeAt.delete(batch.key);
     batch.finish();
-    this.lastEnded = {at: this.now(), kind: batch.kind};
+    this.disclosing.delete(batch.objectiveId);
+    // A batch with nothing left to say (all lines once-only, or no copy) holds nothing back.
+    if (shownAny && batch.kind === 'acquisition') {
+      this.lastAnnounced = {givenAt: batch.at, endedAt: this.now()};
+    }
   }
 
   showLine(html, step, speaker) {

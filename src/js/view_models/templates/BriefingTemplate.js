@@ -69,7 +69,10 @@ export class BriefingTemplate {
         label: this.planetName(),
         html: `
           <div class="briefing-screen briefing-planet-scan">
-            <div class="briefing-planet-art" aria-hidden="true"></div>
+            <div class="briefing-planet-art" aria-hidden="true">
+              <img src="/img/briefing/planet-scan.png" alt="">
+              <img src="/img/focus/focus-friendly.png" alt="">
+            </div>
             <ul class="briefing-battlegrounds">
               ${ambits.map(ambit => {
                 const name = ambit.toLowerCase();
