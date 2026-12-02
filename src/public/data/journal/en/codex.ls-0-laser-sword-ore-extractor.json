@@ -1,0 +1,18 @@
+{
+  "id": "codex.ls-0-laser-sword-ore-extractor",
+  "title": "LS-0 \"Laser Sword\" Ore Extractor",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The LS-0 \"Laser Sword\" Planetary Extraction Module is a specialized ore mining installation and the key Struct in any modern Alpha Base."
+    },
+    {
+      "type": "p",
+      "text": "Mining and extraction of raw Alpha Ore is the most dangerous stage in harvesting Alpha Matter. Ore inadvertently exposed to the heat and energy of the cutting process can easily become unstable, leading to catastrophic outcomes."
+    },
+    {
+      "type": "p",
+      "text": "In this respect, the successful operational record of the LS-0 greatly exceeds those of comparable mining facilities designed by other ASC species. This is attributed to the installed Structs intelligence, which is able to monitor and adjust Extractor performance with speed and precision far outstripping other operators."
+    }
+  ]
+}

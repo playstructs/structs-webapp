@@ -2,11 +2,24 @@ import {AbstractViewModelComponent} from "../../framework/AbstractViewModelCompo
 import {EVENTS} from "../../constants/Events";
 import {PLAYER_TYPES} from "../../constants/PlayerTypes";
 
+export const ENERGY_USAGE_MODES = {
+  /** "32/50": load over capacity, as the menu header shows it. */
+  RATIO: 'ratio',
+  /** "+7.63kw": capacity minus load, as the HUD status bar shows it (Figma 1319:323054). */
+  NET: 'net',
+};
+
 export class EnergyUsageComponent extends AbstractViewModelComponent {
 
-  constructor(gameState, elementId) {
+  /**
+   * @param {GameState} gameState
+   * @param {string} elementId
+   * @param {string} [mode] ENERGY_USAGE_MODES value
+   */
+  constructor(gameState, elementId, mode = ENERGY_USAGE_MODES.RATIO) {
     super(gameState);
     this.elementId = elementId;
+    this.mode = mode;
     this.textClassEnergyInsufficient = 'sui-text-warning';
     this.cheatsheetEnergySufficient = 'energy-supply-sufficient';
     this.cheatsheetEnergyInsufficient = 'energy-supply-insufficient';
@@ -23,6 +36,15 @@ export class EnergyUsageComponent extends AbstractViewModelComponent {
 
     // Rounded to fit; the cheatsheet shows the exact figures.
     return `${totalLoad}/${totalCapacity}`;
+  }
+
+  /**
+   * @return {{value: string, unit: string}} e.g. {value: '+7.63', unit: 'kw'}
+   */
+  getNetEnergy() {
+    const player = this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].player;
+    const net = player ? player.getTotalCapacity() - player.getTotalLoad() : 0;
+    return this.numberFormatter.formatPower(net);
   }
 
   /**
@@ -49,7 +71,13 @@ export class EnergyUsageComponent extends AbstractViewModelComponent {
     energyUsageIconElm.classList.toggle(this.iconEnergyInsufficient, isOverloaded);
     energyUsageIconElm.classList.toggle(this.iconEnergySufficient, !isOverloaded);
 
-    energyUsageNumbersElm.innerText = this.getEnergyUsage();
+    if (this.mode === ENERGY_USAGE_MODES.NET) {
+      const {value, unit} = this.getNetEnergy();
+      energyUsageNumbersElm.querySelector('.energy-usage-value').textContent = value;
+      energyUsageNumbersElm.querySelector('.energy-usage-unit').textContent = unit;
+    } else {
+      energyUsageNumbersElm.innerText = this.getEnergyUsage();
+    }
   }
 
   energyUsageHandler(event) {
@@ -82,6 +110,21 @@ export class EnergyUsageComponent extends AbstractViewModelComponent {
       cheatsheet = this.cheatsheetEnergyInsufficient;
       icon = this.iconEnergyInsufficient;
       textClass = this.textClassEnergyInsufficient;
+    }
+
+    if (this.mode === ENERGY_USAGE_MODES.NET) {
+      // Figma puts the icon first here, and the unit in small type after the value.
+      return `
+        <a
+          id="${this.elementId}"
+          class="sui-resource"
+          href="javascript: void(0)"
+          data-sui-cheatsheet="${cheatsheet}"
+        >
+          <i class="sui-icon ${icon}"></i>
+          <span class="energy-usage-net ${textClass}"><span class="energy-usage-value"></span><small class="energy-usage-unit"></small></span>
+        </a>
+      `;
     }
 
     return `

@@ -1,0 +1,48 @@
+{
+  "id": "howto.battlegrounds",
+  "title": "Battlegrounds",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "Each Planet Map is composed of two or more **Battlegrounds**. These are:"
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/land.png",
+      "width": 24,
+      "text": "**Land**"
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/water.png",
+      "width": 24,
+      "text": "**Water**"
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/air.png",
+      "width": 24,
+      "text": "**Air**"
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/space.png",
+      "width": 24,
+      "text": "**Space**"
+    },
+    {
+      "type": "p",
+      "text": "Structs are limited by what Battlegrounds they can be deployed to. For example, a Tank can only be deployed on Land."
+    },
+    {
+      "type": "p",
+      "text": "Struct offensive abilities are limited by what Battlegrounds they can Target. For example, the SAM Launcher’s RPTR Missile can only target Air and Space. Review your Structs and their abilities to understand how Battlegrounds affect their capabilities."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/battlegroundexample.png",
+      "width": 128,
+      "text": "[[Example:]] The Stealth Bomber is an **Air** unit that can target Structs on **Land** and **Water**. It is vulnerable to Structs that can attack **Air** units."
+    }
+  ]
+}

@@ -1,5 +1,6 @@
+import {Ticker} from "./Ticker";
 import {MenuPageRouter} from "./MenuPageRouter";
-import {NavItemDTO} from "../dtos/NavItemDTO";
+import {NAV_ITEM_GROUPS, NavItemDTO} from "../dtos/NavItemDTO";
 import {SUI} from "../sui/SUI";
 import {EnergyUsageComponent} from "../view_models/components/EnergyUsageComponent";
 import {AlphaOwnedComponent} from "../view_models/components/AlphaOwnedComponent";
@@ -23,6 +24,8 @@ export class MenuPage {
   static navId = 'menu-page-nav';
 
   static navItemsId = 'menu-page-nav-items';
+
+  static navRightItemsId = 'menu-page-nav-right-items';
 
   static closeBtnId = 'menu-page-nav-close';
 
@@ -58,6 +61,9 @@ export class MenuPage {
 
   static navItemGuildId = 'nav-item-guild';
 
+  static navItemJournalId = 'nav-item-journal';
+
+  /** The Settings cog; it keeps the Account id, so the Account pages need no change. */
   static navItemAccountId = 'nav-item-Account';
 
   static loadingScreenId = 'loading-screen';
@@ -80,9 +86,16 @@ export class MenuPage {
       () => { MenuPage.router.goto('Guild', 'index') }
     ),
     new NavItemDTO(
+      MenuPage.navItemJournalId,
+      'JOURNAL',
+      () => { MenuPage.router.goto('Journal', 'index') }
+    ),
+    new NavItemDTO(
       MenuPage.navItemAccountId,
-      'ACCOUNT',
-      () => { MenuPage.router.goto('Account', 'index') }
+      '<i class="sui-icon sui-icon-settings"></i>',
+      () => { MenuPage.router.goto('Account', 'index') },
+      NAV_ITEM_GROUPS.RIGHT,
+      'Settings'
     )
   ];
 
@@ -102,7 +115,7 @@ export class MenuPage {
    */
   static setNavItems(items, activeId = null) {
 
-    let itemsHtml = '';
+    const html = {[NAV_ITEM_GROUPS.LEFT]: '', [NAV_ITEM_GROUPS.RIGHT]: ''};
     const isPreviewMode = MenuPage.router.mode === MENU_PAGE_ROUTER_MODES.PREVIEW;
     let activeNavItemIndex = 0;
 
@@ -115,15 +128,21 @@ export class MenuPage {
       }
 
       if (!isPreviewMode || activeClass) {
-        itemsHtml += `<a 
+        const group = items[i].group === NAV_ITEM_GROUPS.RIGHT ? NAV_ITEM_GROUPS.RIGHT : NAV_ITEM_GROUPS.LEFT;
+        const ariaLabel = items[i].ariaLabel ? ` aria-label="${items[i].ariaLabel}"` : '';
+        html[group] += `<a 
           id="${items[i].id}"
           class="sui-screen-nav-item ${activeClass}"
-          href="javascript:void(0)"
+          href="javascript:void(0)"${ariaLabel}
         >${items[i].label}</a>`;
       }
     }
 
-    document.getElementById(MenuPage.navItemsId).innerHTML = itemsHtml;
+    document.getElementById(MenuPage.navItemsId).innerHTML = html[NAV_ITEM_GROUPS.LEFT];
+    const rightItems = document.getElementById(MenuPage.navRightItemsId);
+    if (rightItems) {
+      rightItems.innerHTML = html[NAV_ITEM_GROUPS.RIGHT];
+    }
 
     for (let i = 0; !isPreviewMode && (i < items.length); i++) {
       document.getElementById(items[i].id).addEventListener('click', items[i].actionHandler);
@@ -243,6 +262,7 @@ export class MenuPage {
 
   static closeBtnHandler() {
     document.getElementById(MenuPage.pageLayoutId).classList.add('hidden');
+    Ticker.refresh();
   }
 
   static close() {
@@ -253,6 +273,7 @@ export class MenuPage {
 
   static open() {
     document.getElementById(MenuPage.pageLayoutId).classList.remove('hidden');
+    Ticker.refresh();
   }
 
   static initCloseBtnListener() {
@@ -430,5 +451,6 @@ export class MenuPage {
 
   static hideLoadingScreen() {
     document.getElementById(MenuPage.loadingScreenId).classList.add('hidden');
+    Ticker.refresh();
   }
 }

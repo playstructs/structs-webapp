@@ -52,7 +52,7 @@ export class StatusBarTopRightComponent extends AbstractViewModelComponent {
         (this.isRaidPlanet && event.playerType === PLAYER_TYPES.RAID_ENEMY && this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].player)
         || (!this.isRaidPlanet && event.playerType === PLAYER_TYPES.PLAYER && this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].player)
       ) {
-        document.getElementById(this.hudOreValueId).innerText = `${this.gameState.keyPlayers[event.playerType].player.ore}`;
+        document.getElementById(this.hudOreValueId).innerHTML = this.numberFormatter.formatGramsHTML(this.gameState.keyPlayers[event.playerType].player.ore);
       }
     }.bind(this));
   }

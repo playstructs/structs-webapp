@@ -1,0 +1,30 @@
+{
+  "id": "howto.planetary-structs",
+  "title": "Planetary Structs",
+  "blocks": [
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/extractor-icon.png",
+      "width": 32,
+      "text": "**Planetary Structs** are permanent installations, like Extractors and Refineries, that make up your Alpha Base on a given planet."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/cannons-icon.png",
+      "width": 32,
+      "text": "Planetary Structs have various **roles**, such as acquiring resources, bolstering defenses, or generating Energy."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/beacon-icon.png",
+      "width": 32,
+      "text": "Planetary Structs can only be deployed on tiles with **Planetary Beacons**."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/cmd-icon.png",
+      "width": 32,
+      "text": "When your CMD Ship **departs** to establish a new Alpha Base, your Planetary Structs remain behind."
+    }
+  ]
+}

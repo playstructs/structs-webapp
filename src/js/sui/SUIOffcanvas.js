@@ -9,27 +9,45 @@ export class SUIOffcanvas extends SUIFeature {
     this.placement = 'left';
     this.theme = 'player';
     this.narrow = 'narrow';
+    this.objectives = 'objectives';
     this.viewController = new AbortController();
     this.outsideClickTimer = null;
 
     // Closes the offcanvas when a click occurs outside of it. Bound here so
     // the same reference can be added/removed from the document listener.
     this.handleOutsideClick = (e) => {
-      if (this.offcanvasElm && !this.offcanvasElm.contains(e.target)) {
+      if (this.offcanvasElm && !SUIOffcanvas.isInside(e, this.offcanvasElm)) {
         this.close();
       }
     };
   }
 
+  /**
+   * Whether a click happened inside the element. Read from the event's path,
+   * fixed when the click was dispatched, rather than from where its target is
+   * now: a button that re-renders the panel (Dismiss) has been replaced by the
+   * time the click reaches the document, and is no longer inside it.
+   *
+   * @param {Event} event
+   * @param {HTMLElement} element
+   * @return {boolean}
+   */
+  static isInside(event, element) {
+    const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+    return path.includes(element) || element.contains(event.target);
+  }
+
   setPlacement(placement) {
-    this.placement = placement;
+    // Remove the current class before switching, or the old one lingers.
     this.offcanvasElm.classList.remove(`sui-mod-${this.placement}`);
+    this.placement = placement;
     this.offcanvasElm.classList.add(`sui-mod-${this.placement}`);
   }
 
   setTheme(theme) {
-    this.theme = theme;
+    // Remove the current class before switching, or the old one lingers.
     this.offcanvasElm.classList.remove(`sui-theme-${this.theme}`);
+    this.theme = theme;
     this.offcanvasElm.classList.add(`sui-theme-${this.theme}`);
   }
 
@@ -38,12 +56,16 @@ export class SUIOffcanvas extends SUIFeature {
     clearTimeout(this.outsideClickTimer);
     document.removeEventListener('click', this.handleOutsideClick);
     this.offcanvasElm.classList.add('hidden');
-    this.offcanvasElm.classList.remove(`sui-mod-${this.narrow}`);
+    this.clearWidth();
   }
 
   unhide() {
     this.offcanvasElm.classList.remove('hidden');
-    this.offcanvasElm.classList.remove(`sui-mod-${this.narrow}`);
+    this.clearWidth();
+  }
+
+  clearWidth() {
+    this.offcanvasElm.classList.remove(`sui-mod-${this.narrow}`, `sui-mod-${this.objectives}`);
   }
 
   open(qualitativeWidth = '') {

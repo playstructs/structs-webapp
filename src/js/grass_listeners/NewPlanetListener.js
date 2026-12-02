@@ -3,6 +3,7 @@ import {MenuPage} from "../framework/MenuPage";
 import {PLANET_CARD_TYPES} from "../constants/PlanetCardTypes";
 import {PLAYER_TYPES} from "../constants/PlayerTypes";
 import {ClearTileSelectionEvent} from "../events/ClearTileSelectionEvent";
+import {PlayerPlanetChangedEvent} from "../events/PlayerPlanetChangedEvent";
 
 export class NewPlanetListener extends AbstractGrassListener {
 
@@ -62,6 +63,10 @@ export class NewPlanetListener extends AbstractGrassListener {
 
         // Any tile selected on the previous planet is no longer valid so clear it
         window.dispatchEvent(new ClearTileSelectionEvent());
+
+        // Also the signal that a brand-new player has a planet: signup never
+        // dispatches LoginCompleteEvent.
+        window.dispatchEvent(new PlayerPlanetChangedEvent(messageData.planet_id));
 
         MenuPage.router.goto(this.redirectControllerName, this.redirectPageName, this.redirectOptions);
 

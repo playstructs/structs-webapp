@@ -1,0 +1,548 @@
+import {EVENTS} from "../constants/Events";
+import {PLAYER_TYPES} from "../constants/PlayerTypes";
+import {STRUCT_UNIT_DEFENSES, STRUCT_WEAPON_CONTROL, STRUCT_WEAPON_SYSTEM} from "../constants/StructConstants";
+import {OBJECTIVES, OBJECTIVES_BY_ID, ARRIVAL, INTRO, VETERAN_INTRO} from "./definitions/index";
+import {check, CONTEXT_SOURCES} from "./conditions";
+import {OBJECTIVE_FACTS, ObjectiveFactListener} from "../grass_listeners/ObjectiveFactListener";
+import {ObjectiveStateChangedEvent} from "../events/ObjectiveStateChangedEvent";
+import {t} from "../i18n/Copy";
+
+/** Objectives completed from ledger history, and the fact each needs. */
+const HISTORY_OBJECTIVES = OBJECTIVES.filter(definition => definition.completion.kind === 'history');
+
+/** How often a tab coming back into view may re-read the ledger history. */
+const FACTS_REFRESH_MS = 60000;
+
+/** Waits between failed history reads; the last repeats. */
+const FACTS_RETRY_MS = [5000, 15000, 60000, 300000];
+
+/**
+ * Decides when Performance Review objectives are given and completed, and
+ * grants their rewards. Dialogue is left to the DialogueDirector, which plays
+ * whatever the state document says has not been seen yet.
+ *
+ * Conditions are "has ever" questions about facts every device receives (the
+ * ledger, the game state), so it does not matter which device, agent or CLI
+ * did the work, or whether this tab was open at the time (plan 2, 7).
+ */
+export class ObjectiveEngine {
+
+  /**
+   * @param {object} deps
+   * @param {GameState} deps.gameState
+   * @param {ObjectiveStateStore} deps.store
+   * @param {GuildAPI} deps.guildAPI
+   * @param {?GrassManager} deps.grassManager
+   * @param {DialogueDirector} deps.director
+   * @param {function(string, boolean): boolean} deps.unlockJournalEntry
+   * @param {function({iconHTML: string, text: string}): void} deps.tick
+   * @param {function(): number} [deps.now]
+   * @param {function(Function): void} [deps.defer] coalescing hook (queueMicrotask)
+   * @param {{setTimeout: Function, clearTimeout: Function}} [deps.timers]
+   */
+  constructor({
+    gameState,
+    store,
+    guildAPI,
+    grassManager = null,
+    director,
+    unlockJournalEntry,
+    tick,
+    now = () => Date.now(),
+    defer = callback => queueMicrotask(callback),
+    timers = {setTimeout: (...args) => setTimeout(...args), clearTimeout: id => clearTimeout(id)},
+  }) {
+    this.gameState = gameState;
+    this.store = store;
+    this.guildAPI = guildAPI;
+    this.grassManager = grassManager;
+    this.director = director;
+    this.unlockJournalEntry = unlockJournalEntry;
+    this.tick = tick;
+    this.now = now;
+    this.defer = defer;
+    this.timers = timers;
+
+    this.ready = false;
+    this.evaluationQueued = false;
+    this.lifecycle = null;
+    this.factListener = null;
+    this.lastFactsAt = 0;
+    /** The history read in flight for this session, if any. */
+    this.factsRead = null;
+    /** Another read was asked for while one was in flight. */
+    this.factsAgain = false;
+    this.factsRetryTimer = null;
+    this.factsFailures = 0;
+  }
+
+  /**
+   * Attaches listeners first (buffering until ready), then runs catch-up and the
+   * intro sequences, then evaluates. Call once the store has the server copy.
+   *
+   * @param {object} [options]
+   * @param {boolean} [options.arrivedFromTutorial] first boot after finishing the tutorial
+   * @return {Promise<void>}
+   */
+  async start({arrivedFromTutorial = false} = {}) {
+    this.stop();
+    const lifecycle = new AbortController();
+    this.lifecycle = lifecycle;
+    this.attachListeners();
+
+    let catchUp = {veteran: false, completed: 0};
+    if (!this.state().s?.catchup) {
+      catchUp = await this.runCatchUpUntilDone(lifecycle);
+      // Stopped or restarted (another player signed in) while history loaded.
+      if (lifecycle.signal.aborted) {
+        return;
+      }
+    }
+
+    // A living player has a CMD Ship from their first planet (plan D24), so none means it was lost.
+    if (this.keyPlayer().fleet && !this.keyPlayer().isCommandStructAlive?.()) {
+      this.setTrigger('cmd-ship-destroyed');
+    }
+
+    const s = this.state().s ?? {};
+    if (arrivedFromTutorial && !s.arrival) {
+      this.director.enqueueSequence('arrival', ARRIVAL);
+    }
+    if (!s.intro) {
+      this.director.enqueueSequence('intro', INTRO, () => {
+        this.store.apply({s: {intro: this.now(), 'trigger.intro': this.now()}});
+        this.requestEvaluate();
+      });
+    }
+    if (catchUp.completed > 0 && !s['veteran-intro']) {
+      this.director.enqueueSequence('veteran-intro', VETERAN_INTRO);
+    }
+
+    this.ready = true;
+    this.evaluate();
+    this.refreshFactsIfNeeded(true);
+  }
+
+  stop() {
+    this.lifecycle?.abort();
+    this.lifecycle = null;
+    if (this.factListener && this.grassManager) {
+      this.grassManager.unregisterListener?.(this.factListener.name);
+    }
+    this.factListener = null;
+    this.ready = false;
+    this.factsRead = null;
+    this.factsAgain = false;
+    this.factsFailures = 0;
+    if (this.factsRetryTimer !== null) {
+      this.timers.clearTimeout(this.factsRetryTimer);
+      this.factsRetryTimer = null;
+    }
+  }
+
+  attachListeners() {
+    const options = {signal: this.lifecycle.signal};
+    const reevaluate = () => this.requestEvaluate();
+    const forPlayer = handler => event => {
+      if (event.playerType === undefined || event.playerType === PLAYER_TYPES.PLAYER) {
+        handler(event);
+      }
+    };
+
+    window.addEventListener(EVENTS.STRUCT_BUILT, reevaluate, options);
+    window.addEventListener(EVENTS.STRUCT_MOVED, reevaluate, options);
+    window.addEventListener(EVENTS.STRUCT_DEFENSE_CHANGED, reevaluate, options);
+    window.addEventListener(EVENTS.PLAYER_PLANET_CHANGED, reevaluate, options);
+    window.addEventListener(EVENTS.FLEET_CHANGED, forPlayer(reevaluate), options);
+    window.addEventListener(EVENTS.STRUCT_COUNT_CHANGED, forPlayer(reevaluate), options);
+    window.addEventListener(EVENTS.UNDISCOVERED_ORE_COUNT_CHANGED, forPlayer(reevaluate), options);
+    window.addEventListener(EVENTS.STRUCT_DESTROYED, event => this.onStructDestroyed(event), options);
+    window.addEventListener(EVENTS.STRUCT_ATTACK_RESOLVED, event => this.onAttackResolved(event.detail), options);
+
+    globalThis.document?.addEventListener?.('visibilitychange', () => {
+      if (globalThis.document.visibilityState === 'visible') {
+        this.refreshFactsIfNeeded(false);
+      }
+    }, options);
+
+    // Ledger messages sent while GRASS or the network was down are not replayed:
+    // read the history again, as AlphaRefreshManager re-reads funds.
+    for (const name of [EVENTS.GRASS_CONNECTED, 'online']) {
+      window.addEventListener(name, () => this.refreshFactsIfNeeded(true), options);
+    }
+
+    if (this.grassManager) {
+      this.factListener = new ObjectiveFactListener(this.gameState, (fact, at) => this.recordFact(fact, at));
+      this.grassManager.registerListener(this.factListener);
+    }
+  }
+
+  /** Coalesces bursts of game events (a combat exchange sends dozens) into one evaluation. */
+  requestEvaluate() {
+    if (this.evaluationQueued) {
+      return;
+    }
+    this.evaluationQueued = true;
+    this.defer(() => {
+      this.evaluationQueued = false;
+      if (this.ready) {
+        this.evaluate();
+      }
+    });
+  }
+
+  /**
+   * Gives every objective whose prerequisites hold and completes every one whose
+   * completion holds, repeating until nothing changes.
+   *
+   * @param {object} [options]
+   * @param {boolean} [options.silent] catch-up: no ticker lines, dialogue marked seen
+   * @param {object} [options.history] server history for catch-up conditions
+   * @return {number} how many objectives changed
+   */
+  evaluate({silent = false, history = null} = {}) {
+    let changes = 0;
+
+    for (let pass = 0; pass < 20; pass++) {
+      let passChanges = 0;
+
+      for (const definition of OBJECTIVES) {
+        if (definition.retired) {
+          continue;
+        }
+        let entry = this.state().o?.[definition.id];
+
+        if (!entry?.a && definition.prerequisites.every(requirement => this.check(requirement, definition, entry, history))) {
+          this.acquire(definition, silent);
+          entry = this.state().o?.[definition.id];
+          passChanges++;
+        }
+
+        if (entry?.a && !entry.c && this.check(definition.completion, definition, entry, history)) {
+          this.complete(definition, silent);
+          passChanges++;
+        }
+      }
+
+      changes += passChanges;
+      if (passChanges === 0) {
+        break;
+      }
+    }
+
+    if (changes > 0) {
+      window.dispatchEvent(new ObjectiveStateChangedEvent());
+      if (!silent) {
+        this.tick({iconHTML: '<i class="sui-icon sui-icon-objectives"></i>', text: t('ticker.objectives-updated')});
+      }
+      this.refreshFactsIfNeeded(false);
+    }
+    this.director.refresh();
+    return changes;
+  }
+
+  check(requirement, definition, entry, history) {
+    return check(requirement, {
+      state: this.state(),
+      gameState: this.gameState,
+      entry,
+      history,
+      objectiveId: definition.id,
+    });
+  }
+
+  acquire(definition, silent) {
+    const now = this.now();
+    const entry = {a: now};
+    if (definition.context) {
+      const context = {};
+      for (const [key, source] of Object.entries(definition.context)) {
+        const value = CONTEXT_SOURCES[source]?.(this.gameState);
+        if (value !== null && value !== undefined) {
+          context[key] = value;
+        }
+      }
+      if (Object.keys(context).length > 0) {
+        entry.x = context;
+      }
+    }
+
+    const partial = {o: {[definition.id]: entry}};
+    if (silent) {
+      partial.s = {[`dlg.${definition.id}.a`]: now};
+    }
+    this.store.apply(partial);
+    this.grant(definition.acquisitionRewards, silent);
+  }
+
+  complete(definition, silent) {
+    const now = this.now();
+    const partial = {o: {[definition.id]: {c: now}}};
+    if (silent) {
+      partial.s = {[`dlg.${definition.id}.a`]: now, [`dlg.${definition.id}.c`]: now};
+    }
+    this.store.apply(partial);
+    this.grant(definition.completionRewards, silent);
+  }
+
+  grant(rewards, silent) {
+    for (const reward of rewards) {
+      if (reward.kind === 'journal') {
+        this.unlockJournalEntry(reward.entry, !silent);
+      } else if (reward.kind === 'feature' && !this.state().f?.[reward.feature]) {
+        this.store.apply({f: {[reward.feature]: this.now()}});
+        if (!silent) {
+          this.tick({
+            iconHTML: '<i class="sui-icon-sm icon-deploy"></i>',
+            text: t('ticker.unlocked-feature').replace('{name}', t(`feature.${reward.feature}`)),
+          });
+        }
+      }
+    }
+  }
+
+  /**
+   * @param {string} fact an OBJECTIVE_FACTS value
+   * @param {number} at first time it happened (epoch ms)
+   */
+  recordFact(fact, at) {
+    if (!this.state().s?.[`fact.${fact}`]) {
+      this.store.apply({s: {[`fact.${fact}`]: at}});
+      this.requestEvaluate();
+    }
+  }
+
+  setTrigger(trigger) {
+    if (!this.state().s?.[`trigger.${trigger}`]) {
+      this.store.apply({s: {[`trigger.${trigger}`]: this.now()}});
+      this.requestEvaluate();
+    }
+  }
+
+  onStructDestroyed(event) {
+    if (event.wasCommandShip && event.owner === this.keyPlayer().id) {
+      this.setTrigger('cmd-ship-destroyed');
+    }
+  }
+
+  /**
+   * Signal Jamming is the one objective that waits on a live combat event.
+   *
+   * @param {object} detail struct_attack detail
+   */
+  onAttackResolved(detail) {
+    const player = this.keyPlayer();
+    const attacker = player.structs?.[detail?.attackerStructId];
+    if (!attacker || attacker.owner !== player.id) {
+      return;
+    }
+
+    const definition = OBJECTIVES_BY_ID.get('contextual.signal-jamming');
+    const entry = this.state().o?.[definition.id];
+
+    for (const shot of detail.eventAttackShotDetail ?? []) {
+      if (shot.evaded && shot.evadedCause === STRUCT_UNIT_DEFENSES.SIGNAL_JAMMING) {
+        this.setTrigger('jammed');
+      }
+      if (entry?.a && !entry.c && this.isBallisticHitOnJammer(detail, shot) && !this.state().s?.[`signal.${definition.id}`]) {
+        this.store.apply({s: {[`signal.${definition.id}`]: this.now()}});
+        this.requestEvaluate();
+      }
+    }
+  }
+
+  isBallisticHitOnJammer(detail, shot) {
+    const structTypes = this.gameState.structTypes;
+    const attackerType = structTypes?.getStructType(detail.attackerStructType);
+    const control = detail.weaponSystem === STRUCT_WEAPON_SYSTEM.SECONDARY_WEAPON
+      ? attackerType?.secondary_weapon_control
+      : attackerType?.primary_weapon_control;
+    const targetType = structTypes?.getStructType(shot.targetStructType);
+
+    return control === STRUCT_WEAPON_CONTROL.UNGUIDED
+      && !!targetType?.hasSignalJamming?.()
+      && !shot.evaded
+      && parseInt(shot.targetHealthAfter, 10) < parseInt(shot.targetHealthBefore, 10);
+  }
+
+  /** @return {boolean} whether an objective completed from ledger history is still open */
+  needsFacts() {
+    const o = this.state().o ?? {};
+    return HISTORY_OBJECTIVES.some(definition => o[definition.id]?.a && !o[definition.id]?.c);
+  }
+
+  /**
+   * Re-reads ledger history for objectives completed while this tab was closed,
+   * disconnected, or missed the live message. Only while one of those objectives
+   * is open. Reads are coalesced (one in flight, one more if asked meanwhile),
+   * failures retry with backoff, and a result is dropped if the session it
+   * belongs to has ended.
+   *
+   * @param {boolean} force skip the once-a-minute limit (start-up, reconnect, retry)
+   * @return {Promise<void>}
+   */
+  refreshFactsIfNeeded(force) {
+    if (!this.ready || !this.needsFacts() || (!force && this.now() - this.lastFactsAt < FACTS_REFRESH_MS)) {
+      return Promise.resolve();
+    }
+    if (this.factsRead) {
+      this.factsAgain = true;
+      return this.factsRead;
+    }
+    return this.readFacts(this.lifecycle);
+  }
+
+  /**
+   * @param {AbortController} lifecycle the session the read belongs to
+   * @return {Promise<void>}
+   */
+  readFacts(lifecycle) {
+    this.lastFactsAt = this.now();
+    const read = (async () => {
+      let failed = false;
+      try {
+        const facts = await this.guildAPI.getObjectiveFacts({signal: lifecycle.signal});
+        if (lifecycle.signal.aborted) {
+          return;
+        }
+        this.factsFailures = 0;
+        this.recordFacts(facts);
+      } catch (error) {
+        if (lifecycle.signal.aborted) {
+          return;
+        }
+        failed = true;
+        console.debug('[Objectives] history read failed, retrying:', error);
+        this.retryFactsLater(lifecycle);
+      } finally {
+        if (this.lifecycle === lifecycle) {
+          this.factsRead = null;
+          // After a failure the scheduled retry stands in for any read asked for meanwhile.
+          const again = this.factsAgain && !failed;
+          this.factsAgain = false;
+          if (again) {
+            this.refreshFactsIfNeeded(true);
+          }
+        }
+      }
+    })();
+    this.factsRead = read;
+    return read;
+  }
+
+  /** @param {AbortController} lifecycle */
+  retryFactsLater(lifecycle) {
+    if (this.factsRetryTimer !== null) {
+      return;
+    }
+    const delay = FACTS_RETRY_MS[Math.min(this.factsFailures++, FACTS_RETRY_MS.length - 1)];
+    this.factsRetryTimer = this.timers.setTimeout(() => {
+      this.factsRetryTimer = null;
+      if (this.lifecycle === lifecycle) {
+        this.refreshFactsIfNeeded(true);
+      }
+    }, delay);
+  }
+
+  recordFacts(facts) {
+    const map = {
+      [OBJECTIVE_FACTS.MINED]: facts?.mined,
+      [OBJECTIVE_FACTS.REFINED]: facts?.refined,
+      [OBJECTIVE_FACTS.SEIZED]: facts?.seized,
+      [OBJECTIVE_FACTS.REACTOR_INFUSED]: facts?.reactor_infused,
+    };
+    for (const [fact, at] of Object.entries(map)) {
+      if (Number.isSafeInteger(at)) {
+        this.recordFact(fact, at);
+      }
+    }
+  }
+
+  /**
+   * @param {AbortController} lifecycle the session catch-up belongs to; nothing is
+   *   applied once it has ended
+   * @return {Promise<{veteran: boolean, completed: number}>}
+   */
+  async runCatchUpUntilDone(lifecycle) {
+    for (let attempt = 0; !lifecycle.signal.aborted; attempt++) {
+      try {
+        const facts = await this.guildAPI.getObjectiveFacts({signal: lifecycle.signal});
+        if (lifecycle.signal.aborted) {
+          break;
+        }
+        return this.catchUp(facts);
+      } catch (error) {
+        if (lifecycle.signal.aborted) {
+          break;
+        }
+        console.debug('[Objectives] catch-up history read failed, retrying:', error);
+        await new Promise(resolve => {
+          const timer = this.timers.setTimeout(resolve, FACTS_RETRY_MS[Math.min(attempt, FACTS_RETRY_MS.length - 1)]);
+          lifecycle.signal.addEventListener('abort', () => {
+            this.timers.clearTimeout(timer);
+            resolve();
+          }, {once: true});
+        });
+      }
+    }
+    return {veteran: false, completed: 0};
+  }
+
+  /**
+   * Once per player: a veteran's review is filled in from their history, silently,
+   * so they are not asked to deploy an Extractor (plan 6.8).
+   *
+   * @param {object} facts GET /api/player/objective-facts
+   * @return {{veteran: boolean, completed: number}}
+   */
+  catchUp(facts) {
+    const now = this.now();
+    const structTypes = Object.keys(facts?.struct_types ?? {});
+    const veteran = structTypes.some(type => type !== 'Command Ship') || Number.isSafeInteger(facts?.mined);
+
+    if (!veteran) {
+      this.store.apply({s: {catchup: now}});
+      return {veteran: false, completed: 0};
+    }
+
+    this.recordFacts(facts);
+    // Veterans see the intro but are already "in" the review, and never get the
+    // new-player arrival, Objectives Menu hint or Journal intro.
+    this.store.apply({s: {
+      'trigger.intro': now,
+      arrival: now,
+      'objectives-menu-hint': now,
+      'journal-intro': now,
+      'journal-intro-portrait': now,
+    }});
+
+    const completedIds = () => Object.entries(this.state().o ?? {}).filter(([, entry]) => entry.c).map(([id]) => id);
+    const before = new Set(completedIds());
+    this.evaluate({silent: true, history: facts});
+    const filledIn = completedIds().filter(id => !before.has(id));
+    const completed = filledIn.length;
+
+    // Filled in from history, not earned now: keep them out of the panel (the
+    // Journal's Performance Review list still shows them).
+    if (filledIn.length > 0) {
+      this.store.apply({o: Object.fromEntries(filledIn.map(id => [id, {d: now}]))});
+    }
+
+    // Anyone who has deployed beyond the CMD Ship keeps the Field Generator (plan D17).
+    if (!this.state().f?.['deploy.field-generator']) {
+      this.store.apply({f: {'deploy.field-generator': now}});
+    }
+    this.store.apply({s: {catchup: now}});
+    this.tick({iconHTML: '<i class="sui-icon sui-icon-objectives"></i>', text: t('ticker.objectives-updated')});
+
+    return {veteran: true, completed};
+  }
+
+  state() {
+    return this.store.getState();
+  }
+
+  keyPlayer() {
+    return this.gameState.keyPlayers[PLAYER_TYPES.PLAYER];
+  }
+}
