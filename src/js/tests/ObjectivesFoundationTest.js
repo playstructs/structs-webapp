@@ -41,6 +41,16 @@ export class ObjectivesFoundationTest extends DTestSuite {
     {grams: 5, signed: true, expected: '+5g'},
   ]);
 
+  formatPowerExactTest = new DTest('formatPowerExactTest', function(params) {
+    this.assertEquals(new NumberFormatter().formatPowerExactHTML(params.watts), params.expected);
+  }, () => [
+    {watts: 6197, expected: '6,197<small class="sui-unit">w</small>'},
+    {watts: 999, expected: '999<small class="sui-unit">w</small>'},
+    {watts: '1234567', expected: '1,234,567<small class="sui-unit">w</small>'},
+    {watts: -2500, expected: '-2,500<small class="sui-unit">w</small>'},
+    {watts: 0, expected: '0<small class="sui-unit">w</small>'},
+  ]);
+
   progressBarPercentTest = new DTest('progressBarPercentTest', function(params) {
     this.assertEquals(ProgressBarComponent.percent(params.value, params.max), params.percent);
   }, () => [

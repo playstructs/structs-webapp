@@ -686,13 +686,16 @@ export class CheatsheetContentBuilder extends SUICheatsheetContentBuilder {
    * @return {string}
    */
   renderPowerGeneration(dataset) {
+    // fuel is whole grams of Alpha Matter, energy whole watts (StructFactory).
+    const grams = dataset.fuel === '' || dataset.fuel === undefined ? '' : this.numberFormatter.formatGramsHTML(dataset.fuel);
+    const watts = dataset.energy === '' || dataset.energy === undefined ? '' : this.numberFormatter.formatPowerExactHTML(dataset.energy);
     return this.renderer.renderContentHTML(
       'Power Generation',
       null,
       null,
       `
-        Alpha Matter: ${dataset.fuel}<br>
-        Power Generation: ${this.numberFormatter.format(dataset.energy)}
+        Alpha Matter: ${grams}<br>
+        Power Generation: ${watts}
       `
     );
   }
@@ -749,20 +752,22 @@ export class CheatsheetContentBuilder extends SUICheatsheetContentBuilder {
   }
 
   /**
-   * The HUD readout rounds to fit (1k/1k), so spell out the exact figures.
+   * The HUD readout rounds to fit (+6.19kw), so spell out the exact figures, in
+   * watts with the unit as the readout shows it: "6,197w".
    *
    * @return {string}
    */
   energySupplyDetailHTML() {
     const player = this.gameState.keyPlayers[PLAYER_TYPES.PLAYER]?.player;
     if (!player) return '';
+    const watts = value => this.numberFormatter.formatPowerExactHTML(value);
     const load = player.getTotalLoad();
     const capacity = player.getTotalCapacity();
     const headroom = capacity - load;
     const balance = headroom >= 0
-      ? `${this.numberFormatter.formatGrouped(headroom)} available.`
-      : `${this.numberFormatter.formatGrouped(-headroom)} over.`;
-    return `<br>Using ${this.numberFormatter.formatGrouped(load)} of ${this.numberFormatter.formatGrouped(capacity)} Energy. ${balance}`;
+      ? `${watts(headroom)} available.`
+      : `${watts(-headroom)} over.`;
+    return `<br>Using ${watts(load)} of ${watts(capacity)} Energy. ${balance}`;
   }
 
   /**

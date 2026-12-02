@@ -74,6 +74,21 @@ export class NumberFormatter {
     return NumberFormatter.scaled(watts, NumberFormatter.POWER_UNITS, signed);
   }
 
+  /**
+   * Exact watts, grouped by thousands, with the watt unit in small type like the
+   * status bar's: "6,197w". For places that spell out the figure the status bar
+   * rounds (the Energy Supply tip). Safe as HTML: formatter output only.
+   *
+   * @param {number|string|bigint} watts
+   * @return {string}
+   */
+  formatPowerExactHTML(watts) {
+    const exact = NumberFormatter.wholeBigInt(watts);
+    const sign = exact < 0n ? '-' : '';
+    const magnitude = (exact < 0n ? -exact : exact).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return `${sign}${magnitude}<small class="sui-unit">${NumberFormatter.POWER_UNITS[0]}</small>`;
+  }
+
   /** Unit labels by power of 1000 for Alpha Ore and Alpha Matter, counted in grams. */
   static MASS_UNITS = ['g', 'kg', 'Mg', 'Gg', 'Tg', 'Pg'];
 
