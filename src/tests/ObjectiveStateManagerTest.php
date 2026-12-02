@@ -162,7 +162,7 @@ class ObjectiveStateManagerTest extends ApiManagerTestCase
         $connection->method('fetchAllAssociative')
             ->willReturnCallback(function (string $sql, array $params) use (&$structSql) {
                 $structSql = $sql;
-                $this->assertSame(['player_id' => '1-101'], $params);
+                $this->assertSame(['player_id' => '1-101', 'built' => 2], $params);
                 return [
                     ['struct_type' => 'Command Ship', 'first_at' => '1764500000000'],
                     ['struct_type' => 'Ore Extractor', 'first_at' => '1764550000000'],
@@ -183,6 +183,9 @@ class ObjectiveStateManagerTest extends ApiManagerTestCase
         $this->assertStringContainsString("l.counterparty LIKE 'structsvaloper%'", $factsSql);
         $this->assertStringContainsString("l.action = 'seized' AND l.direction = 'credit'", $factsSql);
         $this->assertStringContainsString('WHERE s.owner = :player_id', $structSql);
+        // A struct exists from the moment its build starts: only finished builds count.
+        $this->assertStringContainsString("status.attribute_type = 'status'", $structSql);
+        $this->assertStringContainsString('(status.val::bigint & :built) <> 0', $structSql);
     }
 
     public function testFactsWithNoStructsReturnAnEmptyObject(): void

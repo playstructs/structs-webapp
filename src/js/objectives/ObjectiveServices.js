@@ -93,11 +93,18 @@ export class ObjectiveServices {
     }
 
     this.lifecycle?.abort();
-    this.lifecycle = new AbortController();
+    const lifecycle = new AbortController();
+    this.lifecycle = lifecycle;
     this.playerId = playerId;
-    window.addEventListener(EVENTS.STRUCT_BUILT, event => this.onStructBuilt(event.struct), {signal: this.lifecycle.signal});
+    // The previous player's engine and dialogue must not act on the store while it loads the new player.
+    this.engine?.stop();
+    this.director?.stop();
+    window.addEventListener(EVENTS.STRUCT_BUILT, event => this.onStructBuilt(event.struct), {signal: lifecycle.signal});
 
     this.ready = this.store.start(playerId).then(() => {
+      if (lifecycle.signal.aborted) {
+        return;
+      }
       // Structs that already stand were built before this session: no ticker lines.
       this.unlockForBuiltStructs(false);
       this.startObjectives();
@@ -128,7 +135,9 @@ export class ObjectiveServices {
     });
 
     this.director.start();
-    this.store.subscribe((state, source) => {
+    // One subscription per session, not one more for every player signed in.
+    this.unsubscribeStore?.();
+    this.unsubscribeStore = this.store.subscribe((state, source) => {
       if (source === 'remote') {
         // Another tab or device changed something: update quietly, then let the
         // engine and director see it.

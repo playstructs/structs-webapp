@@ -105,10 +105,18 @@ class ObjectiveStateManager
         return $this->stateResponse($merged, $revision);
     }
 
+    /** Bit of a struct's status attribute set once its construction completes (STRUCT_STATUS_FLAGS.BUILT). */
+    private const STRUCT_STATUS_BUILT = 2;
+
     /**
      * First time the player mined, refined, seized ore in a raid, and infused a
-     * Guild Reactor (epoch ms, or null), plus the first time they owned each struct
-     * type. Player addresses come from asset_owner, which includes vaults.
+     * Guild Reactor (epoch ms, or null), plus the first time they began a struct of
+     * each type that went on to finish building. Player addresses come from
+     * asset_owner, which includes vaults.
+     *
+     * The chain creates a struct when its build starts, so only structs whose
+     * status has the BUILT bit count; the bit stays set after destruction, so a
+     * struct built and later lost still counts.
      *
      * Reactor infusions are staking delegations, so their ledger counterparty is a
      * validator (structsvaloper…); Field Generator infusions name the struct (5-…).
@@ -142,12 +150,14 @@ class ObjectiveStateManager
         );
 
         $structRows = $db->fetchAllAssociative(
-            'SELECT st.type AS struct_type, (EXTRACT(EPOCH FROM MIN(s.created_at)) * 1000)::bigint AS first_at
+            "SELECT st.type AS struct_type, (EXTRACT(EPOCH FROM MIN(s.created_at)) * 1000)::bigint AS first_at
                FROM struct s
                JOIN struct_type st ON st.id = s.type
+               JOIN struct_attribute status ON status.object_id = s.id AND status.attribute_type = 'status'
               WHERE s.owner = :player_id
-              GROUP BY st.type',
-            ['player_id' => $playerId]
+                AND (status.val::bigint & :built) <> 0
+              GROUP BY st.type",
+            ['player_id' => $playerId, 'built' => self::STRUCT_STATUS_BUILT]
         );
 
         $structTypes = new \stdClass();

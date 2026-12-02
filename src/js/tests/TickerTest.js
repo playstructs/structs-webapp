@@ -155,6 +155,22 @@ export class TickerTest extends DTestSuite {
     this.assertEquals(ticker.lines.length, Ticker.MAX_LINES);
   });
 
+  linesWaitingBehindTheMenuAreCappedTest = new DTest('linesWaitingBehindTheMenuAreCappedTest', function() {
+    const {ticker, timers, state, texts} = makeTicker();
+    state.blocked = true;
+    for (let n = 1; n <= 12; n++) {
+      ticker.push({text: `+${n}g Alpha Ore`});
+    }
+    this.assertEquals(ticker.queue.length, Ticker.MAX_LINES);
+
+    state.blocked = false;
+    ticker.refresh();
+    timers.advance(3 * Ticker.REVEAL_GAP_MS);
+    // Only the latest four, then nothing more to replay.
+    this.assertArrayEquals(texts(), ['+9g Alpha Ore', '+10g Alpha Ore', '+11g Alpha Ore', '+12g Alpha Ore']);
+    this.assertEquals(ticker.queue.length, 0);
+  });
+
   linesArrivingTogetherComeInOneAtATimeTest = new DTest('linesArrivingTogetherComeInOneAtATimeTest', function() {
     const {ticker, timers, texts} = makeTicker();
     ['Objectives Updated', 'Codex: First Contact', 'Field Generator Unlocked'].forEach(text => ticker.push({text}));
@@ -282,6 +298,48 @@ export class TickerTest extends DTestSuite {
     feed.onAlphaCountChanged(alpha);
     this.assertEquals(lines.at(-1), '+1.25kg Alpha Matter');
     this.assertEquals(shown, '+1.25<small class="sui-unit">kg</small> Alpha Matter');
+  });
+
+  feedTakesTheFirstValueAfterAReconnectAsTheBaselineTest = new DTest('feedTakesTheFirstValueAfterAReconnectAsTheBaselineTest', function() {
+    const player = {ore: 3, alpha: '10'};
+    const gameState = {keyPlayers: {[PLAYER_TYPES.PLAYER]: {id: '1-101', player}}};
+    const lines = [];
+    const feed = new TickerFeed(gameState, {push: line => lines.push(line.text)});
+    const send = (type, extra = {}) => window.dispatchEvent(Object.assign(new CustomEvent(type), extra));
+    const ore = () => send(EVENTS.ORE_COUNT_CHANGED, {playerType: PLAYER_TYPES.PLAYER});
+    const alpha = () => send(EVENTS.ALPHA_COUNT_CHANGED, {playerType: PLAYER_TYPES.PLAYER});
+
+    // Other suites' components still listen on window and look up their elements.
+    const getElementById = document.getElementById;
+    document.getElementById = () => null;
+    feed.start();
+    try {
+      send(EVENTS.LOGIN_COMPLETE);
+      send(EVENTS.GRASS_CONNECTED);    // the first connect: not a reconnect
+      player.ore = 4;
+      ore();                           // +1g, announced
+      this.assertArrayEquals(lines, ['+1g Alpha Ore']);
+
+      send(EVENTS.GRASS_CONNECTED);    // reconnected: 20 ore and 5 Alpha arrived while away
+      player.ore = 24;
+      ore();
+      player.alpha = '15';
+      alpha();
+      this.assertArrayEquals(lines, ['+1g Alpha Ore']);
+
+      player.ore = 26;                 // live again
+      ore();
+      this.assertArrayEquals(lines, ['+1g Alpha Ore', '+2g Alpha Ore']);
+      feed.stop();
+
+      // Stopped: no longer listening.
+      player.ore = 30;
+      ore();
+      this.assertEquals(lines.length, 2);
+    } finally {
+      feed.stop();
+      document.getElementById = getElementById;
+    }
   });
 
   feedBaselineResetsOnLoginTest = new DTest('feedBaselineResetsOnLoginTest', function() {

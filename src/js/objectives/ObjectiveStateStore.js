@@ -72,8 +72,9 @@ export class ObjectiveStateStore {
    */
   async start(playerId) {
     this.stop();
+    const lifecycle = new AbortController();
     this.playerId = playerId;
-    this.lifecycle = new AbortController();
+    this.lifecycle = lifecycle;
     this.state = emptyDocument();
     this.loaded = false;
 
@@ -83,28 +84,45 @@ export class ObjectiveStateStore {
 
     this.attachListeners();
 
-    for (let attempt = 0; !this.lifecycle.signal.aborted; attempt++) {
+    for (let attempt = 0; !lifecycle.signal.aborted; attempt++) {
       try {
-        await this.pull();
+        await this.pull(lifecycle);
+        // Stopped or restarted for another player while the request was out.
+        if (lifecycle.signal.aborted) {
+          return;
+        }
         this.loaded = true;
         if (this.dirty) {
           this.schedulePush(0);
         }
         return;
       } catch (error) {
+        if (lifecycle.signal.aborted) {
+          return;
+        }
         console.debug('[Objectives] state pull failed, retrying:', error);
-        await this.wait(this.retryDelay(attempt));
+        await this.wait(this.retryDelay(attempt), lifecycle);
       }
     }
   }
 
+  /** Ends the session: requests still out are cancelled and their results dropped. */
   stop() {
     this.lifecycle?.abort();
     this.lifecycle = null;
+    this.pushing = null;
     if (this.pushTimer !== null) {
       this.timers.clearTimeout(this.pushTimer);
       this.pushTimer = null;
     }
+  }
+
+  /**
+   * @param {?AbortController} lifecycle
+   * @return {boolean} whether the session a request was made in is still this store's
+   */
+  current(lifecycle) {
+    return !!lifecycle && lifecycle === this.lifecycle && !lifecycle.signal.aborted;
   }
 
   /** @return {boolean} true once the server copy has been merged in this session */
@@ -153,8 +171,12 @@ export class ObjectiveStateStore {
    *
    * @return {Promise<void>}
    */
-  async pull() {
-    const data = await this.guildAPI.getObjectiveState();
+  async pull(lifecycle = this.lifecycle) {
+    const data = await this.guildAPI.getObjectiveState({signal: lifecycle?.signal});
+    // A copy fetched for an ended session (another player since) is never merged.
+    if (!this.current(lifecycle)) {
+      return;
+    }
     this.lastPullAt = this.now();
     this.mergeIn(sanitize(data.state, this.now()), true);
   }
@@ -165,21 +187,34 @@ export class ObjectiveStateStore {
       return this.pushing;
     }
 
+    const lifecycle = this.lifecycle;
+    if (!this.current(lifecycle)) {
+      return Promise.resolve();
+    }
     const sentVersion = this.version;
-    this.pushing = (async () => {
+    const pushing = (async () => {
       try {
-        const data = await this.guildAPI.putObjectiveState(this.state);
+        const data = await this.guildAPI.putObjectiveState(this.state, {signal: lifecycle.signal});
+        if (!this.current(lifecycle)) {
+          return;
+        }
         this.pushFailures = 0;
         this.mergeIn(sanitize(data.state, this.now()), sentVersion === this.version);
       } catch (error) {
+        if (!this.current(lifecycle)) {
+          return;
+        }
         console.debug('[Objectives] state push failed, retrying:', error);
         this.schedulePush(this.retryDelay(this.pushFailures++));
       } finally {
-        this.pushing = null;
+        if (this.pushing === pushing) {
+          this.pushing = null;
+        }
       }
     })();
+    this.pushing = pushing;
 
-    return this.pushing;
+    return pushing;
   }
 
   /**
@@ -288,7 +323,7 @@ export class ObjectiveStateStore {
         && this.loaded
         && this.now() - this.lastPullAt > ObjectiveStateStore.PULL_AFTER_MS
       ) {
-        this.pull().catch((error) => console.debug('[Objectives] state pull failed:', error));
+        this.pull(this.lifecycle).catch((error) => console.debug('[Objectives] state pull failed:', error));
       }
     }, {signal});
 
@@ -324,10 +359,10 @@ export class ObjectiveStateStore {
     return delays[Math.min(attempt, delays.length - 1)];
   }
 
-  wait(delayMs) {
+  wait(delayMs, lifecycle = this.lifecycle) {
     return new Promise((resolve) => {
       const id = this.timers.setTimeout(resolve, delayMs);
-      this.lifecycle?.signal.addEventListener('abort', () => {
+      lifecycle?.signal.addEventListener('abort', () => {
         this.timers.clearTimeout(id);
         resolve();
       }, {once: true});

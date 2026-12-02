@@ -78,6 +78,13 @@ function loadedStore({storage = new MemoryStorage(), playerId = '1-101'} = {}) {
   return {store, storage, timers, win};
 }
 
+/** Lets pending promise callbacks run (microtasks only). */
+async function settle() {
+  for (let turn = 0; turn < 20; turn++) {
+    await Promise.resolve();
+  }
+}
+
 export class ObjectiveStateStoreTest extends DTestSuite {
 
   constructor() {
@@ -212,5 +219,37 @@ export class ObjectiveStateStoreTest extends DTestSuite {
       [0, 1, 2, 3, 4, 10].map(attempt => store.retryDelay(attempt)),
       [5000, 15000, 60000, 300000, 300000, 300000]
     );
+  });
+  aPullForAnEndedSessionIsNeverMergedTest = new DTest('aPullForAnEndedSessionIsNeverMergedTest', async function() {
+    const storage = new MemoryStorage();
+    const answers = [];
+    const requests = [];
+    const store = new ObjectiveStateStore({
+      guildAPI: {getObjectiveState: options => {
+        requests.push(options);
+        return new Promise(resolve => answers.push(resolve));
+      }},
+      storage,
+      now: () => NOW_MS,
+      timers: new ManualTimers(),
+      win: new FakeTarget(),
+      doc: Object.assign(new FakeTarget(), {visibilityState: 'visible'}),
+      fetchFn: null,
+    });
+
+    // Player 1-101's pull is still out when 1-202 signs in.
+    store.start('1-101');
+    store.start('1-202');
+    this.assertEquals(requests[0].signal.aborted, true);
+
+    answers[0]({state: {v: 1, e: 0, s: {intro: 1764599000000}}});
+    answers[1]({state: {v: 1, e: 0, s: {'fact.mined': 1764599500000}}});
+    await settle();
+
+    this.assertEquals(store.playerId, '1-202');
+    this.assertEquals(store.isLoaded(), true);
+    this.assertEquals(store.getState().s.intro, undefined);
+    this.assertEquals(store.getState().s['fact.mined'], 1764599500000);
+    this.assertEquals(JSON.parse(storage.getItem('objectiveState:1-202')).state.s.intro, undefined);
   });
 }

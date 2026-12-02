@@ -98,6 +98,11 @@ export class Ticker {
       return;
     }
     this.queue.push({iconHTML, text, textHTML});
+    // Only the last MAX_LINES could ever be on screen together, so older waiting
+    // lines (piled up behind an open menu) are dropped rather than replayed.
+    while (this.queue.length > Ticker.MAX_LINES) {
+      this.queue.shift();
+    }
     this.reveal();
   }
 

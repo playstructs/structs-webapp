@@ -11,7 +11,10 @@ import {RichText} from "../../../util/RichText";
  * gained, and structs deployed. Combat lines are not part of this ticker.
  *
  * A gain is measured against the last value seen, so the first value after
- * login (or after a reconnect) is a baseline, never a line.
+ * login is a baseline, never a line. After GRASS reconnects, the next value of
+ * each may include changes made while disconnected (ore arrives as an absolute
+ * balance; Alpha from AlphaRefreshManager's re-read), so it too is taken as the
+ * baseline rather than announced as one large gain.
  */
 export class TickerFeed {
 
@@ -28,6 +31,10 @@ export class TickerFeed {
     this.numberFormatter = new NumberFormatter();
     this.lastOre = null;
     this.lastAlpha = null;
+    /** Take the next value as the baseline (set on a reconnect). */
+    this.rebaseline = {ore: false, alpha: false};
+    /** GRASS_CONNECTED fires on the first connect too; only later ones are reconnects. */
+    this.connectedBefore = false;
     this.structStillBuilder = null;
     this.lifecycle = null;
   }
@@ -41,6 +48,15 @@ export class TickerFeed {
     window.addEventListener(EVENTS.ALPHA_COUNT_CHANGED, event => this.onAlphaCountChanged(event), options);
     window.addEventListener(EVENTS.STRUCT_BUILT, event => this.onStructBuilt(event), options);
     window.addEventListener(EVENTS.LOGIN_COMPLETE, () => this.resetBaselines(), options);
+    window.addEventListener(EVENTS.GRASS_CONNECTED, () => this.onGrassConnected(), options);
+  }
+
+  onGrassConnected() {
+    if (!this.connectedBefore) {
+      this.connectedBefore = true;
+      return;
+    }
+    this.rebaseline = {ore: true, alpha: true};
   }
 
   stop() {
@@ -52,6 +68,7 @@ export class TickerFeed {
     const player = this.player();
     this.lastOre = TickerFeed.wholeAmount(player?.ore);
     this.lastAlpha = TickerFeed.wholeAmount(player?.alpha);
+    this.rebaseline = {ore: false, alpha: false};
   }
 
   onOreCountChanged(event) {
@@ -59,6 +76,11 @@ export class TickerFeed {
       return;
     }
     const ore = TickerFeed.wholeAmount(this.player()?.ore);
+    if (ore !== null && this.rebaseline.ore) {
+      this.rebaseline.ore = false;
+      this.lastOre = ore;
+      return;
+    }
     if (ore !== null && this.lastOre !== null && ore > this.lastOre) {
       this.push({iconHTML: '<i class="sui-icon sui-icon-alpha-ore"></i>', ...this.amountLine('ticker.alpha-ore', ore - this.lastOre)});
     }
@@ -72,6 +94,11 @@ export class TickerFeed {
       return;
     }
     const alpha = TickerFeed.wholeAmount(this.player()?.alpha);
+    if (alpha !== null && this.rebaseline.alpha) {
+      this.rebaseline.alpha = false;
+      this.lastAlpha = alpha;
+      return;
+    }
     if (alpha !== null && this.lastAlpha !== null && alpha > this.lastAlpha) {
       this.push({iconHTML: '<i class="sui-icon sui-icon-alpha-matter"></i>', ...this.amountLine('ticker.alpha-matter', alpha - this.lastAlpha)});
     }

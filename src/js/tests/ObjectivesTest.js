@@ -734,4 +734,61 @@ export class ObjectivesTest extends DTestSuite {
     this.assertEquals(SUIOffcanvas.isInside(outsideClick, panel), false);
     this.assertEquals(SUIOffcanvas.isInside({target: {}}, {contains: () => true}), true);
   });
+  historyReadsRecoverAndBelongToTheirSessionTest = new DTest('historyReadsRecoverAndBelongToTheirSessionTest', async function() {
+    const {gameState} = makeWorld();
+    const open = () => makeStore({v: 1, e: 0, s: {catchup: NOW, intro: NOW, 'trigger.intro': NOW}, o: {
+      'alpha.deploy-extractor': {a: NOW, c: NOW}, 'alpha.extract-ore': {a: NOW},
+    }});
+    const mined = {mined: NOW - 5, refined: null, seized: null, reactor_infused: null};
+    const getElementById = document.getElementById;
+    document.getElementById = () => null;
+    try {
+      // 1. The read fails (offline), a retry is scheduled, and a GRASS reconnect reads again at once.
+      let store = open();
+      const calls = [];
+      let fail = true;
+      const timers = manualTimers();
+      let engine = new ObjectiveEngine({
+        gameState, store, timers,
+        guildAPI: {getObjectiveFacts: options => {
+          calls.push(options);
+          return fail ? Promise.reject(new Error('offline')) : Promise.resolve(mined);
+        }},
+        director: {refresh() {}, enqueueSequence() {}},
+        unlockJournalEntry: () => true, tick: () => {}, now: () => NOW,
+      });
+      engine.start();
+      await settle();
+      this.assertEquals(calls.length, 1);
+      this.assertEquals(!!calls[0]?.signal, true);
+      this.assertArrayEquals(timers.pending.map(timer => timer.delay), [5000]);
+      this.assertEquals(has(store.state, 'alpha.extract-ore', 'c'), false);
+
+      fail = false;
+      window.dispatchEvent(gameEvent(EVENTS.GRASS_CONNECTED));
+      await settle();
+      this.assertEquals(calls.length, 2);
+      this.assertEquals(has(store.state, 'alpha.extract-ore', 'c'), true);
+      engine.stop();
+
+      // 2. A read that comes back after the session ended is dropped.
+      store = open();
+      let answer;
+      engine = new ObjectiveEngine({
+        gameState, store, timers: manualTimers(),
+        guildAPI: {getObjectiveFacts: () => new Promise(resolve => { answer = resolve; })},
+        director: {refresh() {}, enqueueSequence() {}},
+        unlockJournalEntry: () => true, tick: () => {}, now: () => NOW,
+      });
+      engine.start();
+      await settle();
+      engine.stop();
+      answer(mined);
+      await settle();
+      this.assertEquals(!!store.state.s['fact.mined'], false);
+      this.assertEquals(has(store.state, 'alpha.extract-ore', 'c'), false);
+    } finally {
+      document.getElementById = getElementById;
+    }
+  });
 }

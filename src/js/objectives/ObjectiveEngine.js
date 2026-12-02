@@ -68,6 +68,12 @@ export class ObjectiveEngine {
     this.lifecycle = null;
     this.factListener = null;
     this.lastFactsAt = 0;
+    /** The history read in flight for this session, if any. */
+    this.factsRead = null;
+    /** Another read was asked for while one was in flight. */
+    this.factsAgain = false;
+    this.factsRetryTimer = null;
+    this.factsFailures = 0;
   }
 
   /**
@@ -80,13 +86,15 @@ export class ObjectiveEngine {
    */
   async start({arrivedFromTutorial = false} = {}) {
     this.stop();
-    this.lifecycle = new AbortController();
+    const lifecycle = new AbortController();
+    this.lifecycle = lifecycle;
     this.attachListeners();
 
     let catchUp = {veteran: false, completed: 0};
     if (!this.state().s?.catchup) {
-      catchUp = await this.runCatchUpUntilDone();
-      if (this.lifecycle?.signal.aborted) {
+      catchUp = await this.runCatchUpUntilDone(lifecycle);
+      // Stopped or restarted (another player signed in) while history loaded.
+      if (lifecycle.signal.aborted) {
         return;
       }
     }
@@ -123,6 +131,13 @@ export class ObjectiveEngine {
     }
     this.factListener = null;
     this.ready = false;
+    this.factsRead = null;
+    this.factsAgain = false;
+    this.factsFailures = 0;
+    if (this.factsRetryTimer !== null) {
+      this.timers.clearTimeout(this.factsRetryTimer);
+      this.factsRetryTimer = null;
+    }
   }
 
   attachListeners() {
@@ -149,6 +164,12 @@ export class ObjectiveEngine {
         this.refreshFactsIfNeeded(false);
       }
     }, options);
+
+    // Ledger messages sent while GRASS or the network was down are not replayed:
+    // read the history again, as AlphaRefreshManager re-reads funds.
+    for (const name of [EVENTS.GRASS_CONNECTED, 'online']) {
+      window.addEventListener(name, () => this.refreshFactsIfNeeded(true), options);
+    }
 
     if (this.grassManager) {
       this.factListener = new ObjectiveFactListener(this.gameState, (fact, at) => this.recordFact(fact, at));
@@ -351,21 +372,76 @@ export class ObjectiveEngine {
   }
 
   /**
-   * Re-reads ledger history for objectives completed while this tab was closed or
-   * missed the live message. Only while one of those objectives is open.
+   * Re-reads ledger history for objectives completed while this tab was closed,
+   * disconnected, or missed the live message. Only while one of those objectives
+   * is open. Reads are coalesced (one in flight, one more if asked meanwhile),
+   * failures retry with backoff, and a result is dropped if the session it
+   * belongs to has ended.
    *
-   * @param {boolean} force skip the once-a-minute limit (start-up)
+   * @param {boolean} force skip the once-a-minute limit (start-up, reconnect, retry)
+   * @return {Promise<void>}
    */
-  async refreshFactsIfNeeded(force) {
+  refreshFactsIfNeeded(force) {
     if (!this.ready || !this.needsFacts() || (!force && this.now() - this.lastFactsAt < FACTS_REFRESH_MS)) {
+      return Promise.resolve();
+    }
+    if (this.factsRead) {
+      this.factsAgain = true;
+      return this.factsRead;
+    }
+    return this.readFacts(this.lifecycle);
+  }
+
+  /**
+   * @param {AbortController} lifecycle the session the read belongs to
+   * @return {Promise<void>}
+   */
+  readFacts(lifecycle) {
+    this.lastFactsAt = this.now();
+    const read = (async () => {
+      let failed = false;
+      try {
+        const facts = await this.guildAPI.getObjectiveFacts({signal: lifecycle.signal});
+        if (lifecycle.signal.aborted) {
+          return;
+        }
+        this.factsFailures = 0;
+        this.recordFacts(facts);
+      } catch (error) {
+        if (lifecycle.signal.aborted) {
+          return;
+        }
+        failed = true;
+        console.debug('[Objectives] history read failed, retrying:', error);
+        this.retryFactsLater(lifecycle);
+      } finally {
+        if (this.lifecycle === lifecycle) {
+          this.factsRead = null;
+          // After a failure the scheduled retry stands in for any read asked for meanwhile.
+          const again = this.factsAgain && !failed;
+          this.factsAgain = false;
+          if (again) {
+            this.refreshFactsIfNeeded(true);
+          }
+        }
+      }
+    })();
+    this.factsRead = read;
+    return read;
+  }
+
+  /** @param {AbortController} lifecycle */
+  retryFactsLater(lifecycle) {
+    if (this.factsRetryTimer !== null) {
       return;
     }
-    this.lastFactsAt = this.now();
-    try {
-      this.recordFacts(await this.guildAPI.getObjectiveFacts());
-    } catch (error) {
-      console.debug('[Objectives] history read failed:', error);
-    }
+    const delay = FACTS_RETRY_MS[Math.min(this.factsFailures++, FACTS_RETRY_MS.length - 1)];
+    this.factsRetryTimer = this.timers.setTimeout(() => {
+      this.factsRetryTimer = null;
+      if (this.lifecycle === lifecycle) {
+        this.refreshFactsIfNeeded(true);
+      }
+    }, delay);
   }
 
   recordFacts(facts) {
@@ -382,13 +458,31 @@ export class ObjectiveEngine {
     }
   }
 
-  async runCatchUpUntilDone() {
-    for (let attempt = 0; this.lifecycle && !this.lifecycle.signal.aborted; attempt++) {
+  /**
+   * @param {AbortController} lifecycle the session catch-up belongs to; nothing is
+   *   applied once it has ended
+   * @return {Promise<{veteran: boolean, completed: number}>}
+   */
+  async runCatchUpUntilDone(lifecycle) {
+    for (let attempt = 0; !lifecycle.signal.aborted; attempt++) {
       try {
-        return this.catchUp(await this.guildAPI.getObjectiveFacts());
+        const facts = await this.guildAPI.getObjectiveFacts({signal: lifecycle.signal});
+        if (lifecycle.signal.aborted) {
+          break;
+        }
+        return this.catchUp(facts);
       } catch (error) {
+        if (lifecycle.signal.aborted) {
+          break;
+        }
         console.debug('[Objectives] catch-up history read failed, retrying:', error);
-        await new Promise(resolve => this.timers.setTimeout(resolve, FACTS_RETRY_MS[Math.min(attempt, FACTS_RETRY_MS.length - 1)]));
+        await new Promise(resolve => {
+          const timer = this.timers.setTimeout(resolve, FACTS_RETRY_MS[Math.min(attempt, FACTS_RETRY_MS.length - 1)]);
+          lifecycle.signal.addEventListener('abort', () => {
+            this.timers.clearTimeout(timer);
+            resolve();
+          }, {once: true});
+        });
       }
     }
     return {veteran: false, completed: 0};

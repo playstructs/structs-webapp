@@ -74,6 +74,43 @@ class ObjectiveStateDatabaseTest extends ApiManagerTestCase
         }
     }
 
+    public function testFactsCountOnlyStructsThatFinishedBuilding(): void
+    {
+        if (!$url = getenv('INTEGRATION_DATABASE_URL')) {
+            $this->markTestSkipped('Requires the disposable Sqitch database');
+        }
+        $db = DriverManager::getConnection(['url' => $url]);
+
+        $db->beginTransaction();
+        try {
+            $db->executeStatement('SET LOCAL search_path=cache,public,structs');
+            $tank = (int) $db->fetchOne("SELECT id FROM struct_type WHERE type = 'Tank'");
+            $extractor = (int) $db->fetchOne("SELECT id FROM struct_type WHERE type = 'Ore Extractor'");
+
+            // A Tank that finished building and was later destroyed (status keeps BUILT),
+            // and an Ore Extractor whose build was only started (MATERIALIZED, not BUILT).
+            $db->executeStatement(
+                "INSERT INTO struct (id, type, owner, created_at, is_destroyed) VALUES
+                   ('5-990971001', :tank, '1-990972', '2026-11-01T00:00:00Z', true),
+                   ('5-990971002', :extractor, '1-990972', '2026-11-02T00:00:00Z', false)",
+                ['tank' => $tank, 'extractor' => $extractor]
+            );
+            $db->executeStatement(
+                "INSERT INTO struct_attribute (id, object_id, object_type, sub_index, attribute_type, val) VALUES
+                   ('1-5-990971001', '5-990971001', 'struct', 0, 'status', 7 | 32),
+                   ('1-5-990971002', '5-990971002', 'struct', 0, 'status', 1)"
+            );
+
+            $db->executeStatement('SET LOCAL ROLE structs_webapp');
+            $manager = new ObjectiveStateManager($this->entityManager($db));
+            $facts = json_decode($manager->getFacts($this->security('1-990972'))->getContent(), true);
+
+            $this->assertSame(['Tank' => 1761955200000], $facts['data']['struct_types']);
+        } finally {
+            $db->rollBack();
+        }
+    }
+
     private function put(array $state): Request
     {
         return Request::create(
