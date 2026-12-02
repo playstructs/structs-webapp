@@ -458,6 +458,9 @@ export class ObjectivesTest extends DTestSuite {
       this.assertEquals(FeatureGates.isStructTypeAvailable('Tank'), true);
       FeatureGates.stateProvider = () => ({s: {catchup: NOW}, f: {'deploy.field-generator': NOW}});
       this.assertEquals(FeatureGates.isStructTypeAvailable('Field Generator'), true);
+      // With objectives off nothing could unlock the gate, so there is none.
+      FeatureGates.stateProvider = () => ({s: {catchup: NOW}});
+      this.assertEquals(FeatureGates.isStructTypeAvailable('Field Generator', false), true);
     } finally {
       FeatureGates.stateProvider = previous;
     }

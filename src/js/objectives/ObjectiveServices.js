@@ -16,6 +16,8 @@ import {TutorialPointer} from "../tutorial/TutorialPointer";
 import {ObjectivesButtonComponent} from "../view_models/components/hud/ObjectivesButtonComponent";
 import {ObjectivesOffcanvas} from "../view_models/components/offcanvas/ObjectivesOffcanvas";
 import {ObjectiveStateChangedEvent} from "../events/ObjectiveStateChangedEvent";
+import {FEATURE_FLAGS} from "../constants/FeatureFlags";
+import {JOURNAL_UNLOCK} from "../journal/JournalManifest";
 
 /**
  * The Performance Review for the logged-in player: the synced state store, the
@@ -25,6 +27,9 @@ import {ObjectiveStateChangedEvent} from "../events/ObjectiveStateChangedEvent";
  * Starts once the player has a planet: after login, or, for a brand-new player,
  * on arriving at their first planet (signup never sends LoginCompleteEvent).
  * Not used in tutorial or spectator mode.
+ *
+ * With FEATURE_FLAGS.OBJECTIVES off only the Journal half runs: the store (which
+ * also records Journal unlocks and reads) and the struct build rule.
  */
 export class ObjectiveServices {
 
@@ -107,7 +112,9 @@ export class ObjectiveServices {
       }
       // Structs that already stand were built before this session: no ticker lines.
       this.unlockForBuiltStructs(false);
-      this.startObjectives();
+      if (FEATURE_FLAGS.OBJECTIVES) {
+        this.startObjectives();
+      }
     });
   }
 
@@ -154,10 +161,13 @@ export class ObjectiveServices {
   updateObjectivesButton() {
     const state = this.store.getState();
     const hasObjectives = Object.values(state.o ?? {}).some(entry => entry.a);
-    ObjectivesButtonComponent.setVisible(hasObjectives);
+    ObjectivesButtonComponent.setVisible(FEATURE_FLAGS.OBJECTIVES && hasObjectives);
   }
 
   openObjectivesPanel() {
+    if (!FEATURE_FLAGS.OBJECTIVES) {
+      return;
+    }
     new ObjectivesOffcanvas(this.gameState, this).render();
   }
 
@@ -242,7 +252,8 @@ export class ObjectiveServices {
    */
   markRead(entryId) {
     // Entries open from the start already count as read; recording them would only add writes.
-    if (JOURNAL_ENTRIES.get(entryId)?.unlock === 'start') {
+    const entry = JOURNAL_ENTRIES.get(entryId);
+    if (!entry || JournalState.unlockRule(entry) === JOURNAL_UNLOCK.START) {
       return;
     }
     if (this.store.isLoaded() && !this.store.getState().j?.[entryId]?.r) {

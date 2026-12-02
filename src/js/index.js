@@ -259,7 +259,8 @@ MenuPage.router.registerController(guildController);
 MenuPage.router.registerController(fleetController);
 
 // The Performance Review's state and the Journal. Off in the tutorial and for
-// spectators, whose sessions are not a real player's.
+// spectators, whose sessions are not a real player's. With FEATURE_FLAGS.OBJECTIVES
+// off only the Journal half runs; the objectives themselves stay dormant.
 const objectiveServices = new ObjectiveServices(gameState, guildAPI, {grassManager});
 if (!offlineMode) {
   objectiveServices.init();

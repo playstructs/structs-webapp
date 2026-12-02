@@ -4,6 +4,7 @@ import {JOURNAL_LISTS} from "../../journal/JournalManifest";
 import {JournalState} from "../../journal/JournalState";
 import {RichText} from "../../util/RichText";
 import {t} from "../../i18n/Copy";
+import {FEATURE_FLAGS} from "../../constants/FeatureFlags";
 
 /**
  * The Journal tab's first page (Figma Journal Menu 12747:566451): one row per
@@ -56,10 +57,16 @@ export class JournalIndexViewModel extends AbstractViewModel {
     }
   }
 
-  /** The Performance Review row appears once an objective is completed (plan D13). */
-  visibleRows(state) {
+  /**
+   * The Performance Review row appears once an objective is completed (plan D13), and
+   * never with objectives off (FEATURE_FLAGS.OBJECTIVES).
+   *
+   * @param {object} state
+   * @param {boolean} [objectivesEnabled]
+   */
+  visibleRows(state, objectivesEnabled = FEATURE_FLAGS.OBJECTIVES) {
     const anyCompleted = Object.values(state.o ?? {}).some(entry => entry.c);
-    return anyCompleted ? [...this.rows, this.performanceReviewRow] : this.rows;
+    return objectivesEnabled && anyCompleted ? [...this.rows, this.performanceReviewRow] : this.rows;
   }
 
   render() {

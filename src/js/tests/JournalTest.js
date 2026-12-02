@@ -10,6 +10,7 @@ import {
 import {JournalState} from "../journal/JournalState";
 import {ObjectiveServices} from "../objectives/ObjectiveServices";
 import {JournalEntryViewModel} from "../view_models/journal/JournalEntryViewModel";
+import {JournalIndexViewModel} from "../view_models/journal/JournalIndexViewModel";
 import {hasCopy} from "../i18n/Copy";
 import journalIndex from "../../public/data/journal/en/index.json";
 
@@ -155,5 +156,23 @@ export class JournalTest extends DTestSuite {
       JournalEntryViewModel.renderBlockHTML({type: 'image', src: '/img/journal/a"b.png', width: 256}),
       '<img class="journal-image" src="/img/journal/a&quot;b.png" alt="" style="width: 256px">'
     );
+  });
+  objectivesOffOpensRewardEntriesButKeepsTheBuildRuleTest = new DTest('objectivesOffOpensRewardEntriesButKeepsTheBuildRuleTest', function() {
+    const state = {v: 1, e: 0};
+    const howto = JOURNAL_ENTRIES.get('howto.weapon-types');          // an objective reward
+    const commandShip = JOURNAL_ENTRIES.get('codex.command-ship');    // a reward, never unlocked by building
+    const extractor = JOURNAL_ENTRIES.get('codex.ls-0-laser-sword-ore-extractor'); // first build unlocks it
+
+    this.assertEquals(JournalState.isUnlocked(howto, state, true), false);
+    this.assertEquals(JournalState.isUnlocked(howto, state, false), true);
+    this.assertEquals(JournalState.isUnread(howto, state, false), false);
+    this.assertEquals(JournalState.isUnlocked(commandShip, state, false), true);
+    this.assertEquals(JournalState.isUnlocked(extractor, state, false), false);
+    this.assertEquals(JournalState.isUnlocked(extractor, {j: {[extractor.id]: {u: 1764600000000}}}, false), true);
+
+    const index = new JournalIndexViewModel({store: {getState: () => ({})}});
+    const completed = {o: {'alpha.deploy-extractor': {a: 1, c: 2}}};
+    this.assertEquals(index.visibleRows(completed, true).length, 3);
+    this.assertEquals(index.visibleRows(completed, false).length, 2);
   });
 }
