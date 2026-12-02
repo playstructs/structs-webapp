@@ -396,11 +396,15 @@ export class ObjectivesTest extends DTestSuite {
       'dlg.combat.deploy-tank.a',
     ]);
 
-    // A completion is followed at once; a second acquisition waits.
-    director.lastEnded = {at: now, kind: 'completion'};
+    // Nothing announced yet: the first plays at once; one given with the last announced waits.
     this.assertEquals(director.spacingWait(director.pendingBatches()[2]), 0);
-    director.lastEnded = {at: now, kind: 'acquisition'};
+    director.lastAnnounced = {givenAt: NOW - 2000, endedAt: now};
+    this.assertEquals(director.spacingWait(director.pendingBatches()[1]), 0);
     this.assertEquals(director.spacingWait(director.pendingBatches()[3]), ACQUISITION_SPACING_MS);
+    // One given after it (unlocked since) does not.
+    director.lastAnnounced = {givenAt: NOW - 3000, endedAt: now};
+    this.assertEquals(director.spacingWait(director.pendingBatches()[3]), 0);
+    director.lastAnnounced = {givenAt: NOW - 2000, endedAt: now};
     now += ACQUISITION_SPACING_MS;
     this.assertEquals(director.spacingWait(director.pendingBatches()[3]), 0);
 
@@ -432,7 +436,8 @@ export class ObjectivesTest extends DTestSuite {
   });
 
   panelAndJournalOrderTest = new DTest('panelAndJournalOrderTest', function() {
-    const state = {o: {
+    const told = ['alpha.extract-ore', 'combat.deploy-tank', 'alpha.deploy-extractor', 'alpha.deploy-refinery'];
+    const state = {s: Object.fromEntries(told.map(id => [`dlg.${id}.a`, 1])), o: {
       'alpha.extract-ore': {a: 30},
       'combat.deploy-tank': {a: 20},
       'alpha.deploy-extractor': {a: 1, c: 10},
@@ -727,6 +732,76 @@ export class ObjectivesTest extends DTestSuite {
     this.assertEquals(shown.length, 3);
     this.assertEquals(!!store.state.s['journal-intro-test'], true);
   });
+  objectivesJoinThePanelAsTheirDialogueBeginsTest = new DTest('objectivesJoinThePanelAsTheirDialogueBeginsTest', async function() {
+    const {gameState} = makeWorld();
+    // One completion gave two new objectives at the same moment.
+    const store = makeStore({v: 1, e: 0, s: {
+      'dlg.alpha.deploy-extractor.a': NOW - 9000,
+      'dlg.alpha.deploy-extractor.c': NOW - 1000,
+    }, o: {
+      'alpha.deploy-extractor': {a: NOW - 9000, c: NOW},
+      'alpha.extract-ore': {a: NOW},
+      'combat.deploy-tank': {a: NOW},
+    }});
+    let now = NOW;
+    const timers = manualTimers();
+    const shown = [];
+    let answerLine = null;
+    const mapDialogue = recordingDialogue(shown, () => new Promise(resolve => {
+      answerLine = resolve;
+    }));
+    const director = new DialogueDirector({gameState, store, mapDialogue, isMapClear: () => true, now: () => now, timers, locks: null});
+    const listed = () => ObjectivesOffcanvas.rows(store.state, id => director.isDisclosed(id)).open.map(definition => definition.id);
+    director.start();
+
+    // Neither has been announced yet.
+    this.assertArrayEquals(listed(), []);
+    // The first is listed from its first line.
+    const playing = director.refresh();
+    await settle();
+    this.assertArrayEquals(listed(), ['alpha.extract-ore']);
+
+    while (director.playing) {
+      answerLine();
+      await settle();
+    }
+    await playing;
+    this.assertArrayEquals(listed(), ['alpha.extract-ore']);
+    this.assertEquals(!!store.state.s['dlg.alpha.extract-ore.a'], true);
+    this.assertEquals(director.disclosing.size, 0);
+
+    // The second waits 30 seconds before it is announced and listed.
+    this.assertArrayEquals(timers.pending.map(timer => timer.delay), [ACQUISITION_SPACING_MS]);
+    now += ACQUISITION_SPACING_MS;
+    timers.pending.shift().callback();
+    await settle();
+    this.assertArrayEquals(listed(), ['alpha.extract-ore', 'combat.deploy-tank']);
+    director.stop();
+  });
+
+  aCompletionDoesNotWaitBehindSpacedObjectivesTest = new DTest('aCompletionDoesNotWaitBehindSpacedObjectivesTest', async function() {
+    const {gameState} = makeWorld();
+    const store = makeStore({v: 1, e: 0, s: {'dlg.alpha.extract-ore.a': NOW - 5000}, o: {
+      'combat.deploy-tank': {a: NOW - 5000},
+      'alpha.extract-ore': {a: NOW - 5000, c: NOW},
+    }});
+    const shown = [];
+    const director = new DialogueDirector({
+      gameState, store, mapDialogue: recordingDialogue(shown), isMapClear: () => true,
+      now: () => NOW, timers: manualTimers(), locks: null,
+    });
+    director.start();
+    // Extract Ore was just announced, so Deploy a Tank, given with it, waits...
+    director.lastAnnounced = {givenAt: NOW - 5000, endedAt: NOW};
+
+    await director.refresh();
+
+    // ...but the completion that came in meanwhile plays now, and the wait still holds after it.
+    this.assertEquals(!!store.state.s['dlg.alpha.extract-ore.c'], true);
+    this.assertEquals(!!store.state.s['dlg.combat.deploy-tank.a'], false);
+    director.stop();
+  });
+
   dismissingKeepsThePanelOpenTest = new DTest('dismissingKeepsThePanelOpenTest', function() {
     const panel = {contains: () => false};
     // Dismiss re-rendered the panel, so its link is no longer inside it; the click's path still is.

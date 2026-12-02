@@ -3076,6 +3076,11 @@ body.tutorial-active:has(#menu-page-layout:not(.hidden)) .tutorial-pointer {
   visibility: hidden;
 }
 
+/* The Objectives panel covers the line its pointer belongs to (and the button it points at). */
+body:has(#sui-offcanvas.sui-mod-objectives:not(.hidden)) .tutorial-pointer {
+  visibility: hidden;
+}
+
 .tutorial-pointer {
   position: fixed;
   z-index: 2050;
