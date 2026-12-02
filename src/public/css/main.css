@@ -1986,8 +1986,18 @@ a.journal-row:visited {
 
 .journal-icon-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--spacing-xxl);
+}
+
+/* An image the site floats right of its paragraph (a cheatsheet card, a sample). */
+.journal-icon-row-right {
+  flex-direction: row-reverse;
+}
+
+.journal-image-center {
+  align-self: center;
 }
 
 .journal-icon-row-icon {
@@ -2002,9 +2012,10 @@ a.journal-row:visited {
   image-rendering: pixelated;
 }
 
+/* The text takes what the image leaves; below 160px it wraps under the image instead. */
 .journal-icon-row p {
-  min-width: 1px;
-  flex: 1 0 0;
+  min-width: 160px;
+  flex: 1 1 0;
 }
 
 .journal-unit-header {

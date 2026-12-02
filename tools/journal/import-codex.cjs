@@ -116,7 +116,8 @@ function parseEntry(html) {
   for (const match of rich.matchAll(/<figure([^>]*)>.*?<img[^>]*src="([^"]+)"[^>]*>.*?<\/figure>|<p>(.*?)<\/p>/gs)) {
     if (match[2]) {
       const maxWidth = (match[1].match(/max-width:\s*([0-9]+)px/) || [])[1];
-      blocks.push({type: 'figure', src: match[2], floated: /floatleft/.test(match[1]), maxWidth: maxWidth ? Number(maxWidth) : null});
+      const align = (match[1].match(/w-richtext-align-(floatleft|floatright|center)/) || [])[1] ?? null;
+      blocks.push({type: 'figure', src: match[2], align, maxWidth: maxWidth ? Number(maxWidth) : null});
       continue;
     }
     if (isSpacer(match[3])) {
@@ -146,13 +147,16 @@ function pngSize(buffer) {
   return {width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20)};
 }
 
-/** Widest image the site floats beside text that still reads as an icon. */
-const ICON_MAX_WIDTH = 72;
-
 /**
- * A small floated figure and the paragraph after it become an icon row, shown at
- * the width the site gives it (its max-width, else its own width). Anything
- * larger is a standalone image above its paragraph.
+ * A floated figure and the paragraph after it become a row, the image on the
+ * side the site floats it (`side: 'right'` for a right float), at the width the
+ * site shows it: its max-width, else its own width (several assets are drawn at
+ * twice that size). Anything else is a standalone image, centred when the site
+ * centres it.
+ *
+ * The site's blank-line paragraphs right after a float sit beside the floated
+ * image, so they add no height there; they are dropped rather than stacked under
+ * the row.
  */
 function finishBlocks(raw, sizeOf) {
   const blocks = [];
@@ -163,13 +167,22 @@ function finishBlocks(raw, sizeOf) {
       continue;
     }
     const size = sizeOf(block.src);
-    const width = block.maxWidth ?? size?.width ?? ICON_MAX_WIDTH;
+    const width = block.maxWidth ?? size?.width ?? 0;
     const next = raw[i + 1];
-    if (block.floated && width <= ICON_MAX_WIDTH && next?.type === 'p') {
-      blocks.push({type: 'icon-row', icon: block.src, width, text: next.text});
+    if ((block.align === 'floatleft' || block.align === 'floatright') && next?.type === 'p') {
+      blocks.push({
+        type: 'icon-row',
+        icon: block.src,
+        width,
+        ...(block.align === 'floatright' ? {side: 'right'} : {}),
+        text: next.text,
+      });
       i++;
+      while (raw[i + 1]?.type === 'spacer') {
+        i++;
+      }
     } else {
-      blocks.push({type: 'image', src: block.src, width: size?.width ?? width, alt: ''});
+      blocks.push({type: 'image', src: block.src, width, alt: '', ...(block.align === 'center' ? {align: 'center'} : {})});
     }
   }
   return blocks;

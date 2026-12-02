@@ -16,22 +16,10 @@
       "text": "You can see your current **Battery Level** in the Action Bar. Each bar of the Battery takes longer to charge."
     },
     {
-      "type": "spacer"
-    },
-    {
-      "type": "spacer"
-    },
-    {
       "type": "icon-row",
       "icon": "/img/journal/battery-empty.png",
       "width": 60,
       "text": "Each time you use an action, the **entire Battery is depleted.** Plan your actions accordingly."
-    },
-    {
-      "type": "spacer"
-    },
-    {
-      "type": "spacer"
     },
     {
       "type": "icon-row",
@@ -40,16 +28,10 @@
       "text": "**Press-and-hold** Action Buttons Buttons, Ability Icons, or other actions to reveal their minimum Battery Cost."
     },
     {
-      "type": "spacer"
-    },
-    {
-      "type": "image",
-      "src": "/img/journal/cheatsheet.png",
-      "width": 372,
-      "alt": ""
-    },
-    {
-      "type": "p",
+      "type": "icon-row",
+      "icon": "/img/journal/cheatsheet.png",
+      "width": 186,
+      "side": "right",
       "text": "[[Example:]] The SAM Launcher’s RPTR Missile ability requires a minimum Battery Level of 2. Activating it with a Battery Level of 3 depletes the entire bar."
     }
   ]

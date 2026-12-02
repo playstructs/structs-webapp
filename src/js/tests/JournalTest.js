@@ -152,6 +152,16 @@ export class JournalTest extends DTestSuite {
       '<p class="sui-text-paragraph"><span class="sui-text-accent">Chimera Missile</span><br>Smart Weapon</p>'
     );
     this.assertEquals(JournalEntryViewModel.renderBlockHTML({type: 'spacer'}), '<div class="journal-spacer" aria-hidden="true"></div>');
+    // An image the site floats right sits right of its paragraph; a centred one is centred.
+    this.assertEquals(
+      JournalEntryViewModel.renderBlockHTML({type: 'icon-row', icon: '/img/journal/cheatsheet.png', width: 186, side: 'right', text: 'Example'})
+        .includes('class="journal-icon-row journal-icon-row-right"'),
+      true
+    );
+    this.assertEquals(
+      JournalEntryViewModel.renderBlockHTML({type: 'image', src: '/img/journal/action-bar.png', width: 296, align: 'center'}),
+      '<img class="journal-image journal-image-center" src="/img/journal/action-bar.png" alt="" style="width: 296px">'
+    );
     this.assertEquals(
       JournalEntryViewModel.renderBlockHTML({type: 'image', src: '/img/journal/a"b.png', width: 256}),
       '<img class="journal-image" src="/img/journal/a&quot;b.png" alt="" style="width: 256px">'

@@ -5,7 +5,8 @@ The in-game Journal (Codex and How to Play) reads its content from
 
 - `index.json`: entry titles, plus the sections and order found on the site.
 - `<id>.json`: one entry, as `{id, title, blocks}`. Block types: `p` (text),
-  `icon-row` (`icon`, `width`, `text`), `image` (`src`, `width`), `spacer` (one
+  `icon-row` (`icon`, `width`, `text`, and `side: "right"` for an image the site
+  floats right), `image` (`src`, `width`, `align: "center"`), `spacer` (one
   blank line, as the site puts between sections), and `data`
   (`rows: [[label, value], …]`, shown in the DATA box of struct entries).
 

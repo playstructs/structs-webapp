@@ -9,25 +9,16 @@
       "text": "**Planetary Structs** are permanent installations, like Extractors and Refineries, that make up your Alpha Base on a given planet."
     },
     {
-      "type": "spacer"
-    },
-    {
       "type": "icon-row",
       "icon": "/img/journal/cannons-icon.png",
       "width": 32,
       "text": "Planetary Structs have various **roles**, such as acquiring resources, bolstering defenses, or generating Energy."
     },
     {
-      "type": "spacer"
-    },
-    {
       "type": "icon-row",
       "icon": "/img/journal/beacon-icon.png",
       "width": 32,
       "text": "Planetary Structs can only be deployed on tiles with **Planetary Beacons**."
-    },
-    {
-      "type": "spacer"
     },
     {
       "type": "icon-row",

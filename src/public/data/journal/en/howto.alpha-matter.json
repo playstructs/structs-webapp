@@ -16,16 +16,10 @@
       "text": "Each planet you visit contains **Undiscovered Ore** for you to exploit. Mine the planet using an **Extractor** to recover it."
     },
     {
-      "type": "spacer"
-    },
-    {
       "type": "icon-row",
       "icon": "/img/journal/alpha-ore.png",
       "width": 36,
       "text": "Once mined, reserves of raw **Alpha Ore** are stored at your Alpha Base. Alpha Ore is vulnerable to theft by raiders and must be protected."
-    },
-    {
-      "type": "spacer"
     },
     {
       "type": "icon-row",

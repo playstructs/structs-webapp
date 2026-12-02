@@ -13,9 +13,6 @@
       "text": "A Defender will attempt a pre-emptive **Counter-Attack** when the unit they are defending is targeted by an enemy Struct."
     },
     {
-      "type": "spacer"
-    },
-    {
       "type": "icon-row",
       "icon": "/img/journal/defender-block-36.png",
       "width": 32,
@@ -39,9 +36,6 @@
       "icon": "/img/journal/defender.png",
       "width": 32,
       "text": "Indicates a Struct is defending another unit."
-    },
-    {
-      "type": "spacer"
     },
     {
       "type": "p",

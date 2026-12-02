@@ -16,16 +16,10 @@
       "text": "During a Raid, your Fleet travels to an enemy planet, leaving your own Alpha Base **undefended**."
     },
     {
-      "type": "spacer"
-    },
-    {
       "type": "icon-row",
       "icon": "/img/journal/alpha-ore.png",
       "width": 36,
       "text": "Any **Alpha Ore** in the enemy inventory is vulnerable to Raids."
-    },
-    {
-      "type": "spacer"
     },
     {
       "type": "icon-row",
@@ -38,12 +32,6 @@
       "icon": "/img/journal/enemy-shield-health.png",
       "width": 36,
       "text": "Destroy the enemy CMD Ship to begin a **Breach** of their **Planetary Defenses**. When the countdown reaches zero, you win the battle and secure the enemy Ore."
-    },
-    {
-      "type": "spacer"
-    },
-    {
-      "type": "spacer"
     },
     {
       "type": "p",

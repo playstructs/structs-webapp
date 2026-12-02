@@ -9,8 +9,9 @@
     {
       "type": "image",
       "src": "/img/journal/action-bar.png",
-      "width": 592,
-      "alt": ""
+      "width": 296,
+      "alt": "",
+      "align": "center"
     },
     {
       "type": "spacer"
@@ -22,16 +23,10 @@
       "text": "**Action Buttons** allow you to deploy or command Structs. Press-and-hold any button to reveal information about that action or ability."
     },
     {
-      "type": "spacer"
-    },
-    {
-      "type": "image",
-      "src": "/img/journal/properties-screen.png",
-      "width": 176,
-      "alt": ""
-    },
-    {
-      "type": "p",
+      "type": "icon-row",
+      "icon": "/img/journal/properties-screen.png",
+      "width": 88,
+      "side": "right",
       "text": "The **Property Screen** displays information about a Struct, such as it's status or passive abilities. Press-and-hold an icon to reveal information about it."
     },
     {

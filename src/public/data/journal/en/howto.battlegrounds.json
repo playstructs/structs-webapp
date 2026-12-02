@@ -39,13 +39,9 @@
       "text": "Struct offensive abilities are limited by what Battlegrounds they can Target. For example, the SAM Launcher’s RPTR Missile can only target Air and Space. Review your Structs and their abilities to understand how Battlegrounds affect their capabilities."
     },
     {
-      "type": "image",
-      "src": "/img/journal/battlegroundexample.png",
-      "width": 256,
-      "alt": ""
-    },
-    {
-      "type": "p",
+      "type": "icon-row",
+      "icon": "/img/journal/battlegroundexample.png",
+      "width": 128,
       "text": "[[Example:]] The Stealth Bomber is an **Air** unit that can target Structs on **Land** and **Water**. It is vulnerable to Structs that can attack **Air** units."
     }
   ]

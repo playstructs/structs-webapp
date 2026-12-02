@@ -48,13 +48,13 @@ export class JournalEntryViewModel extends AbstractViewModel {
         return `<p class="sui-text-paragraph">${JournalEntryViewModel.textHTML(block.text)}</p>`;
       case 'icon-row':
         return `
-          <div class="journal-icon-row">
+          <div class="${block.side === 'right' ? 'journal-icon-row journal-icon-row-right' : 'journal-icon-row'}">
             <span class="journal-icon-row-icon"><img src="${RichText.escape(block.icon)}" alt="" style="width: ${Number(block.width) || 32}px"></span>
             <p class="sui-text-paragraph">${JournalEntryViewModel.textHTML(block.text)}</p>
           </div>
         `;
       case 'image':
-        return `<img class="journal-image" src="${RichText.escape(block.src)}" alt="${RichText.escape(block.alt ?? '')}" style="width: ${Number(block.width) || 0}px">`;
+        return `<img class="${block.align === 'center' ? 'journal-image journal-image-center' : 'journal-image'}" src="${RichText.escape(block.src)}" alt="${RichText.escape(block.alt ?? '')}" style="width: ${Number(block.width) || 0}px">`;
       case 'spacer':
         // No height of its own: with the box's gap on each side it adds one blank line.
         return '<div class="journal-spacer" aria-hidden="true"></div>';
