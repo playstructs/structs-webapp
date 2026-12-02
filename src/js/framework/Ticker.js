@@ -8,9 +8,12 @@ import {EVENTS} from "../constants/Events";
  * own after 6 seconds; the fade runs 2 seconds; at most 4 lines, and when a 5th
  * arrives the oldest is removed at once.
  *
- * Lines do not start their 6 seconds while something covers the map (a dialogue,
- * the menu, the loading screen), so nothing expires unseen. Code that opens or
- * closes those calls Ticker.refresh().
+ * Lines that arrive together (an objective completing gives several) come in one
+ * at a time, REVEAL_GAP_MS apart, so each new line visibly pushes the others up.
+ *
+ * Lines wait, unshown and with their 6 seconds not started, while something
+ * covers the map (a dialogue, the menu, the loading screen), so nothing expires
+ * unseen. Code that opens or closes those calls Ticker.refresh().
  */
 export class Ticker {
 
@@ -19,6 +22,9 @@ export class Ticker {
   static SHOW_MS = 6000;
 
   static FADE_MS = 2000;
+
+  /** The least time between two lines appearing. */
+  static REVEAL_GAP_MS = 500;
 
   static ELEMENT_ID = 'hud-ticker';
 
@@ -42,6 +48,10 @@ export class Ticker {
     this.container = null;
     /** @type {{element: HTMLElement, timer: ?number, fading: boolean}[]} */
     this.lines = [];
+    /** Lines waiting to appear, oldest first. */
+    this.queue = [];
+    /** Running while the gap after the last line to appear has not passed. */
+    this.revealTimer = null;
   }
 
   /**
@@ -79,13 +89,34 @@ export class Ticker {
   }
 
   /**
-   * @param {{iconHTML: string, text: string}} line
+   * @param {{iconHTML: string, text: string, textHTML?: string}} line text is
+   *   shown as plain text; textHTML, when given, is shown instead and must be
+   *   escaped by the caller (used for amounts with a unit in small type)
    */
-  push({iconHTML = '', text}) {
+  push({iconHTML = '', text, textHTML = null}) {
     if (!this.container) {
       return;
     }
+    this.queue.push({iconHTML, text, textHTML});
+    this.reveal();
+  }
 
+  /** Shows the next waiting line unless the map is covered or the last one has only just appeared. */
+  reveal() {
+    if (this.revealTimer !== null || this.queue.length === 0 || this.isBlocked()) {
+      return;
+    }
+    this.show(this.queue.shift());
+    this.revealTimer = this.timers.setTimeout(() => {
+      this.revealTimer = null;
+      this.reveal();
+    }, Ticker.REVEAL_GAP_MS);
+  }
+
+  /**
+   * @param {{iconHTML: string, text: string, textHTML: ?string}} entry
+   */
+  show({iconHTML, text, textHTML}) {
     while (this.lines.length >= Ticker.MAX_LINES) {
       this.remove(this.lines[0]);
     }
@@ -93,16 +124,18 @@ export class Ticker {
     const element = this.doc.createElement('div');
     element.className = 'hud-ticker-line';
     element.innerHTML = `${iconHTML}<span class="hud-ticker-text"></span>`;
-    element.querySelector('.hud-ticker-text').textContent = text;
+    const textElement = element.querySelector('.hud-ticker-text');
+    if (textHTML !== null) {
+      textElement.innerHTML = textHTML;
+    } else {
+      textElement.textContent = text;
+    }
     this.container.appendChild(element);
 
     const line = {element, timer: null, fading: false};
     this.lines.push(line);
     this.container.classList.remove('hidden');
-
-    if (!this.isBlocked()) {
-      this.startTimer(line);
-    }
+    this.startTimer(line);
   }
 
   refresh() {
@@ -118,6 +151,9 @@ export class Ticker {
       } else if (!blocked && line.timer === null) {
         this.startTimer(line);
       }
+    }
+    if (!blocked) {
+      this.reveal();
     }
   }
 

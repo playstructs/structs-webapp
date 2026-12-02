@@ -147,26 +147,57 @@ export class TickerTest extends DTestSuite {
   });
 
   aFifthLineRemovesTheOldestAtOnceTest = new DTest('aFifthLineRemovesTheOldestAtOnceTest', function() {
-    const {ticker, texts} = makeTicker();
+    const {ticker, timers, texts} = makeTicker();
     ['one', 'two', 'three', 'four', 'five'].forEach(text => ticker.push({text}));
+    timers.advance(4 * Ticker.REVEAL_GAP_MS);
 
     this.assertArrayEquals(texts(), ['two', 'three', 'four', 'five']);
     this.assertEquals(ticker.lines.length, Ticker.MAX_LINES);
+  });
+
+  linesArrivingTogetherComeInOneAtATimeTest = new DTest('linesArrivingTogetherComeInOneAtATimeTest', function() {
+    const {ticker, timers, texts} = makeTicker();
+    ['Objectives Updated', 'Codex: First Contact', 'Field Generator Unlocked'].forEach(text => ticker.push({text}));
+
+    this.assertArrayEquals(texts(), ['Objectives Updated']);
+    timers.advance(Ticker.REVEAL_GAP_MS - 1);
+    this.assertArrayEquals(texts(), ['Objectives Updated']);
+    timers.advance(1);
+    this.assertArrayEquals(texts(), ['Objectives Updated', 'Codex: First Contact']);
+    timers.advance(Ticker.REVEAL_GAP_MS);
+    this.assertArrayEquals(texts(), ['Objectives Updated', 'Codex: First Contact', 'Field Generator Unlocked']);
+
+    // A line soon after the last one still keeps the gap; one much later shows at once.
+    ticker.push({text: 'Deployed'});
+    this.assertEquals(texts().length, 3);
+    timers.advance(Ticker.REVEAL_GAP_MS);
+    this.assertEquals(texts().at(-1), 'Deployed');
+    timers.advance(1000);
+    ticker.push({text: '+1g Alpha Ore'});
+    this.assertEquals(texts().at(-1), '+1g Alpha Ore');
   });
 
   linesWaitWhileTheMapIsCoveredTest = new DTest('linesWaitWhileTheMapIsCoveredTest', function() {
     const {ticker, timers, state, texts} = makeTicker();
     state.blocked = true;
     ticker.push({text: 'How to Play: Structs Basics'});
+    ticker.push({text: 'Objectives Updated'});
 
+    // Not shown, and not expiring, while the player cannot see it.
     timers.advance(60000);
-    this.assertArrayEquals(texts(), ['How to Play: Structs Basics']);
+    this.assertArrayEquals(texts(), []);
 
     state.blocked = false;
     ticker.refresh();
-    timers.advance(5999);
     this.assertArrayEquals(texts(), ['How to Play: Structs Basics']);
+    timers.advance(Ticker.REVEAL_GAP_MS);
+    this.assertArrayEquals(texts(), ['How to Play: Structs Basics', 'Objectives Updated']);
+    // Each gets its full 6 seconds plus the 2 second fade from when it appeared.
+    timers.advance(5999 - Ticker.REVEAL_GAP_MS);
+    this.assertArrayEquals(texts(), ['How to Play: Structs Basics', 'Objectives Updated']);
     timers.advance(2001);
+    this.assertArrayEquals(texts(), ['Objectives Updated']);
+    timers.advance(Ticker.REVEAL_GAP_MS);
     this.assertArrayEquals(texts(), []);
   });
 
@@ -193,6 +224,14 @@ export class TickerTest extends DTestSuite {
     const line = ticker.container.children[0];
     this.assertEquals(line.textChild.textContent, '<b>bold</b>');
     this.assertEquals(line.innerHTML.includes('<b>'), false);
+  });
+
+  textHTMLIsShownWhenGivenTest = new DTest('textHTMLIsShownWhenGivenTest', function() {
+    const {ticker} = makeTicker();
+    ticker.push({text: '+1g Alpha Ore', textHTML: '+1<small class="sui-unit">g</small> Alpha Ore'});
+
+    const line = ticker.container.children[0];
+    this.assertEquals(line.textChild.innerHTML, '+1<small class="sui-unit">g</small> Alpha Ore');
   });
 
   mapCoveredReadsTheDomTest = new DTest('mapCoveredReadsTheDomTest', function(params) {
@@ -234,7 +273,15 @@ export class TickerTest extends DTestSuite {
     feed.onStructBuilt({struct: {owner: '1-101', type: 14}});
     feed.onStructBuilt({struct: {owner: '1-999', type: 14}});
 
-    this.assertArrayEquals(lines, ['+1 Alpha Ore', '+2 Alpha Matter', 'Deployed']);
+    this.assertArrayEquals(lines, ['+1g Alpha Ore', '+2g Alpha Matter', 'Deployed']);
+
+    // Large gains use the next unit up, truncated; the display shows the unit in small type.
+    let shown = null;
+    feed.push = line => { lines.push(line.text); shown = line.textHTML; };
+    player.alpha = '1262';
+    feed.onAlphaCountChanged(alpha);
+    this.assertEquals(lines.at(-1), '+1.25kg Alpha Matter');
+    this.assertEquals(shown, '+1.25<small class="sui-unit">kg</small> Alpha Matter');
   });
 
   feedBaselineResetsOnLoginTest = new DTest('feedBaselineResetsOnLoginTest', function() {

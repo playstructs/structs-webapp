@@ -2683,8 +2683,12 @@ label.sui-form-element-group-label {
 
 /* ---- HUD Elements Start ---- */
 
-/* Net power readout: "+7.63" with the unit in small type (Figma 1319:323054). */
-.energy-usage-unit {
+/*
+ * A unit in small type after its value: "+7.63kw" in the net power readout
+ * (Figma 1319:323054), and grams on ore and Alpha Matter amounts.
+ */
+.energy-usage-unit,
+.sui-unit {
   font-size: 8px;
   line-height: 12px;
 }
@@ -2711,6 +2715,20 @@ label.sui-form-element-group-label {
   gap: var(--spacing-sm);
 
   transition: opacity 2s linear;
+  animation: hud-ticker-line-in 0.2s linear;
+}
+
+/* Lines come in one at a time (Ticker.REVEAL_GAP_MS); each fades in briefly as it pushes the others up. */
+@keyframes hud-ticker-line-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-ticker-line {
+    animation: none;
+  }
 }
 
 .hud-ticker-line.sui-mod-hidden {

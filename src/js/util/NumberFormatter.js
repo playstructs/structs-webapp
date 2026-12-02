@@ -66,18 +66,63 @@ export class NumberFormatter {
    * decimals in the largest unit that fits, truncated (never shows more power
    * than there is).
    *
-   * @param {number|string} watts
+   * @param {number|string|bigint} watts
    * @param {boolean} [signed] prefix + for zero and above
    * @return {{value: string, unit: string}} e.g. {value: '+7.63', unit: 'kw'}
    */
   formatPower(watts, signed = true) {
-    const units = NumberFormatter.POWER_UNITS;
-    const amount = Math.trunc(Number(watts) || 0);
-    const sign = amount < 0 ? '-' : (signed ? '+' : '');
-    const magnitude = Math.abs(amount);
+    return NumberFormatter.scaled(watts, NumberFormatter.POWER_UNITS, signed);
+  }
+
+  /** Unit labels by power of 1000 for Alpha Ore and Alpha Matter, counted in grams. */
+  static MASS_UNITS = ['g', 'kg', 'Mg', 'Gg', 'Tg', 'Pg'];
+
+  /**
+   * Formats grams the same way as power: "1g", "999g", "1.25kg", truncated.
+   *
+   * @param {number|string|bigint} grams
+   * @param {boolean} [signed] prefix + for zero and above
+   * @return {{value: string, unit: string}} e.g. {value: '1.25', unit: 'kg'}
+   */
+  formatMass(grams, signed = false) {
+    return NumberFormatter.scaled(grams, NumberFormatter.MASS_UNITS, signed);
+  }
+
+  /**
+   * @param {number|string|bigint} grams
+   * @return {string} e.g. "1g", "1.25kg"
+   */
+  formatGrams(grams) {
+    const {value, unit} = this.formatMass(grams);
+    return `${value}${unit}`;
+  }
+
+  /**
+   * @param {number|string|bigint} grams
+   * @return {string} the value with its unit in small type, as the net power
+   *   readout shows "kw"; only formatter output, so safe as HTML
+   */
+  formatGramsHTML(grams) {
+    const {value, unit} = this.formatMass(grams);
+    return `${value}<small class="sui-unit">${unit}</small>`;
+  }
+
+  /**
+   * Whole units below 1000, otherwise two decimals in the largest unit that
+   * fits, truncated. Exact for balances beyond Number's integer range.
+   *
+   * @param {number|string|bigint} amount
+   * @param {string[]} units labels by power of 1000
+   * @param {boolean} signed
+   * @return {{value: string, unit: string}}
+   */
+  static scaled(amount, units, signed) {
+    const exact = NumberFormatter.wholeBigInt(amount);
+    const sign = exact < 0n ? '-' : (signed ? '+' : '');
+    const magnitude = exact < 0n ? -exact : exact;
 
     let index = 0;
-    while (index < units.length - 1 && magnitude >= 1000 ** (index + 1)) {
+    while (index < units.length - 1 && magnitude >= 1000n ** BigInt(index + 1)) {
       index++;
     }
 
@@ -85,12 +130,28 @@ export class NumberFormatter {
       return {value: `${sign}${magnitude}`, unit: units[0]};
     }
 
-    // Whole hundredths of the unit, in integers so 7630 W is exactly 7.63 kW.
-    const hundredths = Math.trunc(magnitude / (10 ** (3 * index - 2)));
-    const whole = Math.trunc(hundredths / 100);
-    const fraction = String(hundredths % 100).padStart(2, '0');
+    // Whole hundredths of the unit, so 7630 is exactly 7.63 k.
+    const hundredths = magnitude / (10n ** BigInt(3 * index - 2));
+    const whole = hundredths / 100n;
+    const fraction = String(hundredths % 100n).padStart(2, '0');
 
     return {value: `${sign}${whole}.${fraction}`, unit: units[index]};
+  }
+
+  /**
+   * @param {*} amount
+   * @return {bigint} the amount truncated to a whole number; 0 when unreadable
+   */
+  static wholeBigInt(amount) {
+    if (typeof amount === 'bigint') {
+      return amount;
+    }
+    const text = String(amount ?? '').trim();
+    if (/^-?[0-9]+$/.test(text)) {
+      return BigInt(text);
+    }
+    const number = Math.trunc(Number(amount));
+    return Number.isFinite(number) ? BigInt(number) : 0n;
   }
 
   /**

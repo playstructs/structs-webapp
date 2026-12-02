@@ -2,7 +2,7 @@ import {DTest, DTestSuite} from "../framework/DTestFramework";
 import {NumberFormatter} from "../util/NumberFormatter";
 import {ProgressBarComponent} from "../view_models/components/ProgressBarComponent";
 
-/** Status bar power readout and the menu progress bar. */
+/** Status bar power readout, gram amounts and the menu progress bar. */
 export class ObjectivesFoundationTest extends DTestSuite {
 
   constructor() {
@@ -26,6 +26,19 @@ export class ObjectivesFoundationTest extends DTestSuite {
     {watts: '2500', value: '+2.50', unit: 'kw'},
     {watts: 2500, signed: false, value: '2.50', unit: 'kw'},
     {watts: null, value: '+0', unit: 'w'},
+  ]);
+
+  formatMassTest = new DTest('formatMassTest', function(params) {
+    const formatted = new NumberFormatter().formatMass(params.grams, params.signed ?? false);
+    this.assertEquals(`${formatted.value}${formatted.unit}`, params.expected);
+  }, () => [
+    {grams: 1, expected: '1g'},
+    {grams: 999, expected: '999g'},
+    {grams: 1000, expected: '1.00kg'},
+    {grams: 1259, expected: '1.25kg'},
+    {grams: 2500000, expected: '2.50Mg'},
+    {grams: 90071992547409931n, expected: '90.07Pg'},
+    {grams: 5, signed: true, expected: '+5g'},
   ]);
 
   progressBarPercentTest = new DTest('progressBarPercentTest', function(params) {

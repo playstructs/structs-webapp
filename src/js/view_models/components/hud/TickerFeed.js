@@ -4,6 +4,7 @@ import {Ticker} from "../../../framework/Ticker";
 import {NumberFormatter} from "../../../util/NumberFormatter";
 import {StructStillBuilder} from "../../../builders/StructStillBuilder";
 import {t} from "../../../i18n/Copy";
+import {RichText} from "../../../util/RichText";
 
 /**
  * Turns the player's asset changes into ticker lines: ore gained, Alpha Matter
@@ -59,10 +60,7 @@ export class TickerFeed {
     }
     const ore = TickerFeed.wholeAmount(this.player()?.ore);
     if (ore !== null && this.lastOre !== null && ore > this.lastOre) {
-      this.push({
-        iconHTML: '<i class="sui-icon sui-icon-alpha-ore"></i>',
-        text: t('ticker.alpha-ore').replace('{n}', this.numberFormatter.formatExact(String(ore - this.lastOre))),
-      });
+      this.push({iconHTML: '<i class="sui-icon sui-icon-alpha-ore"></i>', ...this.amountLine('ticker.alpha-ore', ore - this.lastOre)});
     }
     if (ore !== null) {
       this.lastOre = ore;
@@ -75,14 +73,24 @@ export class TickerFeed {
     }
     const alpha = TickerFeed.wholeAmount(this.player()?.alpha);
     if (alpha !== null && this.lastAlpha !== null && alpha > this.lastAlpha) {
-      this.push({
-        iconHTML: '<i class="sui-icon sui-icon-alpha-matter"></i>',
-        text: t('ticker.alpha-matter').replace('{n}', this.numberFormatter.formatExact(String(alpha - this.lastAlpha))),
-      });
+      this.push({iconHTML: '<i class="sui-icon sui-icon-alpha-matter"></i>', ...this.amountLine('ticker.alpha-matter', alpha - this.lastAlpha)});
     }
     if (alpha !== null) {
       this.lastAlpha = alpha;
     }
+  }
+
+  /**
+   * @param {string} key copy with an {n} for the amount
+   * @param {bigint} grams
+   * @return {{text: string, textHTML: string}} "+1g Alpha Ore", with the unit in small type for display
+   */
+  amountLine(key, grams) {
+    const copy = t(key);
+    return {
+      text: copy.replace('{n}', this.numberFormatter.formatGrams(grams)),
+      textHTML: RichText.escape(copy).replace('{n}', this.numberFormatter.formatGramsHTML(grams)),
+    };
   }
 
   onStructBuilt(event) {
