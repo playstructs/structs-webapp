@@ -143,8 +143,14 @@ export class JournalTest extends DTestSuite {
   entryBlocksRenderSafelyTest = new DTest('entryBlocksRenderSafelyTest', function() {
     this.assertEquals(
       JournalEntryViewModel.renderBlockHTML({type: 'p', text: 'Use **Ballistic** weapons.\nThen <b>win</b>.'}),
-      '<p class="sui-text-paragraph">Use <span class="sui-text-neutral-primary">Ballistic</span> weapons.<br>Then &lt;b&gt;win&lt;/b&gt;.</p>'
+      '<p class="sui-text-paragraph">Use <span class="sui-text-warning">Ballistic</span> weapons.<br>Then &lt;b&gt;win&lt;/b&gt;.</p>'
     );
+    // The site's italic names, and the blank line it puts between sections.
+    this.assertEquals(
+      JournalEntryViewModel.renderBlockHTML({type: 'p', text: '[[Chimera Missile]]\nSmart Weapon'}),
+      '<p class="sui-text-paragraph"><span class="sui-text-accent">Chimera Missile</span><br>Smart Weapon</p>'
+    );
+    this.assertEquals(JournalEntryViewModel.renderBlockHTML({type: 'spacer'}), '<div class="journal-spacer" aria-hidden="true"></div>');
     this.assertEquals(
       JournalEntryViewModel.renderBlockHTML({type: 'image', src: '/img/journal/a"b.png', width: 256}),
       '<img class="journal-image" src="/img/journal/a&quot;b.png" alt="" style="width: 256px">'

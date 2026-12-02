@@ -7,16 +7,25 @@
       "text": "Refining Alpha Ore into usable Alpha Matter is a time consuming process, during which you must defend your Alpha Base and it's Ore Reserves."
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "icon-row",
       "icon": "/img/journal/cmd-icon.png",
       "width": 32,
       "text": "During a **Raid**, an enemy CMD Ship invades your Alpha Base with it's Fleet."
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "icon-row",
       "icon": "/img/journal/defender-32.png",
       "width": 32,
       "text": "Enemy Players can initiate Raids on your Alpha Base at any time. Ensure your key Structs are **Defended**."
+    },
+    {
+      "type": "spacer"
     },
     {
       "type": "icon-row",
@@ -37,8 +46,14 @@
       "text": "Destroy the enemy CMD Ship to **defeat** the Raiders and force them to retreat."
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "p",
       "text": "During a raid, your Ore is protected by your **CMD Ship** and your **Planetary Defenses**. Defend your CMD Ship! The enemy can only breach your Planetary Defenses if there is no CMD Ship on station."
+    },
+    {
+      "type": "spacer"
     },
     {
       "type": "icon-row",

@@ -13,10 +13,16 @@
       "text": "All Structs require **Energy** to function. If you do not have enough Energy to supply your Structs, your forces will be disabled until the discrepancy is rectified. You can view your current **Energy Draw and Supply** in the top left of the HUD."
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "icon-row",
       "icon": "/img/journal/guild-icon.png",
       "width": 24,
       "text": "Every Guild supplies Energy to their members. The amount supplied varies based on supply, demand, and other factors."
+    },
+    {
+      "type": "spacer"
     },
     {
       "type": "icon-row",
@@ -25,10 +31,16 @@
       "text": "Players can infuse Alpha Matter into their Guild's Reactor in order to directly increase their own Energy supply."
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "icon-row",
       "icon": "/img/journal/generator.png",
       "width": 24,
       "text": "Players can also build **Generators** that consume Alpha Mater to increase Energy Supply."
+    },
+    {
+      "type": "spacer"
     },
     {
       "type": "icon-row",

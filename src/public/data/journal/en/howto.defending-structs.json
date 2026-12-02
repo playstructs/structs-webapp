@@ -13,14 +13,20 @@
       "text": "A Defender will attempt a pre-emptive **Counter-Attack** when the unit they are defending is targeted by an enemy Struct."
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "icon-row",
       "icon": "/img/journal/defender-block-36.png",
       "width": 32,
-      "text": "If the pre-emptive strike fails to destroy the aggressor, a Defender will attempt to **Block** the incoming attack, absorbing the DMG themselves. Note: Defenders can only Block DMG for units that share the same Battleground."
+      "text": "If the pre-emptive strike fails to destroy the aggressor, a Defender will attempt to **Block** the incoming attack, absorbing the DMG themselves. [[Note:]] Defenders can only Block DMG for units that share the same Battleground."
     },
     {
       "type": "p",
       "text": "You can use the Defend ability to protect critical Structs and even stack multiple Counter-Attacks. Click on a Struct to see which unit it is defending, and which units are defending it."
+    },
+    {
+      "type": "spacer"
     },
     {
       "type": "icon-row",
@@ -35,8 +41,11 @@
       "text": "Indicates a Struct is defending another unit."
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "p",
-      "text": "Example: Your Tank and Pursuit Fighter are defending your SAM Launcher against an attack from an enemy Stealth Bomber."
+      "text": "[[Example:]] Your Tank and Pursuit Fighter are defending your SAM Launcher against an attack from an enemy Stealth Bomber."
     },
     {
       "type": "p",

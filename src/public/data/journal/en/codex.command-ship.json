@@ -15,8 +15,11 @@
       "text": "Powered by Struct computing technology, the ST-21 houses the most sophisticated electronic warfare systems in ASC space. In the event of a raid, The Spearpoint actively defends critical Alpha Base systems against electronic intrusion. This makes the Command Ship a priority target for pirates, as any raid is unlikely to succeed with an ST-21 on-station."
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "p",
-      "text": "Chimera Missile\nSmart Weapon"
+      "text": "[[Chimera Missile]]\nSmart Weapon"
     },
     {
       "type": "p",
@@ -27,8 +30,11 @@
       "text": "The CH-51 is the primary weapon of the ST-21 \"Spearpoint\" Command Ship. It’s adaptability is essential to ensuring the ST-21 is able to defend itself in the unpredictable environments of uncharted worlds."
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "p",
-      "text": "Alpha Drift\nAbility"
+      "text": "[[Alpha Drift]]\nAbility"
     },
     {
       "type": "p",

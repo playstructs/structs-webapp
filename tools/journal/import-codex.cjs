@@ -40,22 +40,38 @@ function decodeEntities(text) {
     .replace(/&([a-z0-9#]+);/gi, (match, name) => ENTITIES[name.toLowerCase()] ?? match);
 }
 
-/** Rich-text HTML of one paragraph to Journal markup: <strong> becomes **…**, <br> a newline. */
+/**
+ * Rich-text HTML of one paragraph to Journal markup: <strong> becomes **…**
+ * (the site's warning colour), <em> becomes [[…]] (its accent colour, used for
+ * weapon and ability names), <br> a newline.
+ */
 function paragraphText(html) {
   const text = decodeEntities(
     html
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<\/?(strong|b)>/gi, '**')
+      .replace(/<(em|i)>/gi, '[[')
+      .replace(/<\/(em|i)>/gi, ']]')
       .replace(/<[^>]+>/g, '')
   )
     .replace(/\u200d/g, '')
     .replace(/\*\*(\s*)\*\*/g, '$1')
-    // The site's bold spans sometimes include the space or line break after them.
+    .replace(/\[\[(\s*)\]\]/g, '$1')
+    // The site's spans sometimes include the space or line break after them.
     .replace(/\*\*(\s*)([^*]*?\S)(\s*)\*\*/g, '$1**$2**$3')
+    .replace(/\[\[(\s*)([^\]]*?\S)(\s*)\]\]/g, '$1[[$2]]$3')
+    // Markup is read line by line, so a span never crosses a line break.
+    .replace(/\[\[([^\]]*)\]\]/g, (match, inner) => `[[${inner.split('\n').join(']]\n[[')}]]`)
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{2,}/g, '\n')
     .trim();
   return text;
+}
+
+/** The site spaces sections with a paragraph holding only a zero-width joiner: one blank line. */
+function isSpacer(html) {
+  const text = decodeEntities(html.replace(/<[^>]+>/g, ''));
+  return text.includes('\u200d') && text.replace(/[\u200d\s]/g, '') === '';
 }
 
 async function fetchText(url) {
@@ -103,10 +119,21 @@ function parseEntry(html) {
       blocks.push({type: 'figure', src: match[2], floated: /floatleft/.test(match[1]), maxWidth: maxWidth ? Number(maxWidth) : null});
       continue;
     }
+    if (isSpacer(match[3])) {
+      blocks.push({type: 'spacer'});
+      continue;
+    }
     const text = paragraphText(match[3]);
     if (text) {
       blocks.push({type: 'p', text});
     }
+  }
+  // Spacing only between content: none at the start or end of an entry.
+  while (blocks[0]?.type === 'spacer') {
+    blocks.shift();
+  }
+  while (blocks.at(-1)?.type === 'spacer') {
+    blocks.pop();
   }
   return {title, blocks};
 }

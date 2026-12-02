@@ -11,6 +11,9 @@
       "text": "Planetary Defenses are augmented by an on-station CMD Ship. As long as a CMD Ship is present, Planetary Defenses are **secure** and cannot be breached. Without the CMD Ship, defenses become **vulnerable** to hacking attempts by Raiders. When a breach is completed, the battle is over and the victorious Raiders will claim any available **Alpha Ore**."
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "icon-row",
       "icon": "/img/journal/defenses-secure.png",
       "width": 72,

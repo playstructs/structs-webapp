@@ -60,7 +60,9 @@ export class JournalRepository {
   }
 
   async fetchJson(url) {
-    const response = await this.fetchFn(url, {credentials: 'same-origin'});
+    // The files have no Cache-Control, so a browser could keep an old copy for
+    // days after a content update; revalidating costs a 304 when nothing changed.
+    const response = await this.fetchFn(url, {credentials: 'same-origin', cache: 'no-cache'});
     if (!response.ok) {
       throw new Error(`${url}: HTTP ${response.status}`);
     }

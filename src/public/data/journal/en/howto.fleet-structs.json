@@ -9,10 +9,16 @@
       "text": "**Fleet Structs** are combat machines, like Tanks and Battleships, that make up your Fleet."
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "icon-row",
       "icon": "/img/journal/fleet.png",
       "width": 36,
       "text": "Fleet Structs can be deployed on **Fleet Tiles**. Select a tile to see what Structs can be deployed there."
+    },
+    {
+      "type": "spacer"
     },
     {
       "type": "icon-row",

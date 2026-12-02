@@ -13,10 +13,16 @@
       "alt": ""
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "icon-row",
       "icon": "/img/journal/defensive-button.png",
       "width": 44,
       "text": "**Action Buttons** allow you to deploy or command Structs. Press-and-hold any button to reveal information about that action or ability."
+    },
+    {
+      "type": "spacer"
     },
     {
       "type": "image",

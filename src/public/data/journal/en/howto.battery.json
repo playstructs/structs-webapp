@@ -7,10 +7,19 @@
       "text": "The **Battery** is used to power player actions. Most actions have a **Battery Cost**. The Battery recharges automatically over time."
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "icon-row",
       "icon": "/img/journal/battery-level.png",
       "width": 60,
       "text": "You can see your current **Battery Level** in the Action Bar. Each bar of the Battery takes longer to charge."
+    },
+    {
+      "type": "spacer"
+    },
+    {
+      "type": "spacer"
     },
     {
       "type": "icon-row",
@@ -19,10 +28,19 @@
       "text": "Each time you use an action, the **entire Battery is depleted.** Plan your actions accordingly."
     },
     {
+      "type": "spacer"
+    },
+    {
+      "type": "spacer"
+    },
+    {
       "type": "icon-row",
       "icon": "/img/journal/defensive-button.png",
       "width": 44,
       "text": "**Press-and-hold** Action Buttons Buttons, Ability Icons, or other actions to reveal their minimum Battery Cost."
+    },
+    {
+      "type": "spacer"
     },
     {
       "type": "image",
@@ -32,7 +50,7 @@
     },
     {
       "type": "p",
-      "text": "Example: The SAM Launcher’s RPTR Missile ability requires a minimum Battery Level of 2. Activating it with a Battery Level of 3 depletes the entire bar."
+      "text": "[[Example:]] The SAM Launcher’s RPTR Missile ability requires a minimum Battery Level of 2. Activating it with a Battery Level of 3 depletes the entire bar."
     }
   ]
 }

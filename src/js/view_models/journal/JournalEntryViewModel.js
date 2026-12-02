@@ -26,11 +26,20 @@ export class JournalEntryViewModel extends AbstractViewModel {
   }
 
   /**
+   * Bold text in the site's warning colour, as playstructs.com/codex shows it;
+   * [[names]] in the accent colour, as its italics.
+   */
+  static HIGHLIGHT_CLASS = 'sui-text-warning';
+
+  /**
    * @param {string} text Journal markup, lines separated by \n
    * @return {string}
    */
   static textHTML(text) {
-    return String(text).split('\n').map(line => RichText.render(line)).join('<br>');
+    return String(text)
+      .split('\n')
+      .map(line => RichText.render(line, {}, {highlightClass: JournalEntryViewModel.HIGHLIGHT_CLASS}))
+      .join('<br>');
   }
 
   static renderBlockHTML(block) {
@@ -46,6 +55,9 @@ export class JournalEntryViewModel extends AbstractViewModel {
         `;
       case 'image':
         return `<img class="journal-image" src="${RichText.escape(block.src)}" alt="${RichText.escape(block.alt ?? '')}" style="width: ${Number(block.width) || 0}px">`;
+      case 'spacer':
+        // No height of its own: with the box's gap on each side it adds one blank line.
+        return '<div class="journal-spacer" aria-hidden="true"></div>';
       default:
         return '';
     }

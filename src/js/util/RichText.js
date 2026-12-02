@@ -2,7 +2,8 @@
  * The small markup used by Performance Review dialogue, cheatsheets and Journal
  * entries. Text is HTML-escaped first, so only these forms produce markup:
  *
- *   **text**       neutral highlight (--text-neutral-primary): "Notice:", "New Objective:"
+ *   **text**       neutral highlight (--text-neutral-primary): "Notice:", "New Objective:";
+ *                  callers may give another class (the Journal uses --text-warning, as the site does)
  *   [[text]]       game term (--text-accent): "Planetary Structs"
  *   {icon:name}    Structicons glyph:  <i class="sui-icon-sm icon-name">
  *   {icon:png:name} PNG icon:          <i class="sui-icon sui-icon-name">
@@ -26,14 +27,19 @@ export class RichText {
       .replace(/'/g, '&#39;');
   }
 
+  /** Class of **text** unless the caller gives another. */
+  static HIGHLIGHT_CLASS = 'sui-text-neutral-primary';
+
   /**
    * @param {string} text
    * @param {Object<string, *>} [vars]
+   * @param {object} [options]
+   * @param {string} [options.highlightClass] class for **text**
    * @return {string} HTML for one line or paragraph
    */
-  static render(text, vars = {}) {
+  static render(text, vars = {}, {highlightClass = RichText.HIGHLIGHT_CLASS} = {}) {
     return RichText.escape(text)
-      .replace(/\*\*(.+?)\*\*/g, '<span class="sui-text-neutral-primary">$1</span>')
+      .replace(/\*\*(.+?)\*\*/g, `<span class="${highlightClass}">$1</span>`)
       .replace(/\[\[(.+?)\]\]/g, '<span class="sui-text-accent">$1</span>')
       .replace(/\{icon:png:([a-z0-9-]+)\}/g, '<i class="sui-icon sui-icon-$1 rich-text-icon"></i>')
       .replace(/\{icon:([a-z0-9-]+)\}/g, '<i class="sui-icon-sm icon-$1 rich-text-icon"></i>')

@@ -7,6 +7,9 @@
       "text": "Struct weaponry comes in two types:"
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "icon-row",
       "icon": "/img/journal/ballistic-weapon.png",
       "width": 24,
@@ -19,8 +22,14 @@
       "text": "**Smart Weapons**"
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "p",
       "text": "Some Structs have **Defensive Abilities** that can defeat certain types of attacks. Pay attention to Weapon Types to avoid costly mistakes."
+    },
+    {
+      "type": "spacer"
     },
     {
       "type": "image",
@@ -30,7 +39,7 @@
     },
     {
       "type": "p",
-      "text": "Example: You attack an enemy Battleship with a **Smart Weapon.** The enemy Battleship successfully defends using the **Signal Jamming** ability, avoiding damage."
+      "text": "[[Example:]] You attack an enemy Battleship with a **Smart Weapon.** The enemy Battleship successfully defends using the **Signal Jamming** ability, avoiding damage."
     }
   ]
 }

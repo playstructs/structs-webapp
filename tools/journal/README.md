@@ -5,11 +5,14 @@ The in-game Journal (Codex and How to Play) reads its content from
 
 - `index.json`: entry titles, plus the sections and order found on the site.
 - `<id>.json`: one entry, as `{id, title, blocks}`. Block types: `p` (text),
-  `icon-row` (`icon`, `width`, `text`), `image` (`src`, `width`), and `data`
+  `icon-row` (`icon`, `width`, `text`), `image` (`src`, `width`), `spacer` (one
+  blank line, as the site puts between sections), and `data`
   (`rows: [[label, value], …]`, shown in the DATA box of struct entries).
 
-Text uses the markup in `src/js/util/RichText.js` (`**bold**` shows in the
-highlight colour; `\n` is a line break). Images live in `src/public/img/journal/`.
+Text uses the markup in `src/js/util/RichText.js`, coloured as on the site:
+`**text**` is the site's bold (`--text-warning`), `[[text]]` its italic, used
+for weapon and ability names (`--text-accent`); `\n` is a line break. Images
+live in `src/public/img/journal/`.
 
 Structure and unlock rules are not here: they are in
 `src/js/journal/JournalManifest.js`. `npm test` checks that every manifest entry

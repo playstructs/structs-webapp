@@ -46,7 +46,7 @@
     },
     {
       "type": "p",
-      "text": "Example: The Stealth Bomber is an **Air** unit that can target Structs on **Land** and **Water**. It is vulnerable to Structs that can attack **Air** units."
+      "text": "[[Example:]] The Stealth Bomber is an **Air** unit that can target Structs on **Land** and **Water**. It is vulnerable to Structs that can attack **Air** units."
     }
   ]
 }

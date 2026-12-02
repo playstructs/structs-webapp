@@ -7,16 +7,25 @@
       "text": "You can launch a Raid at any time from the Fleet Menu. Use Raids to steal Alpha Ore from enemy players."
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "icon-row",
       "icon": "/img/journal/fleet.png",
       "width": 36,
       "text": "During a Raid, your Fleet travels to an enemy planet, leaving your own Alpha Base **undefended**."
     },
     {
+      "type": "spacer"
+    },
+    {
       "type": "icon-row",
       "icon": "/img/journal/alpha-ore.png",
       "width": 36,
       "text": "Any **Alpha Ore** in the enemy inventory is vulnerable to Raids."
+    },
+    {
+      "type": "spacer"
     },
     {
       "type": "icon-row",
@@ -31,8 +40,17 @@
       "text": "Destroy the enemy CMD Ship to begin a **Breach** of their **Planetary Defenses**. When the countdown reaches zero, you win the battle and secure the enemy Ore."
     },
     {
+      "type": "spacer"
+    },
+    {
+      "type": "spacer"
+    },
+    {
       "type": "p",
       "text": "During a raid, the enemy Ore is protected by their **CMD Ship** and their **Planetary Defenses**. Destroy the enemy CMD Ship! Planetary Defenses can only be breached when there is no CMD Ship on station."
+    },
+    {
+      "type": "spacer"
     },
     {
       "type": "icon-row",
