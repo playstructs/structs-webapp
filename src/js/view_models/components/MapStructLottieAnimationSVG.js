@@ -193,7 +193,10 @@ export class MapStructLottieAnimationSVG {
       return;
     }
 
+    // stop() emits complete at the old frame. That is not the end of this play.
+    this._ignoringComplete = true;
     this.animation.stop();
+    this._ignoringComplete = false;
     const ranGen = await this.configStructImages();
 
     // Bail if a newer play()/configStructImages() superseded us, or if
@@ -210,7 +213,9 @@ export class MapStructLottieAnimationSVG {
   stop() {
     this.hide();
     if (this.animation) {
+      this._ignoringComplete = true;
       this.animation.stop();
+      this._ignoringComplete = false;
     }
   }
 
@@ -285,8 +290,15 @@ export class MapStructLottieAnimationSVG {
     animation.addEventListener('DOMLoaded', this.customizeLottie.bind(this, autoplayAfterCustomized));
 
     animation.addEventListener('complete', () => {
+      if (this._ignoringComplete) {
+        return;
+      }
       this.hide();
-      this.onCompleteCallback();
+      const callback = this.onCompleteCallback;
+      this.onCompleteCallback = () => {};
+      if (typeof callback === 'function') {
+        callback();
+      }
     });
 
     this.animation = animation;

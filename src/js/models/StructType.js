@@ -241,4 +241,12 @@ export class StructType {
       || this.type === STRUCT_TYPES.ORE_BUNKER
       || this.type === STRUCT_TYPES.JAMMING_SATELLITE;
   }
+
+  /**
+   * The unit plays an idle clip while it is sitting on the map.
+   * @return {boolean}
+   */
+  hasIdleAnimation() {
+    return this.type === STRUCT_TYPES.COMMAND_SHIP;
+  }
 }

@@ -6,6 +6,8 @@ import {CaseConverter, LOWER_SNAKE_CASE} from "../../util/CaseConverter";
 import {AnimationEndEvent} from "../../events/AnimationEndEvent";
 import {STRUCT_STILL_LAYERS, STRUCT_TYPES} from "../../constants/StructConstants";
 
+const IDLE_REPLAY_DELAY_MS = 24000;
+
 export class MapStructViewerComponent {
 
   /**
@@ -103,6 +105,7 @@ export class MapStructViewerComponent {
     this.attackSecondaryWeaponAnimationContainerId = `${this.idPrefix}attackSecondaryWeaponAnimation-${this.structId}`;
 
     this.activeLoopContainerId = `${this.idPrefix}activeLoop-${this.structId}`;
+    this.idleContainerId = `${this.idPrefix}idle-${this.structId}`;
     this.structStillContainerId = `${this.idPrefix}structStill-${this.structId}`;
   }
 
@@ -124,6 +127,8 @@ export class MapStructViewerComponent {
       activeLoopAnimation.stop();
     }
 
+    this.stopIdle();
+
     structStillContainer.classList.add('invisible');
   }
 
@@ -131,6 +136,10 @@ export class MapStructViewerComponent {
     const structStillContainer = document.getElementById(this.structStillContainerId);
 
     if (!structStillContainer) {
+      return;
+    }
+
+    if (this.playIdle()) {
       return;
     }
 
@@ -148,6 +157,88 @@ export class MapStructViewerComponent {
       }
     } else {
       structStillContainer.classList.remove('invisible');
+    }
+  }
+
+  /**
+   * A resting command ship plays its idle clip instead of the static still.
+   * @return {boolean} whether this viewer owns an idle clip
+   */
+  playIdle() {
+    if (!this.structType.hasIdleAnimation()) {
+      return false;
+    }
+
+    const idleAnimation = this.lottieCustomPlayer.getAnimation(ANIMATION.NAMES.IDLE);
+    const struct = this.structManager.getStructById(this.structId);
+    const structStillContainer = document.getElementById(this.structStillContainerId);
+    const resting = struct && struct.isBuilt() && !struct.isDestroyed();
+
+    if (!idleAnimation || !resting) {
+      this.stopIdle();
+      if (structStillContainer) {
+        structStillContainer.classList.remove('invisible');
+      }
+      return true;
+    }
+
+    if (this._idleReplayTimer) {
+      if (structStillContainer) {
+        structStillContainer.classList.remove('invisible');
+      }
+      return true;
+    }
+
+    if (this._idleCycle) {
+      if (structStillContainer) {
+        structStillContainer.classList.add('invisible');
+      }
+      return true;
+    }
+
+    this.startIdleCycle();
+    return true;
+  }
+
+  /**
+   * Play the idle clip once. When it finishes, the ship stays up for 24 seconds, then the clip plays again.
+   */
+  startIdleCycle() {
+    const idleAnimation = this.lottieCustomPlayer.getAnimation(ANIMATION.NAMES.IDLE);
+    const structStillContainer = document.getElementById(this.structStillContainerId);
+    if (!idleAnimation) {
+      return;
+    }
+
+    this._idleCycle = true;
+    if (structStillContainer) {
+      structStillContainer.classList.add('invisible');
+    }
+    idleAnimation.onCompleteCallback = () => {
+      this._idleCycle = false;
+      const still = document.getElementById(this.structStillContainerId);
+      if (still) {
+        still.classList.remove('invisible');
+      }
+      this._idleReplayTimer = window.setTimeout(() => {
+        this._idleReplayTimer = null;
+        const struct = this.structManager.getStructById(this.structId);
+        if (struct && struct.isBuilt() && !struct.isDestroyed()) {
+          this.startIdleCycle();
+        }
+      }, IDLE_REPLAY_DELAY_MS);
+    };
+    this.lottieCustomPlayer.play(ANIMATION.NAMES.IDLE);
+  }
+
+  stopIdle() {
+    window.clearTimeout(this._idleReplayTimer);
+    this._idleReplayTimer = null;
+    this._idleCycle = false;
+    const idleAnimation = this.lottieCustomPlayer.getAnimation(ANIMATION.NAMES.IDLE);
+    if (idleAnimation) {
+      idleAnimation.onCompleteCallback = () => {};
+      idleAnimation.stop();
     }
   }
 
@@ -413,6 +504,16 @@ export class MapStructViewerComponent {
     `;
   }
 
+  renderIdleHTML() {
+    if (!this.structType.hasIdleAnimation()) {
+      return '';
+    }
+
+    return `
+      <div id="${this.idleContainerId}" class="map-struct-viewer-layer" style="z-index:${this.getLayerZIndex()}"></div>
+    `;
+  }
+
   renderActiveLoopHTML() {
     if (!this.structType.hasActiveLoopAnimation()) {
       return '';
@@ -434,6 +535,7 @@ export class MapStructViewerComponent {
       <div class="map-struct-viewer">
         <div id="${this.structStillContainerId}" class="map-struct-viewer-layer${stealthClass}" style="z-index:${this.getLayerZIndex()}">${this.renderStructStillInnerHTML(null, isHidden)}</div>
 
+        ${this.renderIdleHTML()}
         ${this.renderActiveLoopHTML()}
         ${this.renderAttackSecondaryWeaponHTML()}
         ${this.renderAttackPrimaryWeaponHTML()}
@@ -487,6 +589,7 @@ export class MapStructViewerComponent {
     this.registerAttackPrimaryWeaponAnimation();
     this.registerAttackSecondaryWeaponAnimation();
     this.registerActiveLoopAnimation();
+    this.registerIdleAnimation();
   }
 
   /**
@@ -496,6 +599,8 @@ export class MapStructViewerComponent {
    * the JSON, image bitmaps, rAF subscription, and DOM listeners alive.
    */
   destroy() {
+    window.clearTimeout(this._idleReplayTimer);
+    this._idleReplayTimer = null;
     this.lottieCustomPlayer.destroyAll();
   }
 
@@ -1139,6 +1244,30 @@ export class MapStructViewerComponent {
         loop: true,
         autoplay: false,
         path: `/lottie/active_loop/${structTypeDirectory}/data.json`
+      }
+    ));
+  }
+
+  registerIdleAnimation() {
+    if (!this.structType.hasIdleAnimation()) {
+      return;
+    }
+
+    const structTypeDirectory = this.caseConverter.convert(this.structType.type, LOWER_SNAKE_CASE);
+
+    this.lottieCustomPlayer.registerAnimation(new MapStructLottieAnimationSVG(
+      this.gameState,
+      this.structManager,
+      ANIMATION.NAMES.IDLE,
+      this.structId,
+      this.structType,
+      this.idleContainerId,
+      {
+        container: document.getElementById(this.idleContainerId),
+        renderer: 'svg',
+        loop: false,
+        autoplay: false,
+        path: `/lottie/idle/${structTypeDirectory}/data.json`
       }
     ));
   }
