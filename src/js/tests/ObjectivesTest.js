@@ -688,6 +688,18 @@ export class ObjectivesTest extends DTestSuite {
     this.assertEquals(typeof BriefingTemplate.watchUntilGone(null, body, () => gone++, FakeObserver), 'function');
   });
 
+  anInterruptedBriefingTakesItsLineOffThePanelTest = new DTest('anInterruptedBriefingTakesItsLineOffThePanelTest', function() {
+    const ours = () => {};
+    const theirs = () => {};
+    const {PANEL} = BriefingTemplate;
+    // Fleet, Guild and Account never touch the panel, so our line is still up.
+    this.assertEquals(BriefingTemplate.panelAfterInterruption(ours, '<p>line</p>', ours, '<p>line</p>'), PANEL.HIDE);
+    // The next page wrote a line of its own but left our OK.
+    this.assertEquals(BriefingTemplate.panelAfterInterruption(ours, '<p>line</p>', ours, '<p>theirs</p>'), PANEL.CLEAR_OK);
+    // The next page set its own OK: the panel is theirs.
+    this.assertEquals(BriefingTemplate.panelAfterInterruption(ours, '<p>line</p>', theirs, '<p>line</p>'), PANEL.LEAVE);
+  });
+
   dialogueWaitsIfTheMapIsCoveredWhileTheLockIsGrantedTest = new DTest('dialogueWaitsIfTheMapIsCoveredWhileTheLockIsGrantedTest', async function() {
     const {gameState} = makeWorld();
     const store = makeStore({v: 1, e: 0, o: {'contextual.new-planet': {a: NOW}}});
