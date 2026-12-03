@@ -29,12 +29,16 @@ export class EnergyUsageComponent extends AbstractViewModelComponent {
     this.energyUsageHandler = this.energyUsageHandler.bind(this);
   }
 
-  getEnergyUsage() {
+  /**
+   * @return {string} e.g. "575w/7.25kw" with units in small type; formatter
+   *   output only, so safe as HTML
+   */
+  getEnergyUsageHTML() {
     const player = this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].player;
-    const totalLoad = this.numberFormatter.format(player ? player.getTotalLoad() : 0);
-    const totalCapacity = this.numberFormatter.format(player ? player.getTotalCapacity() : 0);
+    const totalLoad = this.numberFormatter.formatPowerHTML(player ? player.getTotalLoad() : 0);
+    const totalCapacity = this.numberFormatter.formatPowerHTML(player ? player.getTotalCapacity() : 0);
 
-    // Rounded to fit; the cheatsheet shows the exact figures.
+    // Two decimals at most; the cheatsheet shows the exact figures.
     return `${totalLoad}/${totalCapacity}`;
   }
 
@@ -76,7 +80,7 @@ export class EnergyUsageComponent extends AbstractViewModelComponent {
       energyUsageNumbersElm.querySelector('.energy-usage-value').textContent = value;
       energyUsageNumbersElm.querySelector('.energy-usage-unit').textContent = unit;
     } else {
-      energyUsageNumbersElm.innerText = this.getEnergyUsage();
+      energyUsageNumbersElm.innerHTML = this.getEnergyUsageHTML();
     }
   }
 

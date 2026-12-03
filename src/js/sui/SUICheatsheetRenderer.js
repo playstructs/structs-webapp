@@ -44,7 +44,7 @@ export class SUICheatsheetRenderer {
     }
     return `
       <div class="sui-cheatsheet-cost">
-        ${this.numberFormatter.format(energyCost)} <i class="sui-icon sui-icon-energy"></i>
+        <span>${this.numberFormatter.formatPowerHTML(energyCost)}</span> <i class="sui-icon sui-icon-energy"></i>
       </div>
     `;
   }
