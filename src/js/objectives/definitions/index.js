@@ -23,4 +23,4 @@ export const OBJECTIVES = [
 /** @type {Map<string, object>} */
 export const OBJECTIVES_BY_ID = new Map(OBJECTIVES.map(definition => [definition.id, definition]));
 
-export {ARRIVAL, INTRO, VETERAN_INTRO, JOURNAL_INTRO} from "./sequences";
+export {ARRIVAL, INTRO, OBJECTIVES_MENU_HINT, JOURNAL_INTRO} from "./sequences";

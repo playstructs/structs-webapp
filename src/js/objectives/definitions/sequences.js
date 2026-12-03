@@ -20,14 +20,15 @@ export const INTRO = [
   step(SNCORP, 'seq.intro.2'),
 ];
 
-/** For players whose review was pre-filled from their history (copy: TODO-1). */
-export const VETERAN_INTRO = [
-  step(SNCORP, 'seq.veteran-intro.1'),
-  step(NOTICE, 'seq.veteran-intro.2', {pointAt: POINT_AT.OBJECTIVES_BUTTON}),
-];
+/**
+ * Where the Objectives Menu is: the last line of the first objective; plays once.
+ * The once-keys here and in JOURNAL_INTRO replaced ones that catch-up used to mark
+ * seen for veterans, which can never be unmarked (timestamps keep their earliest value).
+ */
+export const OBJECTIVES_MENU_HINT = step(NOTICE, 'alpha.deploy-extractor.acq.4', {pointAt: POINT_AT.OBJECTIVES_BUTTON, once: 'hint.objectives-menu'});
 
 /** Appended to the first objective's completion, as in the prototype; plays once. */
 export const JOURNAL_INTRO = [
-  step(JOURNAL, 'seq.journal-intro.1', {once: 'journal-intro'}),
-  step(JOURNAL, 'seq.journal-intro.2', {position: POSITIONS.TOP, pointAt: POINT_AT.PORTRAIT, once: 'journal-intro-portrait'}),
+  step(JOURNAL, 'seq.journal-intro.1', {once: 'hint.journal'}),
+  step(JOURNAL, 'seq.journal-intro.2', {position: POSITIONS.TOP, pointAt: POINT_AT.PORTRAIT, once: 'hint.journal-portrait'}),
 ];

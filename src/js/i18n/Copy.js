@@ -43,7 +43,7 @@ export function t(key) {
 }
 
 /** Keys whose copy is still being written (plan TODO-1); they are empty, and their lines are skipped. */
-export const PENDING_COPY = ['seq.veteran-intro.1', 'seq.veteran-intro.2'];
+export const PENDING_COPY = [];
 
 /**
  * @param {string} key

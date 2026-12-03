@@ -1,5 +1,5 @@
 import {lines, POINT_AT, needs, reward, SPEAKERS, step} from "./builders";
-import {JOURNAL_INTRO} from "./sequences";
+import {JOURNAL_INTRO, OBJECTIVES_MENU_HINT} from "./sequences";
 
 const {SNCORP, NOTICE, PIRATE} = SPEAKERS;
 
@@ -12,7 +12,7 @@ export const ALPHA_OBJECTIVES = [
     completion: needs.haveStructs('Ore Extractor'),
     acquisitionDialogue: [
       ...lines('alpha.deploy-extractor', 'acq', 3, [SNCORP, SNCORP, NOTICE], {2: {screen: 'planetary-beacon'}}),
-      step(NOTICE, 'alpha.deploy-extractor.acq.4', {pointAt: POINT_AT.OBJECTIVES_BUTTON, once: 'objectives-menu-hint'}),
+      OBJECTIVES_MENU_HINT,
     ],
     completionDialogue: [
       ...lines('alpha.deploy-extractor', 'done', 2, SNCORP),
