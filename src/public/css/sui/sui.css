@@ -2756,14 +2756,29 @@ label.sui-form-element-group-label {
   height: 12px;
 }
 
-/* A deployed struct's own still, shrunk to the 16px sprite size. */
+/*
+ * A deployed struct's own still. The art fills only about half of its
+ * transparent 128px tile, so the tile is drawn at 32px and spills past the
+ * 16px slot, making the struct itself about 16px like the other line icons.
+ */
 .hud-ticker-sprite {
-  --tile-width: 16px;
-  --tile-height: 16px;
+  --tile-width: 32px;
+  --tile-height: 32px;
+
+  overflow: visible;
 
   display: inline-flex;
   width: 16px;
   height: 16px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.hud-ticker-sprite .struct-still {
+  max-width: none;
+  max-height: none;
+  flex: none;
 }
 
 .sui-status-bar {
@@ -2774,18 +2789,28 @@ label.sui-form-element-group-label {
   justify-content: space-between;
 }
 
-/* Figma Status Bar 1319:323054: 8px sides, no vertical padding, 12px gaps. */
+/*
+ * Figma Status Bar 1319:323054: 8px sides, no vertical padding, 12px gaps.
+ *
+ * The 4px rim sits outside the 32px panel. It is a real border pulled back by
+ * a -4px margin rather than a border-image outset: when the panel widens (the
+ * Objectives button appearing, a longer energy figure), Safari on iOS repaints
+ * only from the old edge outward and leaves an outset rim behind, drawing the
+ * panel as two boxes until the phone is rotated.
+ */
 .sui-status-bar-panel {
   display: flex;
   min-height: 32px;
   padding: 0 var(--spacing-md);
+  margin: -4px;
   align-items: center;
   justify-content: center;
   gap: var(--spacing-lg);
 
   background-clip: padding-box;
   background-color: var(--surface-player-body);
-  border-image: url("/img/sui/status-bar/status-bar-border.png") 4 / 4px / 4px;
+  border: 4px solid transparent;
+  border-image: url("/img/sui/status-bar/status-bar-border.png") 4 / 4px / 0;
 }
 
 .sui-theme-player .sui-status-bar-panel,

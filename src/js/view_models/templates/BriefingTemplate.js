@@ -139,6 +139,7 @@ export class BriefingTemplate {
     MenuPage.setDialogueIndicatorContent(speaker.indicatorHTML);
     speaker.onIndicatorMounted?.(document.getElementById(MenuPage.dialogueIndicatorContentId));
     MenuPage.setDialogueScreenContent(lineHTML);
+    const shownHTML = BriefingTemplate.dialogueScreenHTML();
     MenuPage.disableDialogueBtnB();
     MenuPage.clearDialogueBtnBHandler();
     MenuPage.enableDialogueBtnA();
@@ -157,15 +158,55 @@ export class BriefingTemplate {
         document.getElementById(MenuPage.pageLayoutId),
         document.getElementById(MenuPage.bodyId),
         () => {
-          // Another page has the menu now: give back its close button, and our OK if still set.
+          // Another page has the menu now: give back its close button, and take
+          // our line and OK off the dialogue panel, which sits outside the body
+          // and which most menu pages never clear.
           MenuPage.enableCloseBtn();
-          if (MenuPage.dialogueBtnAHandler === handler) {
+          const panel = BriefingTemplate.panelAfterInterruption(
+            handler,
+            shownHTML,
+            MenuPage.dialogueBtnAHandler,
+            BriefingTemplate.dialogueScreenHTML()
+          );
+          if (panel === BriefingTemplate.PANEL.HIDE) {
+            MenuPage.hideAndClearDialoguePanel();
+          } else if (panel === BriefingTemplate.PANEL.CLEAR_OK) {
             MenuPage.dialogueBtnAHandler = () => {};
           }
           reject(new MapDialogueInterrupted(MapDialogueInterrupted.COVERED));
         }
       );
     });
+  }
+
+  static PANEL = Object.freeze({
+    /** Still the briefing's line and OK: hide the panel. */
+    HIDE: 'hide',
+    /** The next page wrote its own line but left our OK: drop just the OK. */
+    CLEAR_OK: 'clear-ok',
+    /** The next page took the panel: leave it alone. */
+    LEAVE: 'leave',
+  });
+
+  /**
+   * What to do with the dialogue panel once the briefing has been replaced.
+   *
+   * @param {Function} handler the briefing's OK handler
+   * @param {?string} shownHTML the briefing's line as the panel held it
+   * @param {Function} currentHandler the panel's OK handler now
+   * @param {?string} currentHTML the panel's line now
+   * @return {string} a PANEL value
+   */
+  static panelAfterInterruption(handler, shownHTML, currentHandler, currentHTML) {
+    if (currentHandler !== handler) {
+      return BriefingTemplate.PANEL.LEAVE;
+    }
+    return currentHTML === shownHTML ? BriefingTemplate.PANEL.HIDE : BriefingTemplate.PANEL.CLEAR_OK;
+  }
+
+  /** @return {?string} */
+  static dialogueScreenHTML() {
+    return document.getElementById(MenuPage.dialogueScreenContentId)?.innerHTML ?? null;
   }
 
   /**
