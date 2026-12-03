@@ -569,6 +569,21 @@ export class GuildAPI {
    * @param guildId
    * @return {Promise<string>}
    */
+  /**
+   * Like getPlayerIdByAddressAndGuild, but no approved address is an answer,
+   * not an error: null. A failed request still throws.
+   *
+   * @param {string} address
+   * @param {string} guildId
+   * @return {Promise<?string>}
+   */
+  async findPlayerIdByAddressAndGuild(address, guildId) {
+    const jsonResponse = await this.ajax.get(`${this.apiUrl}/auth/player-address/${address}/guild/${guildId}/player-id`);
+    const response = this.guildAPIResponseFactory.make(jsonResponse);
+    this.handleResponseFailure(response);
+    return response.data?.player_id ?? null;
+  }
+
   async getPlayerIdByAddressAndGuild(address, guildId) {
     return await this.getSingleDataValue(
       `${this.apiUrl}/auth/player-address/${address}/guild/${guildId}/player-id`,

@@ -1,4 +1,5 @@
 import {SessionAuthorityManager} from "./SessionAuthorityManager";
+import {isWellFormedRecoveryKey} from "../util/RecoveryKey";
 import {WorkRefreshManager} from "./WorkRefreshManager";
 import {CHAIN} from "../constants/ChainConstants";
 import {deviceChangeIntent} from "../util/DeviceChangeIntent";
@@ -422,15 +423,20 @@ export class AuthManager {
    *
    * @param {string} mnemonic
    * @param {AbortSignal} signal
-   * @return {Promise<boolean>}
+   * @return {Promise<boolean>} false when no account has this key; throws when
+   *   recovery could not finish (server or network trouble, a failed registration)
    */
   async loginWithMnemonic(mnemonic, signal = MenuPage.router.navigationSignal) {
+    if (!isWellFormedRecoveryKey(mnemonic)) return false;
     await this.initWallet(mnemonic, signal);
     const primaryAddress = this.gameState.signingAccount.address;
     const guildId = this.gameState.thisGuild.id;
-    const playerId = await this.guildAPI.getPlayerIdByAddressAndGuild(primaryAddress, guildId);
+    const playerId = await this.guildAPI.findPlayerIdByAddressAndGuild(primaryAddress, guildId);
     signal.throwIfAborted();
-    if (!await this.reauthenticate()) return false;
+    // The only answer that means the key is wrong. Anything after this is a
+    // valid key that could not be finished now, so it throws instead.
+    if (!playerId) return false;
+    if (!await this.reauthenticate()) throw new Error('Recovery sign-in was rejected');
     await this.signingClientManager.initSigningClient();
     signal.throwIfAborted();
     const store = new DeviceRegistrationStore('recovery', guildId, playerId, primaryAddress);
@@ -467,13 +473,14 @@ export class AuthManager {
     });
     const tx = await this.signingClientManager.queue.whenSettled(id, signal);
     signal.throwIfAborted();
-    if (tx.status !== TX_STATUS.SUCCEEDED) return false;
+    if (tx.status !== TX_STATUS.SUCCEEDED) throw new Error(`Recovery device registration ${tx.status}`);
     await waitForRegistration(this.guildAPI, {...registrationCommit(tx), guildId}, signal, this.grassManager);
     signal.throwIfAborted();
     if (this.gameState.signingAccount.address !== primaryAddress) throw new Error('Recovery signer changed');
     const success = await this.completeMnemonicLogin(playerId, record.mnemonic, signal);
-    if (success) store.complete();
-    return success;
+    if (!success) throw new Error('Recovery login did not complete');
+    store.complete();
+    return true;
   }
 
   /**
