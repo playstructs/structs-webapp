@@ -1,5 +1,6 @@
 import {DTest, DTestSuite} from "../framework/DTestFramework";
-import {OBJECTIVES, OBJECTIVES_BY_ID, ARRIVAL, INTRO, VETERAN_INTRO, JOURNAL_INTRO} from "../objectives/definitions/index";
+import {OBJECTIVES, OBJECTIVES_BY_ID, ARRIVAL, INTRO, OBJECTIVES_MENU_HINT, JOURNAL_INTRO} from "../objectives/definitions/index";
+import {POINT_AT} from "../objectives/definitions/builders";
 import {conditionKinds, STRUCT_PREDICATES, CONTEXT_SOURCES} from "../objectives/conditions";
 import {SPEAKER_PRESENTATION} from "../objectives/speakers";
 import {ObjectiveEngine} from "../objectives/ObjectiveEngine";
@@ -87,7 +88,7 @@ function makeEngine(store, gameState) {
     guildAPI: {getObjectiveFacts: () => new Promise(() => {})},
     director: {
       refresh() {},
-      enqueueSequence: (id, steps, onEnd) => sequences.push({id, onEnd}),
+      enqueueSequence: (id, steps, onEnd) => sequences.push({id, steps, onEnd}),
     },
     unlockJournalEntry: (entry, announce) => {
       unlocked.push([entry, announce]);
@@ -183,7 +184,7 @@ export class ObjectivesTest extends DTestSuite {
         this.assertEquals(reward.kind === 'feature' || JOURNAL_ENTRIES.has(reward.entry), true);
       }
     }
-    [...ARRIVAL, ...INTRO, ...VETERAN_INTRO, ...JOURNAL_INTRO].forEach(checkStep);
+    [...ARRIVAL, ...INTRO, OBJECTIVES_MENU_HINT, ...JOURNAL_INTRO].forEach(checkStep);
     this.assertEquals(OBJECTIVES.length, 14);
   });
 
@@ -344,6 +345,39 @@ export class ObjectivesTest extends DTestSuite {
     this.assertEquals(!!store.state.f['deploy.field-generator'], true);
     this.assertEquals(unlocked.every(([, announce]) => announce === false), true);
     this.assertArrayEquals(ticks, ['Objectives Updated']);
+    // The first objective's dialogue was skipped, so its hints are still to come.
+    this.assertArrayEquals(engine.missedFirstObjectiveLines(), [OBJECTIVES_MENU_HINT, ...JOURNAL_INTRO]);
+  });
+
+  veteransHearTheFirstObjectiveHintsOnceTest = new DTest('veteransHearTheFirstObjectiveHintsOnceTest', function() {
+    const {gameState} = makeWorld();
+    // Caught up before this fix: the old hint keys were marked seen, and the veteran intro had no copy.
+    const caughtUp = {
+      catchup: NOW, intro: NOW, 'trigger.intro': NOW, arrival: NOW, 'veteran-intro': NOW,
+      'objectives-menu-hint': NOW, 'journal-intro': NOW, 'journal-intro-portrait': NOW,
+      'dlg.alpha.deploy-extractor.a': NOW, 'dlg.alpha.deploy-extractor.c': NOW,
+    };
+    const startWith = (s) => {
+      const store = makeStore({v: 1, e: 0, s, o: {'alpha.deploy-extractor': {a: NOW, c: NOW, d: NOW}}});
+      const {engine, sequences} = makeEngine(store, gameState);
+      engine.ready = false;
+      engine.start();
+      engine.stop();
+      return sequences;
+    };
+
+    const queued = startWith(caughtUp);
+    this.assertEquals(queued.length, 1);
+    this.assertArrayEquals(queued[0].steps, [OBJECTIVES_MENU_HINT, ...JOURNAL_INTRO]);
+    this.assertEquals(OBJECTIVES_MENU_HINT.pointAt, POINT_AT.OBJECTIVES_BUTTON);
+
+    // Heard them: never again.
+    this.assertEquals(startWith({...caughtUp, 'hint.objectives-menu': NOW, 'hint.journal': NOW, 'hint.journal-portrait': NOW}).length, 0);
+
+    // A new player hears the hint in the first objective's own dialogue, and the
+    // Journal intro in its completion, which has not played yet.
+    const newPlayer = {catchup: NOW, intro: NOW, 'trigger.intro': NOW, 'dlg.alpha.deploy-extractor.a': NOW, 'hint.objectives-menu': NOW};
+    this.assertEquals(startWith(newPlayer).length, 0);
   });
 
   newPlayerCatchUpChangesNothingTest = new DTest('newPlayerCatchUpChangesNothingTest', function() {
@@ -723,7 +757,7 @@ export class ObjectivesTest extends DTestSuite {
     // Line 1 again, then the portrait line, withdrawn by the menu it pointed at: done, not repeated.
     this.assertEquals(shown.length, 3);
     this.assertEquals(shown[1], shown[0]);
-    this.assertEquals(!!store.state.s['journal-intro-portrait'], true);
+    this.assertEquals(!!store.state.s['hint.journal-portrait'], true);
     mapClear = true;
     await director.refresh();
     await settle();

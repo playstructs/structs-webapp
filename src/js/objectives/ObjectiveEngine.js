@@ -1,7 +1,7 @@
 import {EVENTS} from "../constants/Events";
 import {PLAYER_TYPES} from "../constants/PlayerTypes";
 import {STRUCT_UNIT_DEFENSES, STRUCT_WEAPON_CONTROL, STRUCT_WEAPON_SYSTEM} from "../constants/StructConstants";
-import {OBJECTIVES, OBJECTIVES_BY_ID, ARRIVAL, INTRO, VETERAN_INTRO} from "./definitions/index";
+import {OBJECTIVES, OBJECTIVES_BY_ID, ARRIVAL, INTRO, OBJECTIVES_MENU_HINT, JOURNAL_INTRO} from "./definitions/index";
 import {check, CONTEXT_SOURCES} from "./conditions";
 import {OBJECTIVE_FACTS, ObjectiveFactListener} from "../grass_listeners/ObjectiveFactListener";
 import {ObjectiveStateChangedEvent} from "../events/ObjectiveStateChangedEvent";
@@ -114,8 +114,9 @@ export class ObjectiveEngine {
         this.requestEvaluate();
       });
     }
-    if (catchUp.completed > 0 && !s['veteran-intro']) {
-      this.director.enqueueSequence('veteran-intro', VETERAN_INTRO);
+    const missed = this.missedFirstObjectiveLines();
+    if (missed.length > 0) {
+      this.director.enqueueSequence('first-objective-hints', missed);
     }
 
     this.ready = true;
@@ -489,6 +490,22 @@ export class ObjectiveEngine {
   }
 
   /**
+   * The Objectives Menu hint and the Journal intro play with the first objective's
+   * dialogue. A review filled in from history skips that dialogue, so a veteran
+   * hears them after the intro instead, as new players would have.
+   *
+   * @return {object[]} steps not yet seen whose dialogue will not play them
+   */
+  missedFirstObjectiveLines() {
+    const s = this.state().s ?? {};
+    const first = 'alpha.deploy-extractor';
+    return [
+      ...(s[`dlg.${first}.a`] ? [OBJECTIVES_MENU_HINT] : []),
+      ...(s[`dlg.${first}.c`] ? JOURNAL_INTRO : []),
+    ].filter(step => !s[step.once]);
+  }
+
+  /**
    * Once per player: a veteran's review is filled in from their history, silently,
    * so they are not asked to deploy an Extractor (plan 6.8).
    *
@@ -507,13 +524,11 @@ export class ObjectiveEngine {
 
     this.recordFacts(facts);
     // Veterans see the intro but are already "in" the review, and never get the
-    // new-player arrival, Objectives Menu hint or Journal intro.
+    // new-player arrival. The Objectives Menu hint and Journal intro still play
+    // once (missedFirstObjectiveLines).
     this.store.apply({s: {
       'trigger.intro': now,
       arrival: now,
-      'objectives-menu-hint': now,
-      'journal-intro': now,
-      'journal-intro-portrait': now,
     }});
 
     const completedIds = () => Object.entries(this.state().o ?? {}).filter(([, entry]) => entry.c).map(([id]) => id);

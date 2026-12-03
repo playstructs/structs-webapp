@@ -14,10 +14,6 @@ export default {
   'seq.intro.1': '**Notice:** Due to a recent surge in contract violations, all SN.CORP employees must complete a mandatory [[Performance Review]].',
   'seq.intro.2': 'The review is an exciting opportunity to demonstrate your continuing value to SN.CORP by completing **Performance Objectives**.',
 
-  // TODO-1 (narrative): lines for players whose review was pre-filled from their history.
-  'seq.veteran-intro.1': '',
-  'seq.veteran-intro.2': '',
-
   'seq.journal-intro.1': 'You have unlocked new **Journal** entries. The Journal can be viewed from the Main Menu.',
   'seq.journal-intro.2': 'You can access the **Main Menu** by selecting your Portrait.',
 
