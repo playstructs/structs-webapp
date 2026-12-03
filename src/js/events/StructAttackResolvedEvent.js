@@ -10,7 +10,7 @@ export class StructAttackResolvedEvent extends CustomEvent {
    *   eventAttackShotDetail[] with evaded/evadedCause/target health per shot)
    */
   constructor(detail) {
-    super(EVENTS.STRUCT_ATTACK_RESOLVED);
-    this.detail = detail;
+    // detail is read-only on CustomEvent: assigning it after super() throws.
+    super(EVENTS.STRUCT_ATTACK_RESOLVED, {detail});
   }
 }

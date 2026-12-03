@@ -46,7 +46,7 @@ export class Ticker {
     this.timers = timers;
     this.isBlocked = isBlocked ?? (() => Ticker.isMapCovered(this.doc));
     this.container = null;
-    /** @type {{element: HTMLElement, timer: ?number, fading: boolean}[]} */
+    /** @type {{element: HTMLElement, timer: ?number, fading: boolean, text: string, textHTML: ?string}[]} */
     this.lines = [];
     /** Lines waiting to appear, oldest first. */
     this.queue = [];
@@ -89,12 +89,19 @@ export class Ticker {
   }
 
   /**
-   * @param {{iconHTML: string, text: string, textHTML?: string}} line text is
-   *   shown as plain text; textHTML, when given, is shown instead and must be
-   *   escaped by the caller (used for amounts with a unit in small type)
+   * @param {{iconHTML: string, text: string, textHTML?: string, status?: boolean}} line
+   *   text is shown as plain text; textHTML, when given, is shown instead and
+   *   must be escaped by the caller (used for amounts with a unit in small type).
+   *   status marks a line that reports a state rather than an event ("Objectives
+   *   Updated"): it is dropped while the same line is waiting or still showing,
+   *   rather than stacked twice.
    */
-  push({iconHTML = '', text, textHTML = null}) {
+  push({iconHTML = '', text, textHTML = null, status = false}) {
     if (!this.container) {
+      return;
+    }
+    const same = other => other.text === text && other.textHTML === textHTML;
+    if (status && (this.queue.some(same) || this.lines.some(line => !line.fading && same(line)))) {
       return;
     }
     this.queue.push({iconHTML, text, textHTML});
@@ -137,7 +144,7 @@ export class Ticker {
     }
     this.container.appendChild(element);
 
-    const line = {element, timer: null, fading: false};
+    const line = {element, timer: null, fading: false, text, textHTML};
     this.lines.push(line);
     this.container.classList.remove('hidden');
     this.startTimer(line);

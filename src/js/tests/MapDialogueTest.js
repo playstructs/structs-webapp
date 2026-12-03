@@ -129,6 +129,38 @@ export class MapDialogueTest extends DTestSuite {
       this.assertEquals(new MapDialogueInterrupted() instanceof Error, true);
     });
   });
+  anInterruptingDialogueKeepsItsOkHandlerTest = new DTest('anInterruptingDialogueKeepsItsOkHandlerTest', function() {
+    withFakeDom(() => {
+      MapDialogue.init();
+      MapDialogue.show('A line', {}).catch(() => {});
+
+      // As NotificationDialogueSequence.start() does: its handler first, then the panel.
+      let raidAnswered = false;
+      const raidHandler = () => { raidAnswered = true; };
+      NotificationDialogue.dialogueBtnAHandler = raidHandler;
+      window.dispatchEvent(new NotificationDialogueShownEvent());
+
+      this.assertEquals(MapDialogue.isOpen(), false);
+      this.assertEquals(NotificationDialogue.dialogueBtnAHandler, raidHandler);
+      NotificationDialogue.dialogueBtnAHandler();
+      this.assertEquals(raidAnswered, true);
+    });
+  });
+
+  aLineShownOverTheMenuIsWithdrawnAtOnceTest = new DTest('aLineShownOverTheMenuIsWithdrawnAtOnceTest', async function() {
+    let shown;
+    withFakeDom((elements) => {
+      elements['menu-page-layout'] = {id: 'menu-page-layout', classList: new FakeClassList()};
+      MapDialogue.init();
+      shown = MapDialogue.show('A line', {});
+      this.assertEquals(MapDialogue.isOpen(), false);
+      this.assertEquals(elements[NotificationDialogue.dialoguePanelId].classList.contains('hidden'), true);
+    });
+
+    const error = await shown.then(() => null, rejection => rejection);
+    this.assertEquals(error?.reason, MapDialogueInterrupted.COVERED);
+  });
+
   coveringTheMapWithdrawsTheLineTest = new DTest('coveringTheMapWithdrawsTheLineTest', async function() {
     let shown;
     withFakeDom((elements) => {

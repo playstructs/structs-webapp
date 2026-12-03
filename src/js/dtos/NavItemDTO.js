@@ -11,12 +11,15 @@ export class NavItemDTO {
    * @param {Function} [actionHandler]
    * @param {string} [group] NAV_ITEM_GROUPS value
    * @param {string} [ariaLabel] for an item whose label is an icon
+   * @param {string} [tabLabel] for an icon item: the text tab it shows as when it
+   *   is the only item (preview mode shows just the active one)
    */
-  constructor(id, label, actionHandler = () => {}, group = NAV_ITEM_GROUPS.LEFT, ariaLabel = '') {
+  constructor(id, label, actionHandler = () => {}, group = NAV_ITEM_GROUPS.LEFT, ariaLabel = '', tabLabel = '') {
     this.id = id;
     this.label = label;
     this.actionHandler = actionHandler;
     this.group = group;
     this.ariaLabel = ariaLabel;
+    this.tabLabel = tabLabel;
   }
 }

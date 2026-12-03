@@ -289,8 +289,8 @@ export class AuthController extends AbstractController {
     viewModel.render();
   }
 
-  loginRecoverAccountFail() {
-    const viewModel = new RecoverAccountFailViewModel();
+  loginRecoverAccountFail(options = {}) {
+    const viewModel = new RecoverAccountFailViewModel(options.unavailable === true);
     viewModel.render();
   }
 

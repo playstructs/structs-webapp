@@ -5,6 +5,7 @@ import {PLAYER_TYPES} from "../../constants/PlayerTypes";
 import {AMBITS} from "../../constants/Ambits";
 import {RichText} from "../../util/RichText";
 import {t} from "../../i18n/Copy";
+import {MapDialogueInterrupted} from "../../framework/MapDialogue";
 
 /**
  * The full-panel screens the Performance Review shows behind some lines
@@ -123,7 +124,9 @@ export class BriefingTemplate {
    * @param {string} screenId
    * @param {string} lineHTML rendered line
    * @param {{indicatorHTML: string, onIndicatorMounted?: Function}} speaker
-   * @return {Promise<void>} resolves on OK
+   * @return {Promise<void>} resolves on OK; rejects with MapDialogueInterrupted
+   *   (COVERED) if the menu is closed or sent to another page first, so the
+   *   caller shows the line again later instead of waiting for an OK that can't come
    */
   show(screenId, lineHTML, speaker) {
     const {label, html} = this.screen(screenId);
@@ -142,12 +145,52 @@ export class BriefingTemplate {
     MenuPage.showDialoguePanel();
     MenuPage.open();
 
-    return new Promise(resolve => {
-      MenuPage.dialogueBtnAHandler = () => {
+    return new Promise((resolve, reject) => {
+      let stopWatching = () => {};
+      const handler = () => {
         MenuPage.dialogueBtnAHandler = () => {};
+        stopWatching();
         resolve();
       };
+      MenuPage.dialogueBtnAHandler = handler;
+      stopWatching = BriefingTemplate.watchUntilGone(
+        document.getElementById(MenuPage.pageLayoutId),
+        document.getElementById(MenuPage.bodyId),
+        () => {
+          // Another page has the menu now: give back its close button, and our OK if still set.
+          MenuPage.enableCloseBtn();
+          if (MenuPage.dialogueBtnAHandler === handler) {
+            MenuPage.dialogueBtnAHandler = () => {};
+          }
+          reject(new MapDialogueInterrupted(MapDialogueInterrupted.COVERED));
+        }
+      );
     });
+  }
+
+  /**
+   * Calls onGone once, when the menu is hidden or its body no longer holds the
+   * briefing (the router showed another page).
+   *
+   * @param {?HTMLElement} layout the menu page layout
+   * @param {?HTMLElement} body the menu page body
+   * @param {function(): void} onGone
+   * @param {?Function} [Observer] MutationObserver
+   * @return {function(): void} stops watching
+   */
+  static watchUntilGone(layout, body, onGone, Observer = globalThis.MutationObserver) {
+    if (!layout || !body || typeof Observer !== 'function') {
+      return () => {};
+    }
+    const observer = new Observer(() => {
+      if (layout.classList.contains('hidden') || !body.querySelector('.briefing-container')) {
+        observer.disconnect();
+        onGone();
+      }
+    });
+    observer.observe(layout, {attributes: true, attributeFilter: ['class']});
+    observer.observe(body, {childList: true});
+    return () => observer.disconnect();
   }
 
   /** Puts the menu back as it was and returns to the map. */

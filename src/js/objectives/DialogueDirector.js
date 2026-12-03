@@ -281,6 +281,11 @@ export class DialogueDirector {
     if (!this.pendingBatches().some(other => other.key === batch.key)) {
       return;
     }
+    // The lock is granted later than refresh() looked: a raid dialogue or the
+    // menu may have opened since. Its coverage change calls refresh() again.
+    if (!this.isMapClear()) {
+      return;
+    }
 
     let usedBriefing = false;
     let shownAny = false;

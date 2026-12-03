@@ -1,6 +1,7 @@
 import {DTest, DTestSuite} from "../framework/DTestFramework";
 import {OBJECTIVES, OBJECTIVES_BY_ID, ARRIVAL, INTRO, OBJECTIVES_MENU_HINT, JOURNAL_INTRO} from "../objectives/definitions/index";
 import {POINT_AT} from "../objectives/definitions/builders";
+import {StructAttackResolvedEvent} from "../events/StructAttackResolvedEvent";
 import {conditionKinds, STRUCT_PREDICATES, CONTEXT_SOURCES} from "../objectives/conditions";
 import {SPEAKER_PRESENTATION} from "../objectives/speakers";
 import {ObjectiveEngine} from "../objectives/ObjectiveEngine";
@@ -44,7 +45,7 @@ function makeWorld() {
   const keyPlayer = {
     id: '1-101',
     player: {planet_id: '2-1'},
-    planet: {undiscovered_ore: 5, name: 'Hoag'},
+    planet: {id: '2-1', undiscovered_ore: 5, name: 'Hoag'},
     fleet: {command_struct: '5-1'},
     structs,
     isCommandStructAlive() {
@@ -290,11 +291,15 @@ export class ObjectivesTest extends DTestSuite {
     engine.evaluate();
     this.assertEquals(has(store.state, 'contextual.new-cmd-ship', 'c'), true);
 
-    // Planet depleted, then a new planet.
+    // Planet depleted, then a new planet. As NewPlanetListener does it, the
+    // player's planet_id changes before the new planet loads; picked up in that
+    // gap, the objective still records the depleted planet.
     keyPlayer.planet.undiscovered_ore = 0;
+    keyPlayer.player.planet_id = '2-7';
     engine.evaluate();
     this.assertEquals(store.state.o['contextual.new-planet'].x.planetId, '2-1');
-    keyPlayer.player.planet_id = '2-7';
+    this.assertEquals(has(store.state, 'contextual.new-planet', 'c'), false);
+    keyPlayer.planet = {id: '2-7', undiscovered_ore: 5, name: 'Kepler'};
     engine.evaluate();
     this.assertEquals(has(store.state, 'contextual.new-planet', 'c'), true);
 
@@ -306,6 +311,15 @@ export class ObjectivesTest extends DTestSuite {
     this.assertEquals(has(store.state, 'contextual.signal-jamming', 'a'), true);
     engine.onAttackResolved(shot({targetHealthAfter: '1'}));
     this.assertEquals(has(store.state, 'contextual.signal-jamming', 'c'), true);
+  });
+
+  attackResolvedEventCarriesItsDetailTest = new DTest('attackResolvedEventCarriesItsDetailTest', function() {
+    // detail is read-only on CustomEvent; the event used to assign it and throw,
+    // which also skipped clearing the attack lock after every attack.
+    const detail = {attackerStructId: '5-4', eventAttackShotDetail: []};
+    const event = new StructAttackResolvedEvent(detail);
+    this.assertEquals(event.type, EVENTS.STRUCT_ATTACK_RESOLVED);
+    this.assertEquals(event.detail, detail);
   });
 
   smartWeaponHitDoesNotCountTest = new DTest('smartWeaponHitDoesNotCountTest', function() {
@@ -570,6 +584,7 @@ export class ObjectivesTest extends DTestSuite {
       this.assertEquals(has(store.state, 'contextual.new-planet', 'a'), true);
 
       keyPlayer.player.planet_id = '2-7';
+      keyPlayer.planet = {id: '2-7', undiscovered_ore: 5, name: 'Kepler'};
       window.dispatchEvent(gameEvent(EVENTS.PLAYER_PLANET_CHANGED));
       this.assertEquals(has(store.state, 'contextual.new-planet', 'c'), true);
     } finally {
@@ -639,6 +654,59 @@ export class ObjectivesTest extends DTestSuite {
     this.assertEquals(shown.length, 5);
     this.assertEquals(shown[2], shown[1]);
     this.assertEquals(!!store.state.s['dlg.contextual.new-planet.a'], true);
+  });
+
+  briefingNoticesWhenTheMenuMovesOnTest = new DTest('briefingNoticesWhenTheMenuMovesOnTest', function() {
+    const observers = [];
+    class FakeObserver {
+      constructor(callback) { this.callback = callback; this.connected = true; observers.push(this); }
+      observe() {}
+      disconnect() { this.connected = false; }
+      fire() { if (this.connected) { this.callback([]); } }
+    }
+    const classes = new Set();
+    const layout = {classList: {contains: name => classes.has(name)}};
+    let hasBriefing = true;
+    const body = {querySelector: () => (hasBriefing ? {} : null)};
+
+    let gone = 0;
+    BriefingTemplate.watchUntilGone(layout, body, () => gone++, FakeObserver);
+    observers[0].fire(); // the briefing's own changes
+    this.assertEquals(gone, 0);
+    hasBriefing = false; // the router showed another page
+    observers[0].fire();
+    observers[0].fire();
+    this.assertEquals(gone, 1);
+
+    const stop = BriefingTemplate.watchUntilGone(layout, body, () => gone++, FakeObserver);
+    stop(); // answered with OK
+    classes.add('hidden');
+    observers[1].fire();
+    this.assertEquals(gone, 1);
+
+    // Without an observer (or the elements) it simply waits for OK.
+    this.assertEquals(typeof BriefingTemplate.watchUntilGone(null, body, () => gone++, FakeObserver), 'function');
+  });
+
+  dialogueWaitsIfTheMapIsCoveredWhileTheLockIsGrantedTest = new DTest('dialogueWaitsIfTheMapIsCoveredWhileTheLockIsGrantedTest', async function() {
+    const {gameState} = makeWorld();
+    const store = makeStore({v: 1, e: 0, o: {'contextual.new-planet': {a: NOW}}});
+    const shown = [];
+    let mapClear = true;
+    // The lock is granted later; a raid dialogue opens in between.
+    const locks = {
+      request: (name, options, callback) => Promise.resolve().then(() => {
+        mapClear = false;
+        return callback({name});
+      }),
+    };
+    const director = new DialogueDirector({gameState, store, mapDialogue: recordingDialogue(shown), isMapClear: () => mapClear, locks});
+    director.start();
+
+    await director.refresh();
+    this.assertEquals(shown.length, 0);
+    this.assertEquals(director.playing, false);
+    director.stop();
   });
 
   twoTabsPlayDialogueOnceTest = new DTest('twoTabsPlayDialogueOnceTest', async function() {
