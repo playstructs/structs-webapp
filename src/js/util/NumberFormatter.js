@@ -89,6 +89,21 @@ export class NumberFormatter {
     return `${sign}${magnitude}<small class="sui-unit">${NumberFormatter.POWER_UNITS[0]}</small>`;
   }
 
+  /**
+   * Watts as an amount rather than a change: unsigned, in the largest unit that
+   * fits, truncated to two decimals with trailing zeros dropped, and the unit in
+   * small type: "575w", "7kw", "7.25kw". For the menu header's load/capacity and
+   * a struct's power cost. Safe as HTML: formatter output only.
+   *
+   * @param {number|string|bigint} watts
+   * @return {string}
+   */
+  formatPowerHTML(watts) {
+    const {value, unit} = NumberFormatter.scaled(watts, NumberFormatter.POWER_UNITS, false);
+    const trimmed = value.includes('.') ? value.replace(/\.?0+$/, '') : value;
+    return `${trimmed}<small class="sui-unit">${unit}</small>`;
+  }
+
   /** Unit labels by power of 1000 for Alpha Ore and Alpha Matter, counted in grams. */
   static MASS_UNITS = ['g', 'kg', 'Mg', 'Gg', 'Tg', 'Pg'];
 

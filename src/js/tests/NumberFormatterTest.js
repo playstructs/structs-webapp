@@ -35,6 +35,22 @@ export class NumberFormatterTest extends DTestSuite {
     ];
   });
 
+  formatPowerHTMLTest = new DTest('formatPowerHTMLTest', function(params) {
+    const numberFormatter = new NumberFormatter();
+    this.assertEquals(numberFormatter.formatPowerHTML(params.watts), params.expected);
+  }, function() {
+    const unit = u => `<small class="sui-unit">${u}</small>`;
+    return [
+      {watts: 0, expected: `0${unit('w')}`},
+      {watts: 575, expected: `575${unit('w')}`},
+      {watts: 7000, expected: `7${unit('kw')}`},
+      {watts: 7250, expected: `7.25${unit('kw')}`},
+      {watts: 7509, expected: `7.5${unit('kw')}`},
+      {watts: 100000, expected: `100${unit('kw')}`},
+      {watts: '1234567', expected: `1.23${unit('Mw')}`},
+    ];
+  });
+
   formatGroupedTest = new DTest('formatGroupedTest', function(params) {
     const numberFormatter = new NumberFormatter();
     this.assertEquals(numberFormatter.formatGrouped(params.number), params.expected);
