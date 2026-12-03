@@ -1,0 +1,22 @@
+{
+  "id": "codex.lv-2-leviathan-submersible",
+  "title": "LV-2 \"Leviathan\" Submersible",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The LV-2 \"Leviathan\" Submersible is a second-generation multi-purpose sea vessel."
+    },
+    {
+      "type": "p",
+      "text": "The Leviathan’s predecessor, the LV-1, was originally designed as a scientific support unit for off-shore extraction and refinery platforms. However, as pirates became increasingly adept at achieving planetfall during raids, there was a corresponding spike in the loss of valuable LV hardware."
+    },
+    {
+      "type": "p",
+      "text": "As such, the LV line was recalled and retrofitted into the new LV-2 \"Leviathan.\" Outfitted with adaptable, long-range VR-7 \"Voidreach\" missiles, this line of submersibles is now capable of both defending Alpha Bases at sea, and launching devastating strikes against orbital targets."
+    },
+    {
+      "type": "p",
+      "text": "This unit's specialized construction allows it to descend to depths catastrophic to most other Structs. This permits the Leviathan to conceal itself from most long-range attackers when not actively engaged in combat."
+    }
+  ]
+}

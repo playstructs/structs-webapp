@@ -1142,6 +1142,24 @@ common-group - no padding
   pointer-events: initial;
 }
 
+/* The ticker rides on the player's action bar, 16px above it (prototype 12747:562441). */
+#hud-ticker {
+  position: absolute;
+  bottom: calc(100% + var(--spacing-xl));
+  left: 2px;
+  pointer-events: none;
+}
+
+/* Narrower than 360px the status bar wraps to two rows (Figma Status Bar note). */
+@media only screen and (max-width: 359px) {
+  .status-bar-panel-top-right {
+    /* Directly under the first row: 2px inset + 32px panel + the two 4px border rims. */
+    top: 42px;
+    right: auto;
+    left: 2px;
+  }
+}
+
 /* Page Specific Styling Start */
 
 .connecting-logo-swap-container {
@@ -1610,6 +1628,454 @@ img.glitch-logo {
   align-items: flex-end;
   align-self: stretch;
   gap: var(--spacing-xl);
+}
+
+/* ---- Objectives panel (Figma Objective Menu 12790:588178) ---- */
+
+/* The panel title is underlined like the title variant of the Menu Nav. */
+.sui-offcanvas-header:has(.objectives-panel-title) {
+  border-bottom: 2px solid var(--accent-primary-active);
+  color: var(--accent-primary-active);
+}
+
+.objectives-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+/* Rows share their 1px strokes, drawn inside the box as Figma does. */
+.objective-row {
+  display: flex;
+  width: 100%;
+  margin-bottom: -1px;
+  padding: 12px;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 12px;
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+
+.objective-row:last-child {
+  margin-bottom: 0;
+}
+
+.objective-text {
+  min-width: 1px;
+  margin: 0;
+  flex: 1 0 0;
+  color: var(--text-body);
+}
+
+.objective-progress {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--spacing-md);
+}
+
+.objective-tip,
+a.objective-tip:link,
+a.objective-tip:visited {
+  display: flex;
+  padding: var(--spacing-md);
+  text-decoration: none;
+}
+
+.objective-progress-bar {
+  min-width: 1px;
+  flex: 1 0 0;
+}
+
+.objective-count {
+  color: var(--text-hint);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.objective-done {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.objective-dismiss-row {
+  display: flex;
+  width: 100%;
+  min-height: 32px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.objective-dismiss,
+a.objective-dismiss:link,
+a.objective-dismiss:visited {
+  display: flex;
+  align-items: center;
+  color: var(--text-body);
+  text-decoration: none;
+}
+
+.objective-dismiss-icon {
+  display: flex;
+  padding: var(--spacing-md);
+}
+
+/* Same framing as the HR Bot's lottie (.tutorial-dialogue-portrait svg). */
+.map-dialogue-portrait img {
+  position: absolute;
+  top: -8px;
+  left: -12px;
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+
+/* ---- Briefing screens (prototype 10762:1179984, 10762:1177433, 10762:1179432) ---- */
+
+.briefing-container {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+.briefing-screen {
+  display: flex;
+  padding: var(--spacing-xl);
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-xxl);
+}
+
+/* The 80x80 planet at 2x inside the friendly focus brackets (prototype 10762:1179984). */
+.briefing-planet-art {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  flex-shrink: 0;
+}
+
+.briefing-planet-art img {
+  position: absolute;
+  inset: 0;
+  width: 160px;
+  height: 160px;
+  image-rendering: pixelated;
+}
+
+.briefing-battlegrounds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+
+.briefing-battleground {
+  display: flex;
+  min-width: 160px;
+  padding: var(--spacing-md) var(--spacing-xl);
+  align-items: center;
+  gap: 12px;
+  color: var(--accent-primary);
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+
+.briefing-battleground i.sui-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.briefing-grid {
+  display: flex;
+  outline: 1px solid var(--accent-primary);
+  outline-offset: -1px;
+}
+
+.briefing-grid-column {
+  display: flex;
+  flex-direction: column;
+}
+
+.briefing-grid-column.sui-mod-active {
+  border-bottom: none;
+  background-color: var(--surface-player-highlight);
+}
+
+/* Struct art sits inside a transparent 128px tile, so it is drawn larger than the cell to fill it as the prototype does. */
+.briefing-grid-cell {
+  --tile-width: 60px;
+  --tile-height: 60px;
+
+  overflow: visible;
+
+  display: flex;
+  width: 46px;
+  height: 46px;
+  align-items: center;
+  justify-content: center;
+  outline: 1px solid var(--accent-primary);
+  outline-offset: -1px;
+}
+
+/* The beacon fills a quarter of its 128px tile; drawn at 3x and cropped to the beacon, as in the prototype. */
+.briefing-grid-cell .struct-still {
+  max-width: none;
+  max-height: none;
+  flex: none;
+}
+
+.briefing-beacon-art {
+  width: 120px;
+  height: 120px;
+  overflow: hidden;
+}
+
+.briefing-beacon-art img {
+  width: 384px;
+  height: 384px;
+  margin: -132px;
+  image-rendering: pixelated;
+}
+
+.briefing-beacon-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.briefing-beacon-title {
+  padding: 0 var(--spacing-sm);
+  color: var(--text-player-highlight);
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+
+.briefing-beacon-text {
+  padding: var(--spacing-xs) var(--spacing-md);
+  color: var(--text-body);
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+
+/* ---- Journal (Figma 12747:566451, 12763:568488, 12763:569486, 12806:878654, 12806:598513) ---- */
+
+.journal-index-row {
+  text-decoration: none;
+}
+
+/*
+ * Figma draws these 1px strokes inside the box, so they add no size: rows are
+ * 48px (64px on the Journal menu) with 8px/16px padding measured from the
+ * outer edge. An inset outline does the same; a border would add 2px.
+ */
+#menu-page-template-content .journal-index-row,
+#menu-page-template-content .journal-row,
+#menu-page-template-content .journal-box,
+#menu-page-template-content .journal-data {
+  border: none;
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+}
+
+.journal-index-row-body {
+  display: flex;
+  min-width: 1px;
+  flex: 1 0 0;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: space-between;
+}
+
+.journal-index-label {
+  display: flex;
+  align-items: center;
+  color: var(--text-body);
+}
+
+.journal-unread {
+  color: var(--text-accent);
+}
+
+.journal-chevron {
+  display: flex;
+  padding: var(--spacing-md);
+  align-items: center;
+}
+
+.journal-list,
+.journal-entry {
+  display: flex;
+  width: 100%;
+  /* The menu body centres text; the Journal reads left-aligned, as in Figma. */
+  text-align: left;
+  padding: var(--spacing-xl);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--spacing-xl);
+}
+
+.journal-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.journal-row,
+a.journal-row:link,
+a.journal-row:visited {
+  display: flex;
+  width: 100%;
+  margin-bottom: -1px;
+  padding: var(--spacing-md) var(--spacing-md) var(--spacing-md) var(--spacing-xl);
+  border: 1px solid var(--border);
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 12px var(--spacing-xl);
+
+  text-decoration: none;
+}
+
+.journal-row:last-child {
+  margin-bottom: 0;
+}
+
+.journal-row-new {
+  color: var(--text-player-primary);
+}
+
+.journal-row-title {
+  min-width: 1px;
+  flex: 1 0 0;
+  overflow: hidden;
+  color: var(--text-body);
+  text-overflow: ellipsis;
+}
+
+.journal-entry-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-xl);
+}
+
+.journal-entry-title {
+  min-width: 1px;
+  margin: 0;
+  flex: 1 0 0;
+  color: var(--text-body);
+}
+
+.journal-box,
+.journal-data {
+  display: flex;
+  width: 100%;
+  padding: var(--spacing-xl);
+  border: 1px solid var(--border);
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: stretch;
+  color: var(--text-body);
+}
+
+/* Codex paragraphs are separated by one empty 20px line; How to Play blocks by 24px. */
+.journal-box-basic {
+  gap: 20px;
+}
+
+.journal-box-howto {
+  gap: var(--spacing-xxl);
+}
+
+.journal-box p {
+  margin: 0;
+}
+
+.journal-icon-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--spacing-xxl);
+}
+
+/* An image the site floats right of its paragraph (a cheatsheet card, a sample). */
+.journal-icon-row-right {
+  flex-direction: row-reverse;
+}
+
+.journal-image-center {
+  align-self: center;
+}
+
+.journal-icon-row-icon {
+  display: flex;
+  min-width: 32px;
+  justify-content: center;
+}
+
+.journal-icon-row-icon img,
+.journal-image {
+  max-width: 100%;
+  image-rendering: pixelated;
+}
+
+/* The text takes what the image leaves; below 160px it wraps under the image instead. */
+.journal-icon-row p {
+  min-width: 160px;
+  flex: 1 1 0;
+}
+
+.journal-unit-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.journal-unit-still {
+  --tile-width: 128px;
+  --tile-height: 128px;
+
+  width: 128px;
+  height: 128px;
+}
+
+.journal-unit-titles {
+  display: flex;
+  min-width: 1px;
+  padding: var(--spacing-md) 0;
+  flex: 1 0 0;
+  flex-direction: column;
+  gap: var(--spacing-md);
+}
+
+.journal-unit-subtitle {
+  color: var(--text-accent);
+}
+
+.journal-data {
+  padding: var(--spacing-md) var(--spacing-xl);
+}
+
+.journal-data-row {
+  display: flex;
+  min-height: 36px;
+  padding: var(--spacing-xs) 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.journal-data-label {
+  min-width: 80px;
+  color: var(--text-hint);
 }
 
 .menu-index-btn {
@@ -2502,6 +2968,7 @@ only screen and (min-height: 2048px) {
   #raid-map-container,
   #preview-map-container,
   #loading-screen,
+  #sui-offcanvas,
   #sui-cheatsheet-container,
   .map-pip {
     transform: scale(4);
@@ -2624,6 +3091,11 @@ body.tutorial-active:has(#menu-page-layout:not(.hidden)) .tutorial-pointer {
   visibility: hidden;
 }
 
+/* The Objectives panel covers the line its pointer belongs to (and the button it points at). */
+body:has(#sui-offcanvas.sui-mod-objectives:not(.hidden)) .tutorial-pointer {
+  visibility: hidden;
+}
+
 .tutorial-pointer {
   position: fixed;
   z-index: 2050;
@@ -2647,6 +3119,23 @@ body.tutorial-dialogue-top #status-bar-top-left,
 body.tutorial-dialogue-top #status-bar-top-right-alpha-base,
 body.tutorial-dialogue-bottom #action-bar-player,
 body.tutorial-dialogue-bottom #action-bar-alpha-base-enemy {
+  visibility: hidden;
+}
+
+/*
+ * Performance Review dialogue over the map (MapDialogue): like the tutorial's
+ * narrator it hides only the HUD panels on its side of the screen.
+ */
+#notification-dialogue.map-dialogue.mod-top {
+  top: 0;
+  bottom: auto;
+  transform-origin: top left;
+}
+
+body.map-dialogue-top #status-bar-top-left,
+body.map-dialogue-top #status-bar-top-right-alpha-base,
+body.map-dialogue-bottom #action-bar-player,
+body.map-dialogue-bottom #action-bar-alpha-base-enemy {
   visibility: hidden;
 }
 

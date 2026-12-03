@@ -1,0 +1,93 @@
+{
+  "comment": "Shared by tests/ObjectiveStateMergerTest.php and the client merge test. Merge inputs are already sanitised. Sanitise cases use now = 1764600000000.",
+  "merge": [
+    {
+      "name": "the earliest timestamp wins and fields are unioned",
+      "a": {"v": 1, "e": 0, "o": {"alpha.deploy-extractor": {"a": 1764600000000}}},
+      "b": {"v": 1, "e": 0, "o": {"alpha.deploy-extractor": {"a": 1764500000000, "c": 1764650000000}}},
+      "expected": {"v": 1, "e": 0, "o": {"alpha.deploy-extractor": {"a": 1764500000000, "c": 1764650000000}}}
+    },
+    {
+      "name": "disjoint sections and ids are unioned",
+      "a": {"v": 1, "e": 0, "j": {"howto.structs-basics": {"u": 1764600000000}}, "s": {"intro": 1764599000000}},
+      "b": {"v": 1, "e": 0, "f": {"deploy.field-generator": 1764660000000}, "s": {"fact.mined": 1764650000000}},
+      "expected": {"v": 1, "e": 0, "j": {"howto.structs-basics": {"u": 1764600000000}}, "f": {"deploy.field-generator": 1764660000000}, "s": {"intro": 1764599000000, "fact.mined": 1764650000000}}
+    },
+    {
+      "name": "a higher epoch replaces the whole document",
+      "a": {"v": 1, "e": 1},
+      "b": {"v": 1, "e": 0, "o": {"alpha.deploy-extractor": {"a": 1764500000000, "c": 1764650000000}}, "s": {"intro": 1764499000000}},
+      "expected": {"v": 1, "e": 1}
+    },
+    {
+      "name": "context is kept whole and the smaller canonical JSON wins",
+      "a": {"v": 1, "e": 0, "o": {"combat.move-cmd-ship": {"a": 1764500000000, "x": {"cmdAmbit": "space"}}}},
+      "b": {"v": 1, "e": 0, "o": {"combat.move-cmd-ship": {"a": 1764600000000, "x": {"cmdAmbit": "land", "slot": 2}}}},
+      "expected": {"v": 1, "e": 0, "o": {"combat.move-cmd-ship": {"a": 1764500000000, "x": {"cmdAmbit": "land", "slot": 2}}}}
+    },
+    {
+      "name": "context on one side only is kept",
+      "a": {"v": 1, "e": 0, "o": {"contextual.new-planet": {"a": 1764600000000}}},
+      "b": {"v": 1, "e": 0, "o": {"contextual.new-planet": {"x": {"planetId": "2-17"}}}},
+      "expected": {"v": 1, "e": 0, "o": {"contextual.new-planet": {"a": 1764600000000, "x": {"planetId": "2-17"}}}}
+    },
+    {
+      "name": "the higher schema version is kept",
+      "a": {"v": 2, "e": 0},
+      "b": {"v": 1, "e": 0, "s": {"intro": 1764599000000}},
+      "expected": {"v": 2, "e": 0, "s": {"intro": 1764599000000}}
+    },
+    {
+      "name": "unknown keys survive: integers take the minimum, strings the smaller",
+      "a": {"v": 1, "e": 0, "zz": {"count": 5, "label": "beta"}, "o": {"alpha.extract-ore": {"a": 1764600000000, "n": 7}}},
+      "b": {"v": 1, "e": 0, "zz": {"count": 3, "label": "alpha", "extra": true}, "o": {"alpha.extract-ore": {"n": 9}}},
+      "expected": {"v": 1, "e": 0, "zz": {"count": 3, "label": "alpha", "extra": true}, "o": {"alpha.extract-ore": {"a": 1764600000000, "n": 7}}}
+    },
+    {
+      "name": "an empty document changes nothing",
+      "a": {"v": 1, "e": 0},
+      "b": {"v": 1, "e": 0, "o": {"alpha.deploy-extractor": {"a": 1764600000000, "d": 1764610000000}}},
+      "expected": {"v": 1, "e": 0, "o": {"alpha.deploy-extractor": {"a": 1764600000000, "d": 1764610000000}}}
+    }
+  ],
+  "sanitize": [
+    {
+      "name": "a non-object becomes the empty document",
+      "input": [1, 2, 3],
+      "expected": {"v": 1, "e": 0}
+    },
+    {
+      "name": "bad version and epoch fall back to defaults",
+      "input": {"v": 0, "e": -3},
+      "expected": {"v": 1, "e": 0}
+    },
+    {
+      "name": "invalid ids are dropped, valid ones kept",
+      "input": {"v": 1, "e": 0, "o": {"Bad Id": {"a": 1764600000000}, "-leading": {"a": 1764600000000}, "alpha.deploy-extractor": {"a": 1764600000000}}},
+      "expected": {"v": 1, "e": 0, "o": {"alpha.deploy-extractor": {"a": 1764600000000}}}
+    },
+    {
+      "name": "timestamps: too early dropped, far future clamped to now, near future kept, integral floats accepted",
+      "input": {"v": 1, "e": 0, "s": {"early": 1600000000000, "far": 1900000000000, "near": 1764650000000, "float": 1764600000000.0, "text": "1764600000000"}},
+      "expected": {"v": 1, "e": 0, "s": {"far": 1764600000000, "near": 1764650000000, "float": 1764600000000}}
+    },
+    {
+      "name": "context: bad keys and long strings dropped, more than eight values dropped entirely",
+      "input": {"v": 1, "e": 0, "o": {
+        "combat.move-cmd-ship": {"a": 1764600000000, "x": {"cmdAmbit": "land", "bad key": "x", "long": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}},
+        "contextual.new-planet": {"a": 1764600000000, "x": {"k1": 1, "k2": 2, "k3": 3, "k4": 4, "k5": 5, "k6": 6, "k7": 7, "k8": 8, "k9": 9}}
+      }},
+      "expected": {"v": 1, "e": 0, "o": {"combat.move-cmd-ship": {"a": 1764600000000, "x": {"cmdAmbit": "land"}}, "contextual.new-planet": {"a": 1764600000000}}}
+    },
+    {
+      "name": "a section that is a list, or an entry that is not an object, is dropped",
+      "input": {"v": 1, "e": 0, "o": [1, 2], "j": {"howto.energy": 5, "howto.battery": {"u": 1764600000000}}},
+      "expected": {"v": 1, "e": 0, "j": {"howto.battery": {"u": 1764600000000}}}
+    },
+    {
+      "name": "an all-digit id survives decoding",
+      "input": {"v": 1, "e": 0, "s": {"12345": 1764600000000}},
+      "expected": {"v": 1, "e": 0, "s": {"12345": 1764600000000}}
+    }
+  ]
+}

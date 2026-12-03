@@ -124,8 +124,8 @@ export class AccountProfileViewModel extends AbstractViewModel {
 
     let totalLoad = load + structsLoad;
     let totalCapacity = capacity + connectionCapacity;
-    totalLoad = this.numberFormatter.format(totalLoad);
-    totalCapacity = this.numberFormatter.format(totalCapacity);
+    totalLoad = this.numberFormatter.formatPowerHTML(totalLoad);
+    totalCapacity = this.numberFormatter.formatPowerHTML(totalCapacity);
 
     return `${totalLoad}/${totalCapacity}`;
   }

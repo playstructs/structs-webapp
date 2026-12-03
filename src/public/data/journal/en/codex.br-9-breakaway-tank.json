@@ -1,0 +1,14 @@
+{
+  "id": "codex.br-9-breakaway-tank",
+  "title": "BR-9 \"Breakaway\" Tank",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The BR-9 Tank is the backbone of land-based combat operations and defense in the Alpha frontier. Protected by layers of ablative armour, the BR-9 can endure significantly more punishment than other combat Structs before it is rendered inoperable. This makes it well-suited for front-line combat operations, as well as more defensive postures."
+    },
+    {
+      "type": "p",
+      "text": "Dubbed “Breakaway” by enthusiastic marketers in honour of it’s signature ablative armour, the BR-9 has been alternatively nicknamed “the onion” by fleet commanders, who observe that enemies are forced to weep as they try to peel back the layers."
+    }
+  ]
+}

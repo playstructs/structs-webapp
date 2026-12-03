@@ -1,3 +1,4 @@
+import {FeatureGates} from "../../../objectives/FeatureGates";
 import {AbstractViewModelComponent} from "../../../framework/AbstractViewModelComponent";
 import {MenuPage} from "../../../framework/MenuPage";
 import {StructStillBuilder} from "../../../builders/StructStillBuilder";
@@ -39,7 +40,9 @@ export class DeployOffcanvas extends AbstractViewModelComponent {
     this.structStillBuilder = new StructStillBuilder(this.gameState);
 
     /** @type {StructType[]}*/
-    this.deployableStructTypes = this.gameState.structTypes.fetchAllByTileTypeAndAmbit(this.tileType, this.ambit);
+    this.deployableStructTypes = this.gameState.structTypes.fetchAllByTileTypeAndAmbit(this.tileType, this.ambit)
+      // A new player unlocks some Structs through the Performance Review.
+      .filter(structType => FeatureGates.isStructTypeAvailable(structType.type));
 
     this.idPrefix = 'deploy-';
     this.className = 'deploy-struct-type';

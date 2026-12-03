@@ -1,0 +1,18 @@
+{
+  "id": "codex.ac-4-archer-mobile-artillery",
+  "title": "AC-4 \"Archer\" Mobile Artillery",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The AC-4 Mobile Artillery Struct, branded \"Archer\" by its manufacturers, is a ground combat unit designed to employ hit-and-run tactics."
+    },
+    {
+      "type": "p",
+      "text": "The Archer uses its onboard artillery to launch long-range ballistic strikes against land and sea targets. The unit’s lightweight design and robust mobility systems allow it to rapidly retreat after a strike, avoiding any immediate enemy reprisals."
+    },
+    {
+      "type": "p",
+      "text": "The AC-4 is commonly seen in advertising material designed to market Conglomerate services to ASC worlds. As a result, some intelligences operating Archer-Class hardware have taken to applying custom designs to the Archer’s distinctive faceplate, in hopes of achieving social media celebrity. These attention-seeking Structs have been derisively nicknamed “Archies” by commenters within the Conglomerate intranet."
+    }
+  ]
+}

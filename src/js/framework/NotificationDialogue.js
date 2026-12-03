@@ -1,4 +1,5 @@
 import {HUDViewModel} from "../view_models/HUDViewModel";
+import {NotificationDialogueShownEvent} from "../events/NotificationDialogueShownEvent";
 
 export class NotificationDialogue {
 
@@ -83,6 +84,9 @@ export class NotificationDialogue {
   }
 
   static showDialoguePanel() {
+    // Raid and Sector Blitz dialogues open without asking; anything else
+    // showing in the panel (MapDialogue) steps aside first.
+    window.dispatchEvent(new NotificationDialogueShownEvent());
     HUDViewModel.hide();
     document.getElementById(NotificationDialogue.dialoguePanelId).classList.remove('hidden');
   }

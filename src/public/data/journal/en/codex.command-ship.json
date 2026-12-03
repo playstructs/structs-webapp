@@ -1,0 +1,52 @@
+{
+  "id": "codex.command-ship",
+  "title": "ST-21 \"Spearpoint\" Command Ship",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The ST-21 “Spearpoint” Command Ship is the modern face of Structs-operated Alpha Matter mining colonies across the galaxy. Designed by Conglomerate engineers to act as a mobile factory and command hub, it deploys and relays instructions to all Planetary and Fleet Structs under its command."
+    },
+    {
+      "type": "p",
+      "text": "The ST-21 is specially designed to establish and defend Alpha Bases on uncharted worlds. Functioning both in-atmosphere and in the vacuum of space, it is equipped to withstand a myriad of possible conditions and environments. The Struct's advanced drive system, powered by Alpha Matter, enables it to achieve speeds significantly in-excess of the speed of light. Meanwhile, advanced manufacturing capabilities allow the Spearpoint to assemble and deploy a variety of unique Structs to any battleground."
+    },
+    {
+      "type": "p",
+      "text": "Powered by Struct computing technology, the ST-21 houses the most sophisticated electronic warfare systems in ASC space. In the event of a raid, The Spearpoint actively defends critical Alpha Base systems against electronic intrusion. This makes the Command Ship a priority target for pirates, as any raid is unlikely to succeed with an ST-21 on-station."
+    },
+    {
+      "type": "spacer"
+    },
+    {
+      "type": "p",
+      "text": "[[Chimera Missile]]\nSmart Weapon"
+    },
+    {
+      "type": "p",
+      "text": "The CH-51 Missile, dubbed \"Chimera,\" is a multi-purpose smart armament designed to engage enemies in a multitude of environments. The Chimera is capable of being launched against land, sea, air and space-based targets. However, the missile possesses limited propulsion and is not suitable for use against enemies at longer ranges, such as surface-to-air targets."
+    },
+    {
+      "type": "p",
+      "text": "The CH-51 is the primary weapon of the ST-21 \"Spearpoint\" Command Ship. It’s adaptability is essential to ensuring the ST-21 is able to defend itself in the unpredictable environments of uncharted worlds."
+    },
+    {
+      "type": "spacer"
+    },
+    {
+      "type": "p",
+      "text": "[[Alpha Drift]]\nAbility"
+    },
+    {
+      "type": "p",
+      "text": "As Alpha mining operations have increasingly become the target of raiders, some fleet commanders have begun to employ inventive--and sometimes dangerous--tactics to gain a combat advantage."
+    },
+    {
+      "type": "p",
+      "text": "One such example is the use of the ST-21 Command Ship’s Alpha Drive--traditionally used for travelling great interstellar distances--to rapidly redeploy between battlegrounds in event of a raider attack. Effectively, this allows the ST-21 to engage and disengage enemies anywhere on a planet nearly instantaneously."
+    },
+    {
+      "type": "p",
+      "text": "Most manufacturers warn of the danger of activating Space Distortion Drives within 500,000 kilometers of planetary bodies, and expressly forbid such maneuvers in their Terms of Service. However, many fleet commanders consider the tactical advantage of so-called “Alpha Drifting” to be worth the cost of voiding their warranties."
+    }
+  ]
+}

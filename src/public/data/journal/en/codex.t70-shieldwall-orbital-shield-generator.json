@@ -1,0 +1,18 @@
+{
+  "id": "codex.t70-shieldwall-orbital-shield-generator",
+  "title": "T70 \"Shieldwall\" Orbital Shield Generator",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The T70 “Shieldwall” Orbital Shield Generator is a planetary defense Struct developed to deter raiders in frontier space. The Shieldwall creates defensive barriers around planetary Ore storage installations, complicating extraction for would-be pirates."
+    },
+    {
+      "type": "p",
+      "text": "Notably, the Shieldwall is not protected by its own defensive shield, instead projecting barriers to remote locations on the planet surface. This is due to the dangerous levels of waste heat created by the shield-generation process. If the T70 were itself enveloped in the protective barrier, heat would have no means of escape during operation--eventually building to catastrophic levels."
+    },
+    {
+      "type": "p",
+      "text": "Although this functionality is described at length in product documentation, chronically uneducated online commenters have criticized this as an “obvious bug” overlooked by “lazy developers.”"
+    }
+  ]
+}

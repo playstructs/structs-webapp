@@ -31,6 +31,12 @@ import {TASK} from "./constants/TaskConstants";
 import {PLAYER_TYPES} from "./constants/PlayerTypes";
 import {DestroyedStructManager} from "./managers/DestroyedStructManager";
 import {NotificationDialogue} from "./framework/NotificationDialogue";
+import {MapDialogue} from "./framework/MapDialogue";
+import {Ticker} from "./framework/Ticker";
+import {ObjectiveServices} from "./objectives/ObjectiveServices";
+import {JournalController} from "./controllers/JournalController";
+import {TickerFeed} from "./view_models/components/hud/TickerFeed";
+import {HUD_IDS} from "./constants/HUDConstants";
 import {DialogueKeyboardControls} from "./framework/DialogueKeyboardControls";
 import {MapPanController} from "./framework/MapPanController";
 import {AnimationEventQueue} from "./data_structures/AnimationEventQueue";
@@ -251,11 +257,21 @@ MenuPage.router.registerController(accountController);
 MenuPage.router.registerController(genericController);
 MenuPage.router.registerController(guildController);
 MenuPage.router.registerController(fleetController);
+
+// The Performance Review's state and the Journal. Off in the tutorial and for
+// spectators, whose sessions are not a real player's. With FEATURE_FLAGS.OBJECTIVES
+// off only the Journal half runs; the objectives themselves stay dormant.
+const objectiveServices = new ObjectiveServices(gameState, guildAPI, {grassManager});
+if (!offlineMode) {
+  objectiveServices.init();
+}
+MenuPage.router.registerController(new JournalController(gameState, objectiveServices));
 MenuPage.initListeners();
 MenuPage.sui.cheatsheet.setContentBuilder(new CheatsheetContentBuilder(gameState));
 global.menuPage = MenuPage;
 
 NotificationDialogue.initListeners();
+MapDialogue.init();
 
 DialogueKeyboardControls.initListeners();
 
@@ -340,6 +356,14 @@ async function startApplication() {
   hudContainer.innerHTML = HUDViewModel.render();
   HUDViewModel.initPageCode();
 
+  // The map ticker rides on the player's action bar. Its asset lines are for
+  // the live game only, not the tutorial's simulation or a spectator's view.
+  new Ticker().mount(document.getElementById(HUD_IDS.ACTION_BAR_PLAYER));
+  if (!offlineMode) {
+    new TickerFeed(gameState).start();
+    HUDViewModel.topLeftStatusBar.objectivesButtonComponent.clickHandler = () => objectiveServices.openObjectivesPanel();
+  }
+
   MenuPage.sui.autoInitAll();
 
   if (tutorialMode) {
@@ -387,6 +411,8 @@ async function startApplication() {
   } else {
     const tutorialExit = TutorialMode.consumeExited();
     const returningFromTutorial = tutorialExit !== null;
+    // The Performance Review opens with the arrival briefing after the tutorial's FTL jump.
+    objectiveServices.arrivedFromTutorial = tutorialExit === TutorialMode.EXIT_COMPLETED;
     const savedAddress = gameState.signingAccount?.address;
     const savedPlayerId = gameState.keyPlayers[PLAYER_TYPES.PLAYER].id;
     const current = startupRecovery.current;

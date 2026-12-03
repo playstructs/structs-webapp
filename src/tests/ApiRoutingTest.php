@@ -75,7 +75,26 @@ class ApiRoutingTest extends KernelTestCase
             ['/api/onboarding/tutorial/runs/tutorial-4', 'api_onboarding_tutorial_runs'],
             ['/api/onboarding/tutorial/runs/tutorial-4/comparison', 'api_onboarding_tutorial_run_comparison'],
             ['/api/onboarding/player/1-101', 'api_onboarding_player'],
+            ['/api/player/objective-state', 'api_get_player_objective_state'],
+            ['/api/player/objective-facts', 'api_get_player_objective_facts'],
+            ['/api/player/1-101', 'api_get_player'],
         ];
+    }
+
+    /** The objective state literal takes PUT, and its priority keeps {player_id} from capturing it. */
+    public function testObjectiveStatePutRoute(): void
+    {
+        $router = $this->router();
+        $router->getContext()->setMethod('PUT');
+
+        $this->assertSame(
+            'api_put_player_objective_state',
+            $router->match('/api/player/objective-state')['_route']
+        );
+
+        $router->getContext()->setMethod('POST');
+        $this->expectException(MethodNotAllowedException::class);
+        $router->match('/api/player/objective-state');
     }
 
     /** The PUT literal must resolve, and a GET on it must not fall through to a player read. */

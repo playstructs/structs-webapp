@@ -1,0 +1,62 @@
+{
+  "id": "howto.raids-offense",
+  "title": "Raids: Offense",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "You can launch a Raid at any time from the Fleet Menu. Use Raids to steal Alpha Ore from enemy players."
+    },
+    {
+      "type": "spacer"
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/fleet.png",
+      "width": 36,
+      "text": "During a Raid, your Fleet travels to an enemy planet, leaving your own Alpha Base **undefended**."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/alpha-ore.png",
+      "width": 36,
+      "text": "Any **Alpha Ore** in the enemy inventory is vulnerable to Raids."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/cmd-icon.png",
+      "width": 32,
+      "text": "Defend your **CMD Ship**. If it is destroyed, you lose the battle and will retreat empty-handed."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/enemy-shield-health.png",
+      "width": 36,
+      "text": "Destroy the enemy CMD Ship to begin a **Breach** of their **Planetary Defenses**. When the countdown reaches zero, you win the battle and secure the enemy Ore."
+    },
+    {
+      "type": "p",
+      "text": "During a raid, the enemy Ore is protected by their **CMD Ship** and their **Planetary Defenses**. Destroy the enemy CMD Ship! Planetary Defenses can only be breached when there is no CMD Ship on station."
+    },
+    {
+      "type": "spacer"
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/enemy-secure.png",
+      "width": 72,
+      "text": "As long as the enemy CMD Ship is on station, their Planetary Defenses are Secure and cannot be breached."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/enemy-vulnerable.png",
+      "width": 72,
+      "text": "If the enemy CMD Ship is away or destroyed, their defenses are **vulnerable**."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/enemy-breach.png",
+      "width": 72,
+      "text": "When the enemy defenses are vulnerable, your forces will automatically begin a Breach. When the countdown reaches zero, you will steal the enemy Ore!"
+    }
+  ]
+}

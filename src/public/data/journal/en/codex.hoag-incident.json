@@ -1,0 +1,30 @@
+{
+  "id": "codex.hoag-incident",
+  "title": "Hoag Incident",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "In 2098, large deposits of Alpha Ore were detected in the Hoag system via deep space probe. Following significant debate over mining rights, a council-led inter-species joint operation was established. Over the next thirty years, the Hoag system grew from an industrial mining outpost into a robust commerce hub, with colonies established on each of the system’s four worlds."
+    },
+    {
+      "type": "p",
+      "text": "In 3029, a coronal mass ejection from the Hoag star swept across the system. Although ASC regulations require redundant safety systems to protect against the effects of solar storms, Alpha Service Standard, the corporation contracted to operate mining facilities in Hoag, had skirted these regulations in a cost-saving effort."
+    },
+    {
+      "type": "p",
+      "text": "The resulting blackouts and technological malfunctions caused widespread disruptions across the system. As corporate technicians scrambled to restore operations, a cutting laser on Hoag-2 was improperly restarted. The incorrectly calibrated laser sliced into a deposit of unstable Alpha Ore, igniting a massive Alpha-tear."
+    },
+    {
+      "type": "p",
+      "text": "The tear immediately sheared Hoag-2 in half, spilling additional Ore into space and sparking further tears. As overlapping distortion fields rippled across the system, Hoag-1 and Hoag-3 were drawn into a well of rapidly compressed space and collided. Hoag-4 was subjected to a sudden expansion of space, followed by a contraction, and was violently ripped apart."
+    },
+    {
+      "type": "p",
+      "text": "The final tally saw two billion lives extinguished, across several council species. The only known survivors were ASS CEO Ero Moruk and the staff of his corporate yacht, who had evacuated the system in the hours between detection of the solar event and it’s initial impact."
+    },
+    {
+      "type": "p",
+      "text": "Public outrage following the Hoag incident led to the introduction of numerous regulations. Although three decades would pass before sentient lifeforms were ultimately banned from Alpha-seeded worlds, most historians identify the destruction of Hoag as the single most important factor in the eventual reform of Alpha Matter mining in ASC space."
+    }
+  ]
+}

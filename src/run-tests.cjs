@@ -3,8 +3,10 @@
 const listeners = {};
 
 global.window = {
-  addEventListener: (type, handler) => {
+  addEventListener: (type, handler, options) => {
     (listeners[type] = listeners[type] || []).push(handler);
+    // As in the browser: aborting the signal removes the listener.
+    options?.signal?.addEventListener('abort', () => global.window.removeEventListener(type, handler), {once: true});
   },
   removeEventListener: (type, handler) => {
     const registered = listeners[type] || [];
@@ -24,9 +26,15 @@ global.window = {
   JS_SHA256_NO_NODE_JS: true,
 };
 
+// As in browsers, detail comes from the options and is read-only: assigning it throws.
 global.CustomEvent = class CustomEvent {
-  constructor(type) {
+  #detail;
+  constructor(type, options = {}) {
     this.type = type;
+    this.#detail = options.detail ?? null;
+  }
+  get detail() {
+    return this.#detail;
   }
 };
 
@@ -55,5 +63,8 @@ global.document = {baseURI: bundleUrl, currentScript: {tagName: 'SCRIPT', src: b
 global.self = global.window;
 require(bundlePath);
 
-log(`\n${failures === 0 ? 'ALL TESTS PASSED' : failures + ' FAILING ASSERTION(S)'}`);
-process.exit(failures === 0 ? 0 : 1);
+// Async tests (those returning a promise) report when they settle.
+Promise.all(global.DTEST_PENDING || []).then(() => {
+  log(`\n${failures === 0 ? 'ALL TESTS PASSED' : failures + ' FAILING ASSERTION(S)'}`);
+  process.exit(failures === 0 ? 0 : 1);
+});

@@ -12,9 +12,10 @@ export class AlphaOwnedComponent extends AbstractViewModelComponent {
     this.alphaOwnedHandler = this.alphaOwnedHandler.bind(this);
   }
 
+  /** @return {string} HTML: the amount with its unit in small type */
   getAlphaOwned() {
     const alpha = this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].player?.alpha;
-    return alpha === null || alpha === undefined ? '' : this.numberFormatter.formatExact(alpha);
+    return alpha === null || alpha === undefined ? '' : this.numberFormatter.formatGramsHTML(alpha);
   }
 
   alphaOwnedHandler(event) {
@@ -30,13 +31,13 @@ export class AlphaOwnedComponent extends AbstractViewModelComponent {
     }
 
     const alphaOwnedNumbersContainer = alphaOwnedLinkElm.querySelector(`.${this.alphaOwnedClass}`);
-    alphaOwnedNumbersContainer.innerText = this.getAlphaOwned();
+    alphaOwnedNumbersContainer.innerHTML = this.getAlphaOwned();
   }
 
   initPageCode() {
     const alphaOwnedLinkElm = document.getElementById(this.elementId);
     const alphaOwnedNumbersContainer = alphaOwnedLinkElm.querySelector(`.${this.alphaOwnedClass}`);
-    alphaOwnedNumbersContainer.innerText = this.getAlphaOwned();
+    alphaOwnedNumbersContainer.innerHTML = this.getAlphaOwned();
 
     window.addEventListener(EVENTS.ALPHA_COUNT_CHANGED, this.alphaOwnedHandler);
   }

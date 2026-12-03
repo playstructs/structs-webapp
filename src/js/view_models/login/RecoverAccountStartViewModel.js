@@ -39,8 +39,9 @@ export class RecoverAccountStartViewModel extends AbstractViewModel {
         if (!signal.aborted) MenuPage.router.goto('Auth',success ? 'loginRecoverAccountSuccess' : 'loginRecoverAccountFail');
       }).catch(error=>{
         if (!signal.aborted) {
+          // Not a wrong key (that resolves false): say so, or the player may think the account is lost.
           console.debug('[AccountRecovery] recovery unavailable:',error);
-          MenuPage.router.goto('Auth','loginRecoverAccountFail');
+          MenuPage.router.goto('Auth','loginRecoverAccountFail',{unavailable: true});
         }
       });
     };

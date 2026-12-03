@@ -1,0 +1,18 @@
+{
+  "id": "codex.field-generator",
+  "title": "MG-4 \"Magenta\" Field Generator",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "Within frontier space, it is critical to reduce potential failure points that may result in the loss of Alpha Matter. As such, typically only the ST-21 Command Ship actually carries a supply of Alpha Matter, necessary to enable interstellar travel. The ST-21’s internal Alpha Drive then generates enough energy to power the entire planetary mining operation."
+    },
+    {
+      "type": "p",
+      "text": "However, unexpected planetary conditions--or defensive demands--sometimes require secondary power generation to be established planetside. The MG-4 “Magenta” Emergency Field Generator is designed for rapid deployment to various terrain or even offshore platforms, quickly providing additional power generation."
+    },
+    {
+      "type": "p",
+      "text": "When planetary Ore has been depleted and refined, an existing MG-4 would typically be repurposed into a more permanent power facility to support settlement of the now colony-ready world."
+    }
+  ]
+}

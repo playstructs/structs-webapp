@@ -1,0 +1,24 @@
+{
+  "id": "howto.fleet-structs",
+  "title": "Fleet Structs",
+  "blocks": [
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/tank-icon.png",
+      "width": 32,
+      "text": "**Fleet Structs** are combat machines, like Tanks and Battleships, that make up your Fleet."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/fleet.png",
+      "width": 36,
+      "text": "Fleet Structs can be deployed on **Fleet Tiles**. Select a tile to see what Structs can be deployed there."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/cmd-icon.png",
+      "width": 32,
+      "text": "When your **CMD Ship** leaves a planet or goes on a Raid, your Fleet goes with it. Planetary Structs remain behind."
+    }
+  ]
+}

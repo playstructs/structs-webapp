@@ -1,0 +1,18 @@
+{
+  "id": "codex.gb-1-gambit-starfighter",
+  "title": "GB-1 \"Gambit\" Starfighter",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The GB-1 \"Gambit\" Starfighter is a small, maneuverable combat unit designed for rapid deployment around contested worlds."
+    },
+    {
+      "type": "p",
+      "text": "The Gambit’s primary armament is a nerolidium-tipped plasma missile able to pierce the hulls of much larger vessels. However, the increasing prevalence of electronic warfare systems capable of defeating onboard \"Smart\" targeting packages has led the entire line of GB-1 fighters to be retrofitted with twin rapid-fire rail cannons for additional combat support."
+    },
+    {
+      "type": "p",
+      "text": "Capable of inflicting significant kinetic damage to targets, these ballistic weapons are nevertheless limited by a reliance on manual targeting that can be unreliable at typical flight speeds."
+    }
+  ]
+}

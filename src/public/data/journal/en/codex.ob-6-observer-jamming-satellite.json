@@ -1,0 +1,18 @@
+{
+  "id": "codex.ob-6-observer-jamming-satellite",
+  "title": "OB-6 \"Observer\" Jamming Satellite",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The OB-6 “Observer” Orbital Defense Satellite (informally known as a “jamming satellite”) is an electronic warfare defensive system designed to defeat enemy “Smart” ordnance."
+    },
+    {
+      "type": "p",
+      "text": "The Observer employs the same principles as the Electronics Warfare Suites sometimes found in combat Structs, but applies them on a planetary scale. By combining a variety of electronic countermeasures, the OB-6 can target the electronic systems of “Smart” weapons across a contested planet to disable or destroy them."
+    },
+    {
+      "type": "p",
+      "text": "OB-6 Satellites, like many planetary Structs, are typically left on Alpha-depleted worlds to be repurposed for use by colonists. This has led some conspiracy theorists to assert that such satellites are being used to spy on colony populations for some unknown purpose."
+    }
+  ]
+}

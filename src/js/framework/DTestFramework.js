@@ -65,25 +65,47 @@ export class DTest {
         }
       } else {
         // Running a test without a provider
-        this.test();
+        const result = this.test();
+
+        // An async test reports when it settles; the runner waits for DTest.pending.
+        if (result && typeof result.then === 'function') {
+          const settled = result.then(
+            () => this.report(),
+            (err) => {
+              console.log(this.testName, ' - ', err);
+              return false;
+            }
+          );
+          DTest.pending.push(settled);
+          return settled;
+        }
       }
 
-      // If a test has no assertions, it's considered a failure
-      if (this.numAssertions === 0) {
-        console.log(this.testName, ' - ', new DTestAssertError('Test has no assertions.'));
-        return false;
-      }
-
-      // All assertions passed
-      console.log(this.testName, ' - ', `${this.numAssertions} Assertion(s) Passed`);
-      return true;
+      return this.report();
 
     } catch (err) {
       console.log(this.testName, ' - ', providerMessage, err);
       return false;
     }
   }
+
+  /** @return {boolean} whether the test made assertions, all of which passed */
+  report() {
+    // If a test has no assertions, it's considered a failure
+    if (this.numAssertions === 0) {
+      console.log(this.testName, ' - ', new DTestAssertError('Test has no assertions.'));
+      return false;
+    }
+
+    // All assertions passed
+    console.log(this.testName, ' - ', `${this.numAssertions} Assertion(s) Passed`);
+    return true;
+  }
 }
+
+/** Results of async tests still running; run-tests.cjs waits for them. */
+DTest.pending = [];
+globalThis.DTEST_PENDING = DTest.pending;
 
 export class DTestSuite {
 

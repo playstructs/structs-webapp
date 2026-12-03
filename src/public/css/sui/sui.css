@@ -75,6 +75,9 @@
   --text-body: #C5D7D9;
   --text-hint: #A7C0C6;
   --text-warning: #F3C878;
+  --text-accent: #94A4E4;
+  --text-ticker: #FFFFFF;
+  --surface-ticker: rgba(34, 32, 52, 0.5);
 
   /* -- Colors End -- */
 
@@ -300,6 +303,18 @@ a.sui-mod-disabled:visited {
   color: var(--text-hint);
 }
 
+.sui-text-accent {
+  color: var(--text-accent);
+}
+
+/* Icons inside a line of text (RichText {icon:…}) sit at 12px, as in the prototype dialogue. */
+i.rich-text-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+  vertical-align: -1px;
+}
+
 /* ---- Text End ---- */
 
 
@@ -505,6 +520,64 @@ i.sui-icon-energy-deactivated {
   height: var(--icon-lg);
 
   background-image: url("/img/sui/icon/icon-energy-deactivated.png");
+}
+
+i.sui-icon-objectives {
+  width: var(--icon-md);
+  height: var(--icon-md);
+
+  background-image: url("/img/sui/icon/icon-objectives.png");
+}
+
+i.sui-icon-codex {
+  width: var(--icon-md);
+  height: var(--icon-md);
+
+  background-image: url("/img/sui/icon/icon-codex.png");
+}
+
+i.sui-icon-settings {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+
+  background-image: url("/img/sui/icon/icon-settings.svg");
+}
+
+i.sui-icon-journal-folder,
+i.sui-icon-journal-how-to-play,
+i.sui-icon-journal-performance-review {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+
+  background-image: url("/img/sui/icon/journal-folder.svg");
+}
+
+i.sui-icon-journal-how-to-play {
+  background-image: url("/img/sui/icon/journal-how-to-play.svg");
+}
+
+i.sui-icon-journal-performance-review {
+  background-image: url("/img/sui/icon/journal-performance-review.svg");
+}
+
+i.sui-icon-journal-document,
+i.sui-icon-journal-document-unread {
+  width: var(--icon-md);
+  height: var(--icon-md);
+
+  background-image: url("/img/sui/icon/journal-document.svg");
+}
+
+i.sui-icon-journal-document-unread {
+  background-image: url("/img/sui/icon/journal-document-unread.svg");
+}
+
+/* 8px art drawn at 16px inside a 32px tap area (Figma Icon Wrapper in the Journal rows). */
+i.sui-icon-journal-chevron-right {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+
+  background-image: url("/img/sui/icon/journal-chevron-right.svg");
 }
 
 i.sui-icon-energy-insufficient {
@@ -1187,6 +1260,13 @@ a.sui-screen-nav-item:visited {
   border-bottom: 2px solid var(--accent-primary-active);
 }
 
+/* The Settings cog and the close button, kept together at the right (Figma 9161:124952). */
+.sui-screen-nav-right {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+}
+
 .sui-screen-nav-close {
   display: flex;
   padding: var(--spacing-sm) var(--spacing-md);
@@ -1204,7 +1284,8 @@ a.sui-screen-nav-item:visited {
 .sui-theme-player a.sui-screen-nav-close,
 .sui-theme-player a.sui-screen-nav-close:link,
 .sui-theme-player a.sui-screen-nav-close:visited {
-  color: var(--accent-primary);
+  /* Figma Menu Nav 2936:214054: inactive items in the highlight colour. */
+  color: var(--text-player-highlight);
 }
 
 .sui-theme-player .sui-screen-nav-item.sui-mod-active,
@@ -2602,6 +2683,104 @@ label.sui-form-element-group-label {
 
 /* ---- HUD Elements Start ---- */
 
+/*
+ * A unit in small type after its value: "+7.63kw" in the net power readout
+ * (Figma 1319:323054), and grams on ore and Alpha Matter amounts.
+ */
+.energy-usage-unit,
+.sui-unit {
+  font-size: 8px;
+  line-height: 12px;
+}
+
+/*
+ * Map ticker (Figma Ticker 1618:383794): one translucent box, 8px padding and
+ * 8px between lines. The text shadow is part of the design.
+ */
+.hud-ticker {
+  display: flex;
+  width: max-content;
+  padding: var(--spacing-md);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-md);
+
+  background-color: var(--surface-ticker);
+}
+
+.hud-ticker-line {
+  display: flex;
+  min-height: 16px;
+  align-items: center;
+  gap: var(--spacing-sm);
+
+  transition: opacity 2s linear;
+  animation: hud-ticker-line-in 0.2s linear;
+}
+
+/* Lines come in one at a time (Ticker.REVEAL_GAP_MS); each fades in briefly as it pushes the others up. */
+@keyframes hud-ticker-line-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-ticker-line {
+    animation: none;
+  }
+}
+
+.hud-ticker-line.sui-mod-hidden {
+  opacity: 0;
+}
+
+.hud-ticker-text {
+  color: var(--text-ticker);
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  white-space: nowrap;
+  text-box: trim-both cap alphabetic;
+  text-shadow:
+    0 -1px 1px rgba(0, 0, 0, 0.5),
+    -1px 0 1px rgba(0, 0, 0, 0.5),
+    1px 0 1px #000000,
+    0 1px 1px #000000;
+}
+
+.hud-ticker-line i.sui-icon {
+  width: 12px;
+  height: 12px;
+}
+
+/*
+ * A deployed struct's own still. The art fills only about half of its
+ * transparent 128px tile, so the tile is drawn at 32px and spills past the
+ * 16px slot, making the struct itself about 16px like the other line icons.
+ */
+.hud-ticker-sprite {
+  --tile-width: 32px;
+  --tile-height: 32px;
+
+  overflow: visible;
+
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.hud-ticker-sprite .struct-still {
+  max-width: none;
+  max-height: none;
+  flex: none;
+}
+
 .sui-status-bar {
   display: flex;
   width: 100%;
@@ -2610,16 +2789,28 @@ label.sui-form-element-group-label {
   justify-content: space-between;
 }
 
+/*
+ * Figma Status Bar 1319:323054: 8px sides, no vertical padding, 12px gaps.
+ *
+ * The 4px rim sits outside the 32px panel. It is a real border pulled back by
+ * a -4px margin rather than a border-image outset: when the panel widens (the
+ * Objectives button appearing, a longer energy figure), Safari on iOS repaints
+ * only from the old edge outward and leaves an outset rim behind, drawing the
+ * panel as two boxes until the phone is rotated.
+ */
 .sui-status-bar-panel {
   display: flex;
-  padding: var(--spacing-sm) var(--spacing-md);
+  min-height: 32px;
+  padding: 0 var(--spacing-md);
+  margin: -4px;
   align-items: center;
   justify-content: center;
-  gap: var(--spacing-xl);
+  gap: var(--spacing-lg);
 
   background-clip: padding-box;
   background-color: var(--surface-player-body);
-  border-image: url("/img/sui/status-bar/status-bar-border.png") 4 / 4px / 4px;
+  border: 4px solid transparent;
+  border-image: url("/img/sui/status-bar/status-bar-border.png") 4 / 4px / 0;
 }
 
 .sui-theme-player .sui-status-bar-panel,
@@ -2750,12 +2941,68 @@ label.sui-form-element-group-label {
   width: 260px;
 }
 
+/* The Objectives panel (Figma Objective Menu, 360 wide including its edges). */
+#sui-offcanvas.sui-mod-objectives {
+  width: 360px;
+  max-width: 100vw;
+}
+
+/* Figma draws no scrollbar; a thin square one in panel colours, not the browser's rounded grey. */
+#sui-offcanvas.sui-mod-objectives .sui-page-body-screen {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) var(--surface-player-body);
+}
+
 .sui-offcanvas-body {
   padding: var(--spacing-xl);
   align-self: stretch;
 }
 
 /* ---- Offcanvas End ---- */
+
+
+/* ---- Section Tag Start ---- */
+
+/* The filled label over a bordered box or list (Figma "Frame 433" in the Journal and Objectives frames). */
+.sui-section-tag {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: fit-content;
+  margin-bottom: -1px;
+  padding: 0 var(--spacing-md);
+  align-items: center;
+  gap: var(--spacing-sm);
+
+  background-color: var(--surface-player-inverted);
+  color: var(--text-player-inverted);
+  font-family: 'ExtremeHazard', sans-serif;
+  font-size: 8px;
+  font-weight: 500;
+  line-height: 16px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* ---- Section Tag End ---- */
+
+
+/* ---- Progress Bar Start ---- */
+
+/* Menu progress bar (Figma Progress Bar 9173:131962), distinct from the map's. */
+.sui-progress-bar {
+  display: flex;
+  align-items: flex-start;
+  height: 8px;
+  background-color: var(--surface-default);
+}
+
+.sui-progress-bar-fill {
+  height: 8px;
+  background-color: var(--accent-primary);
+}
+
+/* ---- Progress Bar End ---- */
 
 
 /* ---- Utility Classes Start ---- */

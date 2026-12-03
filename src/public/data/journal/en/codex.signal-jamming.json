@@ -1,0 +1,18 @@
+{
+  "id": "codex.signal-jamming",
+  "title": "Signal Jamming",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "In addition to mass-accelerated ballistic weapons, modern militaries also employ a range of self-propelled “Smart” armaments, able to adapt to moving targets or other battlefield conditions in-flight."
+    },
+    {
+      "type": "p",
+      "text": "Although the advanced technology incorporated into such weapons allows them to more reliably target enemy forces, they remain vulnerable to electronic countermeasures."
+    },
+    {
+      "type": "p",
+      "text": "Electronic Countermeasures, the blanket term for defensive equipment packages designed to defeat the electronic systems of such armaments, are now common. Colloquially called “Signal Jamming,” these packages use a variety of techniques to prematurely detonate or otherwise disable “Smart” weapons."
+    }
+  ]
+}

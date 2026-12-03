@@ -3,8 +3,13 @@ import {AbstractViewModel} from "../../framework/AbstractViewModel";
 
 export class RecoverAccountFailViewModel extends AbstractViewModel {
 
-  constructor() {
+  /**
+   * @param {boolean} [unavailable] the key was not the problem: recovery could
+   *   not finish (server or network trouble), so trying again may work
+   */
+  constructor(unavailable = false) {
     super();
+    this.unavailable = unavailable;
     this.tryAgainBtnId = 'try-again-btn';
     this.logInFromAnotherDeviceBtnId = 'log-in-from-another-device-btn';
   }
@@ -30,9 +35,11 @@ export class RecoverAccountFailViewModel extends AbstractViewModel {
         <div class="device-activation-cancelled-text-container">
           <div class="sui-text-destructive">
             <i class="sui-icon sui-icon-md icon-alert"></i>
-            Invalid Recovery Key
+            ${this.unavailable ? 'Recovery Unavailable' : 'Invalid Recovery Key'}
           </div>
-          <div>The Recovery Key provided did not match any known account. Please ensure each word is spelled correctly and is entered in the correct order.</div>
+          <div>${this.unavailable
+            ? 'Your account could not be recovered right now. This is not a problem with your Recovery Key. Please try again in a moment.'
+            : 'The Recovery Key provided did not match any known account. Please ensure each word is spelled correctly and is entered in the correct order.'}</div>
         </div>        
         
         <div class="device-activation-btn-container">

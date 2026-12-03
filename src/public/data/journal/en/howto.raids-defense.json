@@ -1,0 +1,68 @@
+{
+  "id": "howto.raids-defense",
+  "title": "Raids: Defense",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "Refining Alpha Ore into usable Alpha Matter is a time consuming process, during which you must defend your Alpha Base and it's Ore Reserves."
+    },
+    {
+      "type": "spacer"
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/cmd-icon.png",
+      "width": 32,
+      "text": "During a **Raid**, an enemy CMD Ship invades your Alpha Base with it's Fleet."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/defender-32.png",
+      "width": 32,
+      "text": "Enemy Players can initiate Raids on your Alpha Base at any time. Ensure your key Structs are **Defended**."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/alpha-ore.png",
+      "width": 36,
+      "text": "Any **Alpha Ore** in your inventory is vulnerable to Raiders. Refine Ore to protect it from Raids."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/shield-health.png",
+      "width": 36,
+      "text": "To steal your Ore, the enemy must **Breach** your **Planetary Defenses**."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/skull-small.png",
+      "width": 32,
+      "text": "Destroy the enemy CMD Ship to **defeat** the Raiders and force them to retreat."
+    },
+    {
+      "type": "p",
+      "text": "During a raid, your Ore is protected by your **CMD Ship** and your **Planetary Defenses**. Defend your CMD Ship! The enemy can only breach your Planetary Defenses if there is no CMD Ship on station."
+    },
+    {
+      "type": "spacer"
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/defenses-secure.png",
+      "width": 72,
+      "text": "As long as your CMD Ship is on station, your Planetary Defenses are Secure and cannot be breached."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/breach-underway.png",
+      "width": 72,
+      "text": "If your CMD Ship is away, your Defenses are Vulnerable."
+    },
+    {
+      "type": "icon-row",
+      "icon": "/img/journal/defenses-vulnerable.png",
+      "width": 72,
+      "text": "If your CMD Ship is destroyed, the enemy Breach will begin automatically. When the countdown reaches zero, your Ore will be stolen!"
+    }
+  ]
+}

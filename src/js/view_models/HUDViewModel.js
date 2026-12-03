@@ -13,6 +13,7 @@ import {ClearAttackTargetsEvent} from "../events/ClearAttackTargetsEvent";
 import {ClearDefendTargetsEvent} from "../events/ClearDefendTargetsEvent";
 import {StructSelectionChangedEvent} from "../events/StructSelectionChangedEvent";
 import {TX_STATUS} from "../models/SigningTransaction";
+import {Ticker} from "../framework/Ticker";
 
 export class HUDViewModel extends AbstractViewModel {
 
@@ -126,6 +127,7 @@ export class HUDViewModel extends AbstractViewModel {
       const allowedControllers = [
         'Fleet',
         'Guild',
+        'Journal',
         'Account',
       ];
       if (!allowedControllers.includes(MenuPage.router.currentController)) {
@@ -450,6 +452,7 @@ export class HUDViewModel extends AbstractViewModel {
     if (container) {
       container.classList.add('hidden')
     }
+    Ticker.refresh();
   }
 
   static show() {
@@ -457,5 +460,6 @@ export class HUDViewModel extends AbstractViewModel {
     if (container) {
       container.classList.remove('hidden')
     }
+    Ticker.refresh();
   }
 }

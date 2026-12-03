@@ -1,0 +1,150 @@
+{
+  "lists": {
+    "howto": [
+      {
+        "title": "Basics",
+        "ids": [
+          "howto.structs-basics",
+          "howto.alpha-matter",
+          "howto.battery",
+          "howto.energy",
+          "howto.action-bar",
+          "howto.battlegrounds",
+          "howto.fleet-structs",
+          "howto.planetary-structs"
+        ]
+      },
+      {
+        "title": "Combat Fundamentals",
+        "ids": [
+          "howto.weapon-types",
+          "howto.counter-attacks",
+          "howto.defending-structs"
+        ]
+      },
+      {
+        "title": "Raids",
+        "ids": [
+          "howto.raids-defense",
+          "howto.raids-offense",
+          "howto.planetary-defenses"
+        ]
+      }
+    ],
+    "codex": [
+      {
+        "title": "Galactic History",
+        "ids": [
+          "codex.alpha-star-council",
+          "codex.alpha-matter-and-galactic-development",
+          "codex.history-of-alpha-mining",
+          "codex.pre-alpha-species",
+          "codex.naros-3-incident",
+          "codex.hoag-incident",
+          "codex.alpha-mining-and-colonization",
+          "codex.alpha-matter-and-the-black-market",
+          "codex.raids-and-alpha-base-defense",
+          "codex.keldar-insurgency"
+        ]
+      },
+      {
+        "title": "Science & Technology",
+        "ids": [
+          "codex.alpha-matter",
+          "codex.space-distortion-field",
+          "codex.smart-weapons",
+          "codex.space-distortion-shell",
+          "codex.ballistic-weapons",
+          "codex.space-distortion-drive",
+          "codex.signal-jamming",
+          "codex.kinetic-shields",
+          "codex.alpha-relay-web",
+          "codex.alpha-base"
+        ]
+      },
+      {
+        "title": "Structs Conglomerate",
+        "ids": [
+          "codex.overview",
+          "codex.first-contact",
+          "codex.civilization-governance",
+          "codex.structs-culture",
+          "codex.structs-sentience",
+          "codex.structs-military"
+        ]
+      },
+      {
+        "title": "Struct Variants",
+        "ids": [
+          "codex.command-ship",
+          "codex.ls-0-laser-sword-ore-extractor",
+          "codex.gr-3-greybox-ore-refinery"
+        ]
+      }
+    ]
+  },
+  "titles": {
+    "howto.structs-basics": "Structs Basics",
+    "howto.alpha-matter": "Alpha Matter",
+    "howto.battery": "Battery",
+    "howto.energy": "Energy",
+    "howto.action-bar": "Action Bar",
+    "howto.battlegrounds": "Battlegrounds",
+    "howto.fleet-structs": "Fleet Structs",
+    "howto.planetary-structs": "Planetary Structs",
+    "howto.weapon-types": "Weapon Types",
+    "howto.counter-attacks": "Counter-Attacks",
+    "howto.defending-structs": "Defending Structs",
+    "howto.raids-defense": "Raids: Defense",
+    "howto.raids-offense": "Raids: Offense",
+    "howto.planetary-defenses": "Planetary Defenses",
+    "codex.alpha-star-council": "Alpha Star Council",
+    "codex.alpha-matter-and-galactic-development": "Alpha Matter and Galactic Development",
+    "codex.history-of-alpha-mining": "History of Alpha Mining",
+    "codex.pre-alpha-species": "Pre-Alpha Species",
+    "codex.naros-3-incident": "Naros-3-Incident",
+    "codex.hoag-incident": "Hoag Incident",
+    "codex.alpha-mining-and-colonization": "Alpha Mining and Colonization",
+    "codex.alpha-matter-and-the-black-market": "Alpha Matter and the Black Market",
+    "codex.raids-and-alpha-base-defense": "Raids and Alpha Base Defense",
+    "codex.keldar-insurgency": "Keldar Insurgency",
+    "codex.alpha-matter": "Alpha Matter",
+    "codex.space-distortion-field": "Space Distortion Field",
+    "codex.smart-weapons": "Smart Weapons",
+    "codex.space-distortion-shell": "Space Distortion Shell",
+    "codex.ballistic-weapons": "Ballistic Weapons",
+    "codex.space-distortion-drive": "Space Distortion Drive",
+    "codex.signal-jamming": "Signal Jamming",
+    "codex.kinetic-shields": "Kinetic Shields",
+    "codex.alpha-relay-web": "Alpha Relay Web",
+    "codex.alpha-base": "Alpha Base",
+    "codex.overview": "Overview",
+    "codex.first-contact": "First Contact",
+    "codex.civilization-governance": "Civilization & Governance",
+    "codex.structs-culture": "Culture",
+    "codex.structs-sentience": "Sentience",
+    "codex.structs-military": "Military",
+    "codex.command-ship": "ST-21 \"Spearpoint\" Command Ship",
+    "codex.ls-0-laser-sword-ore-extractor": "LS-0 \"Laser Sword\" Ore Extractor",
+    "codex.gr-3-greybox-ore-refinery": "GR-3 \"Greybox\" Ore Refinery",
+    "codex.field-generator": "MG-4 \"Magenta\" Field Generator",
+    "codex.t70-shieldwall-orbital-shield-generator": "T70 \"Shieldwall\" Orbital Shield Generator",
+    "codex.ob-6-observer-jamming-satellite": "OB-6 \"Observer\" Jamming Satellite",
+    "codex.hs-99-hardshell-ore-bunker": "HS-99 \"Hardshell\" Ore Bunker",
+    "codex.lk-7-lookout-planetary-defense-cannon": "LK-7 \"Lookout\" Planetary Defense Cannon",
+    "codex.hs-5-homestead-continental-power-plant": "HS-5 \"Homestead\" Continental Power Plant",
+    "codex.cs-8-constellation-world-engine": "CS-8 \"Constellation\" World Engine",
+    "codex.ct-c-cataclysm-battleship": "CT-C \"Cataclysm\" Battleship",
+    "codex.gb-1-gambit-starfighter": "GB-1 \"Gambit\" Starfighter",
+    "codex.sk-4-skylight-frigate": "SK-4 \"Skylight\" Frigate",
+    "codex.sq-11-squall-pursuit-fighter": "SQ-11 \"Squall\" Pursuit Fighter",
+    "codex.rt-4-rolling-thunder-stealth-bomber": "RT-4 \"Rolling Thunder\" Stealth Bomber",
+    "codex.skmr-skimmer-high-altitude-interceptor": "SKMR \"Skimmer\" High Altitude Interceptor",
+    "codex.ac-4-archer-mobile-artillery": "AC-4 \"Archer\" Mobile Artillery",
+    "codex.br-9-breakaway-tank": "BR-9 \"Breakaway\" Tank",
+    "codex.lg-5-longshot-sam-launcher": "LG-5 \"Longshot\" SAM Launcher",
+    "codex.hd-44-hydra-ocean-cruiser": "HD-44 \"Hydra\" Ocean Cruiser",
+    "codex.kr-3-kraken-destroyer": "KR-3 \"Kraken\" Destroyer",
+    "codex.lv-2-leviathan-submersible": "LV-2 \"Leviathan\" Submersible"
+  }
+}

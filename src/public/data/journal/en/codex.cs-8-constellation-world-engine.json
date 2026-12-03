@@ -1,0 +1,14 @@
+{
+  "id": "codex.cs-8-constellation-world-engine",
+  "title": "CS-8 \"Constellation\" World Engine",
+  "blocks": [
+    {
+      "type": "p",
+      "text": "The CS-8 “Constellation” World Engine is an Alpha Matter Generator designed to meet the needs of entire planetary colonies."
+    },
+    {
+      "type": "p",
+      "text": "The highest efficiency Alpha Matter Generator currently available, the CS-8 nevertheless requires a larger infusion of Alpha Matter to offset its operational costs. This makes the Constellation a tempting target for pirates or even politically-motivated terror attacks."
+    }
+  ]
+}
