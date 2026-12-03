@@ -108,14 +108,16 @@ export class MapDialogue {
     document.body.classList.toggle('map-dialogue-bottom', !isTop);
     btnA.classList.toggle('hidden', !okButton);
     panel.classList.remove('hidden');
-    Ticker.refresh();
 
-    return new Promise((resolve, reject) => {
-      MapDialogue.current = {resolve, reject};
-      NotificationDialogue.dialogueBtnAHandler = okButton
-        ? () => MapDialogue.settle(null)
-        : () => {};
+    // The executor runs now, so the line is current before Ticker.refresh()
+    // announces the coverage change: a menu already covering the map withdraws it.
+    const shown = new Promise((resolve, reject) => {
+      const handler = okButton ? () => MapDialogue.settle(null) : () => {};
+      MapDialogue.current = {resolve, reject, handler};
+      NotificationDialogue.dialogueBtnAHandler = handler;
     });
+    Ticker.refresh();
+    return shown;
   }
 
   /** Hides the panel and resolves the line being shown, if any. */
@@ -151,7 +153,11 @@ export class MapDialogue {
       return;
     }
     MapDialogue.current = null;
-    NotificationDialogue.clearDialogueBtnAHandler();
+    // Only our own: when a raid or Sector Blitz dialogue interrupts, it has
+    // already set its OK handler, and clearing it would leave that dialogue stuck.
+    if (NotificationDialogue.dialogueBtnAHandler === current.handler) {
+      NotificationDialogue.clearDialogueBtnAHandler();
+    }
     if (error) {
       current.reject(error);
     } else {

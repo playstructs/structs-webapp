@@ -95,7 +95,8 @@ export class MenuPage {
       '<i class="sui-icon sui-icon-settings"></i>',
       () => { MenuPage.router.goto('Account', 'index') },
       NAV_ITEM_GROUPS.RIGHT,
-      'Settings'
+      'Settings',
+      'ACCOUNT'
     )
   ];
 
@@ -128,13 +129,17 @@ export class MenuPage {
       }
 
       if (!isPreviewMode || activeClass) {
-        const group = items[i].group === NAV_ITEM_GROUPS.RIGHT ? NAV_ITEM_GROUPS.RIGHT : NAV_ITEM_GROUPS.LEFT;
-        const ariaLabel = items[i].ariaLabel ? ` aria-label="${items[i].ariaLabel}"` : '';
+        // Preview mode shows only the active item, and has no handlers: an icon
+        // there would be a lone dead button, so it shows as a tab (e.g. ACCOUNT
+        // on another player's profile).
+        const asTab = isPreviewMode && items[i].tabLabel;
+        const group = items[i].group === NAV_ITEM_GROUPS.RIGHT && !asTab ? NAV_ITEM_GROUPS.RIGHT : NAV_ITEM_GROUPS.LEFT;
+        const ariaLabel = items[i].ariaLabel && !asTab ? ` aria-label="${items[i].ariaLabel}"` : '';
         html[group] += `<a 
           id="${items[i].id}"
           class="sui-screen-nav-item ${activeClass}"
           href="javascript:void(0)"${ariaLabel}
-        >${items[i].label}</a>`;
+        >${asTab ? items[i].tabLabel : items[i].label}</a>`;
       }
     }
 

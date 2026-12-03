@@ -26,9 +26,15 @@ global.window = {
   JS_SHA256_NO_NODE_JS: true,
 };
 
+// As in browsers, detail comes from the options and is read-only: assigning it throws.
 global.CustomEvent = class CustomEvent {
-  constructor(type) {
+  #detail;
+  constructor(type, options = {}) {
     this.type = type;
+    this.#detail = options.detail ?? null;
+  }
+  get detail() {
+    return this.#detail;
   }
 };
 

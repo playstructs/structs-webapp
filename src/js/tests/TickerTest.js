@@ -193,6 +193,32 @@ export class TickerTest extends DTestSuite {
     this.assertEquals(texts().at(-1), '+1g Alpha Ore');
   });
 
+  aStatusLineIsNotStackedTwiceTest = new DTest('aStatusLineIsNotStackedTwiceTest', function() {
+    const {ticker, timers, state, texts} = makeTicker();
+    const updated = {text: 'Objectives Updated', status: true};
+    // A veteran's first load: catch-up, then the objectives after the intro, both behind its dialogue.
+    state.blocked = true;
+    ticker.push(updated);
+    ticker.push({text: 'Codex: First Contact'});
+    ticker.push(updated);
+    // Events are never merged.
+    ticker.push({text: '+1g Alpha Ore'});
+    ticker.push({text: '+1g Alpha Ore'});
+
+    state.blocked = false;
+    ticker.refresh();
+    timers.advance(4 * Ticker.REVEAL_GAP_MS);
+    this.assertArrayEquals(texts(), ['Objectives Updated', 'Codex: First Contact', '+1g Alpha Ore', '+1g Alpha Ore']);
+
+    // Still on screen: not again. Once it has faded, it can be.
+    ticker.push(updated);
+    this.assertEquals(ticker.queue.length, 0);
+    timers.advance(Ticker.SHOW_MS);
+    ticker.push(updated);
+    timers.advance(Ticker.REVEAL_GAP_MS);
+    this.assertEquals(texts().at(-1), 'Objectives Updated');
+  });
+
   linesWaitWhileTheMapIsCoveredTest = new DTest('linesWaitWhileTheMapIsCoveredTest', function() {
     const {ticker, timers, state, texts} = makeTicker();
     state.blocked = true;

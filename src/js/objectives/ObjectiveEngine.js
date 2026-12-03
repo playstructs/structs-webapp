@@ -234,7 +234,7 @@ export class ObjectiveEngine {
     if (changes > 0) {
       window.dispatchEvent(new ObjectiveStateChangedEvent());
       if (!silent) {
-        this.tick({iconHTML: '<i class="sui-icon sui-icon-objectives"></i>', text: t('ticker.objectives-updated')});
+        this.tick({iconHTML: '<i class="sui-icon sui-icon-objectives"></i>', text: t('ticker.objectives-updated'), status: true});
       }
       this.refreshFactsIfNeeded(false);
     }
@@ -548,7 +548,7 @@ export class ObjectiveEngine {
       this.store.apply({f: {'deploy.field-generator': now}});
     }
     this.store.apply({s: {catchup: now}});
-    this.tick({iconHTML: '<i class="sui-icon sui-icon-objectives"></i>', text: t('ticker.objectives-updated')});
+    this.tick({iconHTML: '<i class="sui-icon sui-icon-objectives"></i>', text: t('ticker.objectives-updated'), status: true});
 
     return {veteran: true, completed};
   }

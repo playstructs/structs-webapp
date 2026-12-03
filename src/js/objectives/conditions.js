@@ -24,11 +24,23 @@ export const STRUCT_PREDICATES = {
 /** Values an objective captures when acquired (definition.context = {key: source}). */
 export const CONTEXT_SOURCES = {
   commandShipAmbit: gameState => commandShip(gameState)?.operating_ambit ?? null,
-  currentPlanetId: gameState => keyPlayer(gameState).player?.planet_id ?? null,
+  currentPlanetId: gameState => loadedPlanetId(gameState),
 };
 
 function keyPlayer(gameState) {
   return gameState.keyPlayers[PLAYER_TYPES.PLAYER];
+}
+
+/**
+ * The planet whose details are loaded, which planet-depleted reads too. On a
+ * move, player.planet_id changes before the new planet loads (NewPlanetListener):
+ * recording that id would record the new planet as the one to leave.
+ *
+ * @return {?string}
+ */
+function loadedPlanetId(gameState) {
+  const player = keyPlayer(gameState);
+  return player.planet?.id ?? player.player?.planet_id ?? null;
 }
 
 function commandShip(gameState) {
@@ -91,7 +103,7 @@ const CHECKS = {
     return ore !== null && ore !== undefined && Number(ore) === 0;
   },
   'planet-changed': (requirement, {gameState, entry}) => {
-    const planetId = keyPlayer(gameState).player?.planet_id;
+    const planetId = loadedPlanetId(gameState);
     const from = entry?.x?.planetId;
     return !!planetId && !!from && planetId !== from;
   },
