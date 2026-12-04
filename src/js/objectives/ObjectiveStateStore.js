@@ -260,6 +260,24 @@ export class ObjectiveStateStore {
   }
 
   /** @return {{state: object, dirty: boolean}} */
+  /**
+   * The copy this browser saved for a player, read without starting the store.
+   *
+   * @param {?string} playerId
+   * @return {object}
+   */
+  peekLocal(playerId) {
+    if (!playerId) {
+      return emptyDocument();
+    }
+    try {
+      const saved = JSON.parse(this.storage?.getItem(`${ObjectiveStateStore.STORAGE_PREFIX}${playerId}`) ?? 'null');
+      return sanitize(saved?.state, this.now());
+    } catch (error) {
+      return emptyDocument();
+    }
+  }
+
   readLocal() {
     try {
       const saved = JSON.parse(this.storage?.getItem(this.storageKey()) ?? 'null');
