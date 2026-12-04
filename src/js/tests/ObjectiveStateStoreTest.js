@@ -204,6 +204,20 @@ export class ObjectiveStateStoreTest extends DTestSuite {
     this.assertEquals(local.dirty, true);
   });
 
+  aSavedCopyCanBeReadBeforeStartTest = new DTest('aSavedCopyCanBeReadBeforeStartTest', function() {
+    const storage = new MemoryStorage();
+    storage.setItem('objectiveState:1-101', JSON.stringify({state: {v: 1, e: 0, s: {intro: 1764599000000}}, dirty: true}));
+    const store = new ObjectiveStateStore({guildAPI: {}, storage, now: () => NOW_MS, timers: new ManualTimers(), win: null, doc: null});
+
+    this.assertEquals(store.peekLocal('1-101').s.intro, 1764599000000);
+    this.assertEquals(store.playerId, null);
+    this.assertEquals(store.isLoaded(), false);
+    this.assertEquals(encode(store.peekLocal('1-102')), '{"e":0,"v":1}');
+    this.assertEquals(encode(store.peekLocal(null)), '{"e":0,"v":1}');
+    storage.setItem('objectiveState:1-103', 'not json');
+    this.assertEquals(encode(store.peekLocal('1-103')), '{"e":0,"v":1}');
+  });
+
   unreadableLocalCopyFallsBackToEmptyTest = new DTest('unreadableLocalCopyFallsBackToEmptyTest', function() {
     const storage = new MemoryStorage();
     storage.setItem('objectiveState:1-101', 'not json');

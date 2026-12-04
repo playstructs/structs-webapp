@@ -169,9 +169,34 @@ export class ObjectiveServices {
 
   /** Shows the Objectives button once the player has been told of an objective. */
   updateObjectivesButton() {
-    const state = this.store.getState();
-    const hasObjectives = OBJECTIVES.some(definition => state.o?.[definition.id]?.a && this.isDisclosed(definition.id));
-    ObjectivesButtonComponent.setVisible(FEATURE_FLAGS.OBJECTIVES && hasObjectives);
+    // Until the store has loaded, keep what primeObjectivesButton decided.
+    if (!this.store.isLoaded()) {
+      return;
+    }
+    ObjectivesButtonComponent.setVisible(
+      ObjectiveServices.showsObjectivesButton(this.store.getState(), objectiveId => this.isDisclosed(objectiveId))
+    );
+  }
+
+  /**
+   * Call before the HUD is first drawn: decides the Objectives button from this
+   * browser's saved copy, so a returning player's button is there with the
+   * status bar instead of appearing once the server answers. Objectives are
+   * never taken back, so the saved copy can't show a button the server wouldn't.
+   */
+  primeObjectivesButton() {
+    const playerId = this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id;
+    ObjectivesButtonComponent.setVisible(ObjectiveServices.showsObjectivesButton(this.store.peekLocal(playerId)));
+  }
+
+  /**
+   * @param {object} state
+   * @param {function(string): boolean} [isDisclosed]
+   * @return {boolean} whether the player has been told of an objective they hold
+   */
+  static showsObjectivesButton(state, isDisclosed = objectiveId => DialogueDirector.wasDisclosed(state, objectiveId)) {
+    return FEATURE_FLAGS.OBJECTIVES
+      && OBJECTIVES.some(definition => state.o?.[definition.id]?.a && isDisclosed(definition.id));
   }
 
   openObjectivesPanel() {

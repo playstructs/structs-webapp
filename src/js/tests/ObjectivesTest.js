@@ -12,6 +12,7 @@ import {emptyDocument, merge, sanitize} from "../objectives/ObjectiveStateMerge"
 import {ObjectivesOffcanvas} from "../view_models/components/offcanvas/ObjectivesOffcanvas";
 import {JournalObjectivesViewModel} from "../view_models/journal/JournalObjectivesViewModel";
 import {BriefingTemplate} from "../view_models/templates/BriefingTemplate";
+import {ObjectiveServices} from "../objectives/ObjectiveServices";
 import {JOURNAL_ENTRIES, JOURNAL_UNLOCK} from "../journal/JournalManifest";
 import {PLAYER_TYPES} from "../constants/PlayerTypes";
 import {MAP_CONTAINER_IDS} from "../constants/MapConstants";
@@ -686,6 +687,16 @@ export class ObjectivesTest extends DTestSuite {
 
     // Without an observer (or the elements) it simply waits for OK.
     this.assertEquals(typeof BriefingTemplate.watchUntilGone(null, body, () => gone++, FakeObserver), 'function');
+  });
+
+  theObjectivesButtonWaitsForAToldObjectiveTest = new DTest('theObjectivesButtonWaitsForAToldObjectiveTest', function() {
+    const id = OBJECTIVES[0].id;
+    this.assertEquals(ObjectiveServices.showsObjectivesButton({v: 1, e: 0}), false);
+    // Acquired, but its dialogue hasn't told the player yet.
+    this.assertEquals(ObjectiveServices.showsObjectivesButton({v: 1, e: 0, o: {[id]: {a: NOW}}}), false);
+    this.assertEquals(ObjectiveServices.showsObjectivesButton({v: 1, e: 0, o: {[id]: {a: NOW}}, s: {[`dlg.${id}.a`]: NOW}}), true);
+    // The live check also counts an objective whose dialogue has begun.
+    this.assertEquals(ObjectiveServices.showsObjectivesButton({v: 1, e: 0, o: {[id]: {a: NOW}}}, () => true), true);
   });
 
   anInterruptedBriefingTakesItsLineOffThePanelTest = new DTest('anInterruptedBriefingTakesItsLineOffThePanelTest', function() {
