@@ -8,10 +8,10 @@ export default {
   'seq.arrival.3': '**Alert:** Priority Call',
   'seq.arrival.4': 'Scans show {planet} contains Alpha Ore deposits ready to be harvested. You will need to establish an **Alpha Base**.',
   'seq.arrival.5': 'Your CMD Ship is already on-station. The CMD Ship allows you to deploy Structs to the planet.',
-  'seq.arrival.6': 'Deploy [[Planetary Structs]] to harvest resources and strengthen your defenses.',
-  'seq.arrival.7': 'Deploy [[Fleet Structs]] to defend your base, or to raid enemies.',
+  'seq.arrival.6': 'Deploy [[Planetary Structs|Permanent installations that make up your Alpha Base.]] to harvest resources and strengthen your defenses.',
+  'seq.arrival.7': 'Deploy [[Fleet Structs|Combat machines that comprise your Fleet.]] to defend your base, or to raid enemies.',
 
-  'seq.intro.1': '**Notice:** Due to a recent surge in contract violations, all SN.CORP employees must complete a mandatory [[Performance Review]].',
+  'seq.intro.1': '**Notice:** Due to a recent surge in contract violations, all SN.CORP employees must complete a mandatory [[Performance Review|Crippling productivity audit.]].',
   'seq.intro.2': 'The review is an exciting opportunity to demonstrate your continuing value to SN.CORP by completing **Performance Objectives**.',
 
   'seq.journal-intro.1': 'You have unlocked new **Journal** entries. The Journal can be viewed from the Main Menu.',

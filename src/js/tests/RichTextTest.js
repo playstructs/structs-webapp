@@ -49,6 +49,23 @@ export class RichTextTest extends DTestSuite {
     );
   });
 
+  termTooltipTest = new DTest('termTooltipTest', function() {
+    this.assertEquals(
+      RichText.render('A [[Performance Review|Crippling productivity audit.]].'),
+      'A <a class="rich-text-term" href="javascript: void(0)" data-sui-tooltip="Crippling productivity audit.">'
+        + '<span class="sui-text-accent">Performance Review</span></a>.'
+    );
+    // The tooltip shows its attribute with innerHTML, so a tip stays text, and
+    // {var} is not filled in inside it.
+    this.assertEquals(
+      RichText.render('[[Term|<b>"x"</b> {planet}]]', {planet: 'Naros'}),
+      '<a class="rich-text-term" href="javascript: void(0)" data-sui-tooltip="&amp;lt;b&amp;gt;&amp;quot;x&amp;quot;&amp;lt;/b&amp;gt; &#123;planet&#125;">'
+        + '<span class="sui-text-accent">Term</span></a>'
+    );
+    // Without a tip, a term is as before.
+    this.assertEquals(RichText.render('[[Fleet Structs]]'), '<span class="sui-text-accent">Fleet Structs</span>');
+  });
+
   copyLookupTest = new DTest('copyLookupTest', function() {
     this.assertEquals(t('ticker.objectives-updated'), 'Objectives Updated');
     this.assertEquals(hasCopy('no.such.key'), false);
