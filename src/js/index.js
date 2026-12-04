@@ -349,6 +349,9 @@ async function startApplication() {
     : await loadConfiguration();
 
   HUDViewModel.init(gameState, signingClientManager, structManager, taskManager, alphaManager, grassManager);
+  if (!offlineMode) {
+    objectiveServices.primeObjectivesButton();
+  }
   if (tutorialMode) {
     // In the simulation the portrait opens Combat Training's own menu.
     HUDViewModel.bottomLeftActionBar.profileClickHandler = () => TutorialMode.openMenu();
