@@ -101,14 +101,13 @@ export class MapStructLottieAnimationSVG {
     }
 
     const gContainer = originalSVGImage.parentNode;
-    gContainer.innerHTML = '';
-
-    if (!newImageSrc) {
-      return Promise.resolve();
-    }
-
     const height = originalSVGImage.height.baseVal.valueAsString;
     const width = originalSVGImage.width.baseVal.valueAsString;
+
+    if (!newImageSrc) {
+      gContainer.innerHTML = '';
+      return Promise.resolve();
+    }
 
     return MapStructLottieAnimationSVG._preloadImage(newImageSrc)
       .catch(() => {
@@ -120,15 +119,17 @@ export class MapStructLottieAnimationSVG {
         // Bail if the wrapper was destroyed during the preload; destroy()
         // nulls this.animation, so the append below would land on an
         // orphaned SVG node that lottie has already torn down.
-        if (!this.animation) {
+        if (!this.animation || !gContainer.isConnected) {
           return;
         }
 
-        // Bail if a newer configStructImages superseded us. Leave the DOM
-        // alone so the live owner's swap can win.
+        // A newer swap owns this layer. Leave the picture that is already
+        // there so the ship is not cleared and then never drawn again.
         if (generation !== undefined && generation !== this._configGen) {
           return;
         }
+
+        gContainer.innerHTML = '';
 
         const svgImage = document.createElementNS('http://www.w3.org/2000/svg', 'image');
         svgImage.setAttributeNS(null, 'height', height);
