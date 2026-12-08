@@ -239,6 +239,7 @@ export class StructType {
       || this.hasPowerGeneration()
       || this.type === STRUCT_TYPES.ORBITAL_SHIELD_GENERATOR
       || this.type === STRUCT_TYPES.ORE_BUNKER
-      || this.type === STRUCT_TYPES.JAMMING_SATELLITE;
+      || this.type === STRUCT_TYPES.JAMMING_SATELLITE
+      || this.type === STRUCT_TYPES.COMMAND_SHIP;
   }
 }
