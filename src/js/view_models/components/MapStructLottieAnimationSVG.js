@@ -101,8 +101,8 @@ export class MapStructLottieAnimationSVG {
     }
 
     const gContainer = originalSVGImage.parentNode;
-    const height = originalSVGImage.getAttribute('height') || '128px';
-    const width = originalSVGImage.getAttribute('width') || '128px';
+    const height = originalSVGImage.height.baseVal.valueAsString;
+    const width = originalSVGImage.width.baseVal.valueAsString;
 
     if (!newImageSrc) {
       gContainer.innerHTML = '';
