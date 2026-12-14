@@ -47,6 +47,9 @@ import {SimulatedGuildAPI} from "./tutorial/SimulatedGuildAPI";
 import {SimulatedSigningClientManager} from "./tutorial/SimulatedSigningClientManager";
 import {SimulatedTaskManager} from "./tutorial/SimulatedTaskManager";
 import {TutorialController} from "./controllers/TutorialController";
+import {AnimationLabMode} from "./animation_lab/AnimationLabMode";
+import {AnimationLabWorld} from "./animation_lab/AnimationLabWorld";
+import {AnimationLabController} from "./animation_lab/AnimationLabController";
 import {onboardingTelemetry} from "./telemetry/OnboardingTelemetry";
 import {StartupRecovery, startupReads} from "./managers/StartupRecovery";
 import {AuthenticationError} from "./errors/AuthenticationError";
@@ -71,21 +74,25 @@ if (!actionBarMigrate) {
 // The tutorial boots the same app against an in-memory simulation instead of
 // the player's account: no network, no transactions, no saved state.
 const tutorialMode = TutorialMode.isActive();
-const tutorialWorld = tutorialMode ? new TutorialWorld() : null;
+// Local preview for the pod deploy clips. Same in-memory boot as the tutorial,
+// with an empty map and a panel that starts a build.
+const animationLabMode = !tutorialMode && AnimationLabMode.isActive();
+const tutorialWorld = tutorialMode ? new TutorialWorld() : (animationLabMode ? new AnimationLabWorld() : null);
+const localSimulation = tutorialMode || animationLabMode;
 
 // Spectating a Sector Blitz raid boots the same app read-only, with nobody signed in: reads come
 // from the shared public raid snapshot and nothing can be signed or saved.
-const spectatorPlanetId = tutorialMode ? null : SpectatorMode.planetId();
+const spectatorPlanetId = localSimulation ? null : SpectatorMode.planetId();
 const spectatorMode = spectatorPlanetId !== null;
 // Neither mode signs in, restores a session, or runs the player's background work.
-const offlineMode = tutorialMode || spectatorMode;
+const offlineMode = localSimulation || spectatorMode;
 
 const gameState = new GameState();
 gameState.persistenceEnabled = !offlineMode;
 gameState.spectatorMode = spectatorMode;
 global.gameState = gameState;
 
-const guildAPI = tutorialMode
+const guildAPI = localSimulation
   ? new SimulatedGuildAPI(tutorialWorld)
   : (spectatorMode ? new SpectatorGuildAPI(spectatorPlanetId) : new GuildAPI());
 global.guildAPI = guildAPI;
@@ -112,7 +119,7 @@ const blockGrassManager = new GrassManager(
 
 // In spectator mode the real signing client never connects (nobody signs in), and its queue
 // refuses to enqueue anything (see SigningQueueManager).
-const signingClientManager = tutorialMode
+const signingClientManager = localSimulation
   ? new SimulatedSigningClientManager(gameState, tutorialWorld)
   : new SigningClientManager(gameState);
 global.signingClientManager = signingClientManager;
@@ -134,7 +141,7 @@ const raidManager = new RaidManager(gameState, guildAPI, grassManager, mapManage
 const taskStateFactory = new TaskStateFactory();
 
 // In spectator mode TaskManager.spawn() starts nothing.
-const taskManager = tutorialMode
+const taskManager = localSimulation
   ? new SimulatedTaskManager(gameState, guildAPI, signingClientManager, taskStateFactory)
   : new TaskManager(gameState, guildAPI, signingClientManager, taskStateFactory);
 global.taskManager = taskManager;
@@ -277,7 +284,7 @@ DialogueKeyboardControls.initListeners();
 
 new MapPanController().init();
 
-if (!tutorialMode) {
+if (!localSimulation) {
   blockGrassManager.registerListener(blockListener);
 }
 if (!offlineMode) {
@@ -297,7 +304,7 @@ const onResume = (forceResumeCheck = true) => {
   signingClientManager.resumeCheck(forceResumeCheck).then();
 };
 
-if (!tutorialMode) {
+if (!localSimulation) {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       onResume();
@@ -386,6 +393,19 @@ async function startApplication() {
     MenuPage.router.goto('Tutorial', 'loading');
 
     MenuPage.hideLoadingScreen();
+  } else if (animationLabMode) {
+    MenuPage.router.registerController(new AnimationLabController(
+      gameState,
+      tutorialWorld,
+      signingClientManager,
+      guildAPI,
+      structManager,
+      mapManager,
+      destroyedStructManager
+    ));
+    MenuPage.router.enablePreviewMode();
+    MenuPage.router.goto('AnimationLab', 'open');
+    MenuPage.hideLoadingScreen();
   } else if (spectatorMode) {
     MenuPage.router.registerController(new SpectatorController(
       gameState,
@@ -459,7 +479,7 @@ startApplication().catch(error => {
     MenuPage.hideLoadingScreen();
     return;
   }
-  if (startupRecovery?.signal.aborted || (!tutorialMode && !gameState.isSessionCurrent())) return;
+  if (startupRecovery?.signal.aborted || (!localSimulation && !gameState.isSessionCurrent())) return;
   console.warn('[Startup] session could not be restored:', error);
   // Stop partial runtime work, retaining the saved key and signed journal. A
   // rejected API login is not authoritative evidence of native revocation.

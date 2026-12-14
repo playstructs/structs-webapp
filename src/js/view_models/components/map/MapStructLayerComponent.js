@@ -82,6 +82,13 @@ export class MapStructLayerComponent extends GenericMapLayerComponent {
     const selector = this.buildTileSelector(tileType, ambit, slot, playerId);
     const container = document.getElementById(this.containerId);
     const tileElement = container.querySelector(selector);
+    if (!tileElement) {
+      return;
+    }
+    // A pod deploy replaced the gif with the looping clip.
+    if (this.gameState.animationLabDeployment?.isPlayingOn(tileElement)) {
+      return;
+    }
     tileElement.innerHTML = this.renderDeploymentIndicatorHTML();
   }
 
@@ -142,6 +149,10 @@ export class MapStructLayerComponent extends GenericMapLayerComponent {
       }
 
     } else if (!struct.isBuilt()) {
+
+      if (this.gameState.animationLabDeployment?.mount(tileElement, struct, this)) {
+        return;
+      }
 
       // Defensive: if the tile previously held a built struct (whose viewer
       // we own), tear it down before the deployment-indicator overwrite so

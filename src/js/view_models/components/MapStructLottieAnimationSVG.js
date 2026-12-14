@@ -75,6 +75,14 @@ export class MapStructLottieAnimationSVG {
 
     this.onCompleteCallback = () => {};
 
+    /**
+     * When set, play() runs this frame range instead of the whole clip.
+     * `end` is the first frame that is not part of the range.
+     *
+     * @type {{start: number, end: number, loop: boolean, continuePlayback?: boolean}|null}
+     */
+    this.segment = null;
+
     // Monotonic generation token used to disambiguate overlapping
     // configStructImages() calls. Each new config bumps the counter
     // so that in flight swaps that finish after a newer config started
@@ -194,7 +202,10 @@ export class MapStructLottieAnimationSVG {
       return;
     }
 
+    // stop() emits complete at the old frame. That is not the end of this range.
+    this._ignoringComplete = true;
     this.animation.stop();
+    this._ignoringComplete = false;
     const ranGen = await this.configStructImages();
 
     // Bail if a newer play()/configStructImages() superseded us, or if
@@ -205,13 +216,27 @@ export class MapStructLottieAnimationSVG {
     }
 
     this.show();
+    if (this.segment) {
+      // A previous range shrinks the clip to that range. Restore the full
+      // composition so the frames after the loop are still reachable.
+      if (typeof this.animation.resetSegments === 'function') {
+        this.animation.resetSegments(true);
+      }
+      this.animation.loop = !!this.segment.loop;
+      this.animation.playSegments([this.segment.start, this.segment.end], true);
+      this.animation.loop = !!this.segment.loop;
+      return;
+    }
     this.animation.play();
   }
 
   stop() {
     this.hide();
     if (this.animation) {
+      // stop() emits complete at the current frame. That is not the end of the clip.
+      this._ignoringComplete = true;
       this.animation.stop();
+      this._ignoringComplete = false;
     }
   }
 
@@ -286,8 +311,39 @@ export class MapStructLottieAnimationSVG {
     animation.addEventListener('DOMLoaded', this.customizeLottie.bind(this, autoplayAfterCustomized));
 
     animation.addEventListener('complete', () => {
+      // stop() emits complete while a new range is starting. That is not the end.
+      if (this._ignoringComplete) {
+        return;
+      }
+      // A looping range stays up until the build timer asks for the rest.
+      if (this.segment && this.segment.loop) {
+        // Keep the closed-pod range cycling if the segment ends instead of repeating.
+        if (!this._relooping && animation.currentFrame > 2) {
+          this._relooping = true;
+          animation.loop = true;
+          animation.playSegments([this.segment.start, this.segment.end], true);
+          animation.loop = true;
+          this._relooping = false;
+        }
+        return;
+      }
+      if (this.segment && animation.currentFrame < 2) {
+        return;
+      }
+      // The intro hands off to the loop. Leave the pod visible across that cut.
+      const keepVisible = !!(this.segment && this.segment.continuePlayback);
+      const callback = this.onCompleteCallback;
+      this.onCompleteCallback = () => {};
+      if (keepVisible) {
+        if (typeof callback === 'function') {
+          callback();
+        }
+        return;
+      }
       this.hide();
-      this.onCompleteCallback();
+      if (typeof callback === 'function') {
+        callback();
+      }
     });
 
     this.animation = animation;
