@@ -463,7 +463,8 @@ export class StructManager {
     if (tileType && removePendingBuild) {
       this.gameState.removePendingBuild(tileType, ambit, struct.slot, struct.owner);
 
-      if (!animationToAutoplay) {
+      // A pod whose opening already played reveals the unit. Every other build still plays the clip.
+      if (!animationToAutoplay && !this.gameState.animationLabDeployment?.consumeOpened(struct.id)) {
         animationToAutoplay = this.animationEventFactory.makeDeploymentAnimationEvent(
           struct.id,
           ambit,

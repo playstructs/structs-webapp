@@ -113,6 +113,15 @@ export class MapPictureInPictureComponent extends AbstractViewModelComponent {
     this.pendingHide = false;
 
     /**
+     * While a pod opening is mirroring into the bubble, queue-idle and
+     * non-attack animations must not slide that bubble away. An attack
+     * still takes the bubble over, the same way a battle does.
+     *
+     * @type {boolean}
+     */
+    this.deploymentHold = false;
+
+    /**
      * Render request that will be applied after the current PIP has slid
      * out. Used to sequence "slide current struct out -> swap contents ->
      * slide new struct in" when an attack-sequence event targets a struct
@@ -437,7 +446,7 @@ export class MapPictureInPictureComponent extends AbstractViewModelComponent {
    * @param {AnimationEvent} animationEvent the triggering animation event
    * @return {boolean} whether the contents were rendered successfully
    */
-  renderForStruct(structId, tileElement, animationEvent) {
+  renderForStruct(structId, tileElement, animationEvent, options = {}) {
     const struct = this.structManager.getStructById(structId);
     const ambit = tileElement.getAttribute('data-ambit');
     const side = tileElement.getAttribute('data-side');
@@ -446,7 +455,7 @@ export class MapPictureInPictureComponent extends AbstractViewModelComponent {
 
     if (
       !struct
-      || !struct.isBuilt()
+      || (!struct.isBuilt() && !options.allowUnbuilt)
       || !ambit
       || !side
       || !tilePos
@@ -497,7 +506,11 @@ export class MapPictureInPictureComponent extends AbstractViewModelComponent {
     this.activeViewer.onAnimationsComplete = () => this.handleViewerAnimationsComplete();
 
     const structSlot = container.querySelector('.map-pip-struct');
-    MapStructLayerComponent.mountStructViewerInTile(structSlot, this.activeViewer, animationEvent);
+    MapStructLayerComponent.mountStructViewerInTile(
+      structSlot,
+      this.activeViewer,
+      options.skipAutoplay ? null : animationEvent
+    );
 
     this.activeStructId = structId;
     this.viewerActive = true;
@@ -559,11 +572,16 @@ export class MapPictureInPictureComponent extends AbstractViewModelComponent {
     }
 
     if (!AttackSequenceAnimationUtil.includesAttackSequenceAnimation(event.animationNames || [])) {
+      if (this.deploymentHold) {
+        return;
+      }
       if (this.activeStructId || this.pendingRender) {
         this.requestHide();
       }
       return;
     }
+
+    this.deploymentHold = false;
 
     const tileElement = this.findTileElement(event.structId);
     if (!tileElement) {
@@ -604,6 +622,49 @@ export class MapPictureInPictureComponent extends AbstractViewModelComponent {
    * is performed.
    */
   handleAnimationQueueEmpty() {
+    if (this.deploymentHold) {
+      return;
+    }
+    if (this.activeStructId) {
+      this.requestHide();
+    }
+  }
+
+  /**
+   * Mirror a pod opening into the bubble. The bubble is shown only while
+   * that tile is fully off screen.
+   *
+   * @param {string} structId
+   * @return {MapStructViewerComponent|null}
+   */
+  mirrorDeployment(structId) {
+    const tileElement = this.findTileElement(structId);
+    if (!tileElement || !this.isShown()) {
+      return null;
+    }
+
+    const rendered = this.renderForStruct(
+      structId,
+      tileElement,
+      {options: {}},
+      {allowUnbuilt: true, skipAutoplay: true}
+    );
+    if (!rendered) {
+      return null;
+    }
+
+    this.deploymentHold = true;
+    this.viewerActive = false;
+    this.slideIn();
+    return this.activeViewer;
+  }
+
+  /**
+   * The pod opening finished. Slide the bubble away if it is up.
+   */
+  releaseDeployment() {
+    this.deploymentHold = false;
+    this.viewerActive = false;
     if (this.activeStructId) {
       this.requestHide();
     }
