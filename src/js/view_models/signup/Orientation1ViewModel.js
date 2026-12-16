@@ -62,9 +62,9 @@ export class Orientation1ViewModel extends AbstractViewModel {
     `);
 
     MenuPage.setDialogueIndicatorContent(`<div id="hrbot-talking-small"></div>`);
-    MenuPage.setDialogueScreenContent(`Thank you. We can now begin your orientation.`);
+    MenuPage.setDialogueScreenContent(`Identity confirmed. Congratulations on your exciting new career with SN.CORP.`);
     MenuPage.dialogueBtnAHandler = () => {
-      MenuPage.router.goto('Auth', 'orientation2');
+      MenuPage.router.goto('Auth', 'orientationPresentationOffer');
     };
     MenuPage.disableDialogueBtnB();
     MenuPage.enableDialogueBtnA();

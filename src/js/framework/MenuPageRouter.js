@@ -30,6 +30,13 @@ export class MenuPageRouter {
     this.onNavigate = () => {};
 
     /**
+     * Called on every navigation just before the page renders, to put shared chrome back to its default.
+     *
+     * @type {function(): void}
+     */
+    this.beforeRender = () => {};
+
+    /**
      * Pages that depend on in-flight async work or function-valued options
      * (which JSON serialization drops), so they cannot be restored after a reload.
      */
@@ -91,6 +98,7 @@ export class MenuPageRouter {
     }
 
     this.onNavigate(controllerName, pageName);
+    this.beforeRender();
 
     this.controllers.get(controllerName)[pageName](options);
   }

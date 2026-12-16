@@ -9,7 +9,13 @@ export class IndexView extends AbstractViewModel {
       MenuPage.router.goto('Auth', 'signupConnectingToCorporate1');
     });
     document.getElementById('returning-player-btn').addEventListener('click', () => {
-      MenuPage.router.goto('Auth', 'loginActivateDevice');
+      MenuPage.router.goto('Auth', 'loginOptions');
+    });
+    document.getElementById('privacy-policy-link').addEventListener('click', () => {
+      MenuPage.router.goto('Auth', 'privacyPolicy');
+    });
+    document.getElementById('terms-of-service-link').addEventListener('click', () => {
+      MenuPage.router.goto('Auth', 'termsOfService');
     });
   }
 
@@ -29,6 +35,11 @@ export class IndexView extends AbstractViewModel {
       
       <a id="new-player-btn" href="javascript: void(0)" class="sui-screen-btn fixed-256 sui-mod-primary">New Player</a>
       <a id="returning-player-btn" href="javascript: void(0)" class="sui-screen-btn fixed-256 sui-mod-secondary">Returning Player</a>
+
+      <div class="legal-links">
+        <a id="privacy-policy-link" href="javascript: void(0)" class="sui-text-header sui-text-secondary">Privacy Policy</a>
+        <a id="terms-of-service-link" href="javascript: void(0)" class="sui-text-header sui-text-secondary">Terms of Service</a>
+      </div>
     </div>
     `);
 

@@ -16,7 +16,7 @@ export class SetUsernameViewModel extends AbstractViewModel {
     super();
     this.gameState = gameState;
     this.pfpContainerId = 'set-username-pfp';
-    this.regeneratePfpBtnId = 'regenerate-pfp-btn';
+    this.usernameErrorId = 'username-input-error';
     this.pfpViewerComponent = null;
   }
 
@@ -30,13 +30,6 @@ export class SetUsernameViewModel extends AbstractViewModel {
       autoplay: true,
       path: '/lottie/transition-scan-lines/data.json'
     });
-    loadAnimation({
-      container: document.getElementById('hrbot-talking-small'),
-      renderer: 'svg',
-      loop: true,
-      autoplay: true,
-      path: '/lottie/hr-bot/data.json'
-    });
 
     scanLines.addEventListener('complete', () => {
       document.getElementById('lottie-scan-lines').classList.add('hidden');
@@ -44,15 +37,14 @@ export class SetUsernameViewModel extends AbstractViewModel {
   }
 
   initPfp() {
-    if (this.gameState.signupRequest.pfp_client_render_attributes) {
-      this.pfpViewerComponent = new PfpViewerComponent(
-        PfpClientRenderAttributes.fromJson(this.gameState.signupRequest.pfp_client_render_attributes)
-      );
-    } else {
-      this.pfpViewerComponent = new PfpViewerComponent(null, true);
-      this.gameState.signupRequest.pfp_client_render_attributes = this.pfpViewerComponent.getPfpJson();
+    // The picture is chosen on the step before; a fresh one covers arriving here any other way.
+    if (!this.gameState.signupRequest.pfp_client_render_attributes) {
+      this.gameState.signupRequest.pfp_client_render_attributes = new PfpViewerComponent(null, true).getPfpJson();
     }
 
+    this.pfpViewerComponent = new PfpViewerComponent(
+      PfpClientRenderAttributes.fromJson(this.gameState.signupRequest.pfp_client_render_attributes)
+    );
     this.pfpViewerComponent.mount(document.getElementById(this.pfpContainerId));
   }
 
@@ -64,11 +56,13 @@ export class SetUsernameViewModel extends AbstractViewModel {
 
     const submitBtnHandler = () => {
       const usernameInput = document.getElementById('username-input');
+      const errorElm = document.getElementById(this.usernameErrorId);
 
       if (!USERNAME_PATTERN.test(usernameInput.value)) {
-        MenuPage.setDialogueScreenContent(`Only <strong>letters</strong>, <strong>numbers</strong>, <strong>-</strong> and <strong>_</strong> are allowed. <strong>Length</strong> must be between <strong>3</strong> and <strong>20</strong> characters.`, true);
+        errorElm.innerHTML = `Only letters, numbers, - and _ are allowed. Length must be between 3 and 20 characters.`;
       } else {
-        this.gameState.signupRequest.username = document.getElementById('username-input').value;
+        errorElm.innerHTML = '';
+        this.gameState.signupRequest.username = usernameInput.value;
 
         this.renderSuccessfulSubmission();
       }
@@ -80,18 +74,17 @@ export class SetUsernameViewModel extends AbstractViewModel {
         submitBtnHandler();
       }
     });
-
-    document.getElementById(this.regeneratePfpBtnId).addEventListener('click', () => {
-      this.pfpViewerComponent.rerender(true);
-      this.gameState.signupRequest.pfp_client_render_attributes = this.pfpViewerComponent.getPfpJson();
-    });
   }
 
   renderSuccessfulSubmission() {
     onboardingTelemetry.reached('signup.profile_confirmed');
-    const regeneratePfpBtn = document.getElementById(this.regeneratePfpBtnId);
-    regeneratePfpBtn.classList.add('hidden');
-    regeneratePfpBtn.disabled = true;
+
+    MenuPage.setNavItems([
+      new NavItemDTO(
+        'nav-item-text-only',
+        'SN.Corporation'
+      )
+    ]);
 
     const setUsernameNameSection = document.getElementById('set-username-name-section');
 
@@ -103,21 +96,33 @@ export class SetUsernameViewModel extends AbstractViewModel {
       <div class="set-username-profile-created">Profile Created</div>
     `;
 
+    MenuPage.setDialogueIndicatorContent(`<div id="hrbot-talking-small"></div>`);
+    window.lottie.loadAnimation({
+      container: document.getElementById('hrbot-talking-small'),
+      renderer: 'svg',
+      loop: true,
+      autoplay: true,
+      path: '/lottie/hr-bot/data.json'
+    });
     MenuPage.setDialogueScreenContent(`Welcome, ${this.gameState.signupRequest.username}.`, true);
+    MenuPage.clearDialogueBtnBHandler();
+    MenuPage.disableDialogueBtnB();
     MenuPage.dialogueBtnAHandler = () => {
       MenuPage.router.goto('Auth', 'signupRecoveryKeyIntro');
     };
     MenuPage.enableDialogueBtnA();
+    MenuPage.showDialoguePanel();
   }
 
   render() {
-    const navItems = [
+    MenuPage.setNavItems([
       new NavItemDTO(
         'nav-item-text-only',
-        'SN.Corporation'
+        'Display Name'
       )
-    ];
-    MenuPage.setNavItems(navItems);
+    ]);
+    MenuPage.disableCloseBtn();
+    MenuPage.showNav();
 
     MenuPage.setBodyContent(`
     <div class="full-screen-content-container">
@@ -127,12 +132,7 @@ export class SetUsernameViewModel extends AbstractViewModel {
       <div class="sui-page-body-screen-content mod-positioned-absolute">
         <div class="set-username-screen-body">
           <div class="set-username-wrapper">
-            <div class="set-username-pfp-section">
-              <div id="${this.pfpContainerId}" class="set-username-pfp">
-              </div>
-              <button id="${this.regeneratePfpBtnId}" class="set-username-pfp-refresh-btn" type="button">
-                <i class="sui-icon icon-refresh-8 sui-text-secondary"></i>
-              </button>
+            <div id="${this.pfpContainerId}" class="set-username-pfp mod-large">
             </div>
             <div id="set-username-name-section" class="set-username-input-mode">
               <div class="set-username-field-wrapper">
@@ -145,6 +145,7 @@ export class SetUsernameViewModel extends AbstractViewModel {
                     placeholder="Your Name"
                   >
                 </label>
+                <div id="${this.usernameErrorId}" class="sui-input-text-warning sui-mod-show" role="alert"></div>
               </div>
               <div class="set-username-btn-wrapper">
                 <button id="submit-btn" class="sui-screen-btn sui-mod-disabled" disabled>Submit</button>
@@ -156,13 +157,7 @@ export class SetUsernameViewModel extends AbstractViewModel {
     </div>
     `);
 
-    MenuPage.setDialogueIndicatorContent(`<div id="hrbot-talking-small"></div>`);
-    MenuPage.setDialogueScreenContent(`To begin, please confirm your identity.`, true);
-    MenuPage.clearDialogueBtnAHandler();
-    MenuPage.clearDialogueBtnBHandler();
-    MenuPage.disableDialogueBtnA();
-    MenuPage.disableDialogueBtnB();
-    MenuPage.showDialoguePanel();
+    MenuPage.hideAndClearDialoguePanel();
 
     this.initLottieAnimations();
 

@@ -1,11 +1,14 @@
 import {AbstractViewModel} from "../../framework/AbstractViewModel";
 import {PageHeader} from "../templates/partials/PageHeader";
 import {MenuPage} from "../../framework/MenuPage";
+import {NavItemDTO} from "../../dtos/NavItemDTO";
 
 export class SignupSuccessViewModel extends AbstractViewModel {
 
   initPageCode() {
-    document.getElementById('return-to-game-btn').addEventListener('click', () => {
+    // The chain creates the player after signup; Logging In waits for it, then
+    // the onboarding picks up at "Identity confirmed".
+    document.getElementById('continue-btn').addEventListener('click', () => {
       MenuPage.router.goto('Auth', 'loggingIn');
     });
   }
@@ -14,7 +17,14 @@ export class SignupSuccessViewModel extends AbstractViewModel {
     const pageHeader = new PageHeader();
     pageHeader.pageLabel = 'Success!';
 
-    MenuPage.hideAndClearNav();
+    MenuPage.setNavItems([
+      new NavItemDTO(
+        'nav-item-text-only',
+        'SN.Corporation'
+      )
+    ]);
+    MenuPage.disableCloseBtn();
+    MenuPage.showNav();
 
     MenuPage.setBodyContent(`
     <div class="full-screen-content-container">
@@ -24,13 +34,13 @@ export class SignupSuccessViewModel extends AbstractViewModel {
       <div class="common-layout-col">
         <div class="common-group-col">
           <div>
-            <i class="sui-icon-md icon-alert sui-text-primary"></i>
+            <i class="sui-icon-md icon-success sui-text-primary"></i>
             <span class="sui-text-primary">Success!</span>
           </div>
-          <div>Your account has been created. Keep your Recovery Key safe; you will need it if you lose access to your account.</div>
+          <div>Keep your Recovery Key safe; you will need it if you lose access to your account.</div>
         </div>
         <div>
-          <button id="return-to-game-btn" class="sui-screen-btn sui-mod-secondary" >Return To Game</button>
+          <button id="continue-btn" class="sui-screen-btn fixed-256 sui-mod-secondary">Continue</button>
         </div>
       </div>
         

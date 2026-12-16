@@ -1026,6 +1026,22 @@ common-group - no padding
   flex: 1 0 0;
 }
 
+/* A text input with an icon (such as a tip) to the right of its underline. */
+.input-text-action-row {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+}
+
+.input-text-action-row input[type=text] {
+  min-width: 0;
+}
+
+.input-text-action-icon {
+  display: flex;
+  padding: var(--spacing-md);
+}
+
 .common-btn-sizing-container {
   display: block;
   max-width: 272px;
@@ -1253,7 +1269,9 @@ img.glitch-logo {
 
 .set-username-wrapper {
   display: flex;
+  max-width: 100%;
   flex: 1 0 0;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: center;
   gap: var(--spacing-xl);
@@ -1270,7 +1288,8 @@ img.glitch-logo {
 .set-username-input-mode {
   display: flex;
   max-width: 320px;
-  min-width: 256px;
+  /* Narrow screens: shrink below 256px rather than overflow; the row wraps under the portrait first. */
+  min-width: min(256px, 100%);
   flex: 1 0 0;
   flex-direction: column;
   align-items: center;
@@ -1280,6 +1299,7 @@ img.glitch-logo {
 
 .set-username-display-mode {
   display: flex;
+  max-width: 100%;
   flex-direction: column;
   align-items: flex-start;
   gap: -1px;
@@ -1364,6 +1384,7 @@ img.glitch-logo {
 
 .set-username-chosen-name h1 {
   margin: 0;
+  overflow-wrap: anywhere;
   color: var(--accent-primary-active);
 }
 
@@ -1374,6 +1395,77 @@ img.glitch-logo {
   margin-top: -1px;
   align-items: flex-start;
   justify-content: flex-end;
+}
+
+/* The signup portrait is drawn at twice the 72px artwork. */
+.set-username-pfp.mod-large {
+  flex-shrink: 0;
+  width: 144px;
+  height: 144px;
+  box-shadow: -2px 0 0 0 var(--accent-primary), 2px 0 0 0 var(--accent-primary), 0 -2px 0 0 var(--accent-primary), 0 2px 0 0 var(--accent-primary);
+}
+
+.set-username-pfp.mod-large .pfp-viewer-layer {
+  width: 144px;
+  height: 144px;
+}
+
+.dialogue-indicator-portrait {
+  width: 40px;
+  height: 40px;
+}
+
+.dialogue-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xl);
+}
+
+a.dialogue-choice,
+a.dialogue-choice:link,
+a.dialogue-choice:visited {
+  color: var(--text-body);
+  text-decoration: none;
+}
+
+a.dialogue-choice:hover .sui-text-primary,
+a.dialogue-choice:active .sui-text-primary {
+  color: var(--accent-primary-active);
+  text-decoration: underline;
+}
+
+.hrbot-talking-codex {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 256px;
+  z-index: 1;
+  display: flex;
+  padding: var(--spacing-xl);
+  align-items: center;
+  justify-content: center;
+}
+
+/* Laid out like the design: 128px down, 64px in, over the page background.
+   It covers the whole window, menu frame included, like the opening crawl. */
+.eight-hours-later {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--loading-screen-z-index) - 1);
+  box-sizing: border-box;
+  width: auto;
+  height: auto;
+  padding: 128px 64px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  background: url("/img/sui/page/page-background.png") repeat var(--page-background);
+  font-family: 'ExtremeHazard', sans-serif;
+  text-align: left;
+}
+
+.set-username-field-wrapper .sui-input-text-warning {
+  text-align: left;
 }
 
 .text-recovery-key {
@@ -1406,6 +1498,28 @@ img.glitch-logo {
   gap: 4px;
 }
 
+.recovery-key-copy-group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-lg);
+}
+
+/* Every button under the key is the design's 256px wide, so they line up. */
+.recovery-key-copy-group > .sui-screen-btn {
+  width: 256px;
+  max-width: 100%;
+}
+
+.recovery-key-copied-toast {
+  position: absolute;
+  bottom: calc(100% + var(--spacing-md));
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
 #computer-connecting-animation {
   width: 384px;
   max-width: 100%;
@@ -1428,6 +1542,69 @@ img.glitch-logo {
   justify-content: flex-start;
   gap: var(--spacing-md);
   text-align: left;
+}
+
+.legal-links {
+  display: flex;
+  align-self: center;
+  justify-content: center;
+  gap: var(--spacing-xxl);
+}
+
+.legal-links a.sui-text-secondary,
+.legal-links a.sui-text-secondary:link,
+.legal-links a.sui-text-secondary:visited {
+  font-family: 'ExtremeHazard', sans-serif;
+  font-size: 8px;
+  line-height: 16px;
+  text-decoration: none;
+}
+
+.legal-links a.sui-text-secondary:hover,
+.legal-links a.sui-text-secondary:active {
+  text-decoration: underline;
+}
+
+/* Long-form text is set in a proportional face, as on the Recovery Key FAQ. */
+.legal-document {
+  display: flex;
+  padding: var(--spacing-xl);
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: stretch;
+  gap: var(--spacing-xl);
+  font-family: Inter, sans-serif;
+  font-size: 16px;
+  line-height: 20px;
+  text-align: left;
+}
+
+.legal-document p {
+  margin: 0;
+}
+
+.legal-document h2 {
+  margin: var(--spacing-md) 0 0;
+  font-family: Inter, sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+  text-transform: none;
+}
+
+.legal-document a.sui-text-secondary,
+.legal-document a.sui-text-secondary:link,
+.legal-document a.sui-text-secondary:visited {
+  font-family: Inter, sans-serif;
+}
+
+.login-options-layout {
+  display: flex;
+  width: 100%;
+  padding: var(--spacing-xl);
+  flex: 1 0 0;
+  align-items: center;
+  justify-content: center;
 }
 
 .orientation-contract-layout {
@@ -3184,7 +3361,9 @@ body.tutorial-active #action-bar-alpha-base-enemy {
   text-align: left;
 }
 
-.introduction-crawl-line {
+/* The "8 Hours Later..." title card types out in the same glowing text. */
+.introduction-crawl-line,
+.eight-hours-later-text {
   margin: 0;
   font-size: 16px;
   line-height: 32px;

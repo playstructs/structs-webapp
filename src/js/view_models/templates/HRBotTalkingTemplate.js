@@ -9,6 +9,10 @@ export class HRBotTalkingTemplate {
     this.actionOnSequenceEnd = () => {};
     this.startWithScanLines = false;
     this.initPageCode = () => {};
+
+    // Optional codex plate shown beside the HR Bot.
+    this.codexHeader = '';
+    this.codexBody = '';
   }
 
   initLottieAnimations() {
@@ -50,6 +54,27 @@ export class HRBotTalkingTemplate {
     }, 500);
   }
 
+  /**
+   * @return {string}
+   */
+  renderCodexHtml() {
+    if (!this.codexHeader) {
+      return '';
+    }
+    return `
+      <div class="hrbot-talking-codex">
+        <div class="orientation-display-text-group">
+          <div class="orientation-display-text-header mod-dark-bg">
+            <span class="sui-text-display">${this.codexHeader}</span>
+          </div>
+          <div class="orientation-display-text-body mod-dark-bg">
+            <span class="sui-text-hint">${this.codexBody}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   render() {
     const navItems = [
       new NavItemDTO(
@@ -59,6 +84,7 @@ export class HRBotTalkingTemplate {
     ];
     MenuPage.setNavItems(navItems);
     MenuPage.disableCloseBtn();
+    MenuPage.showNav();
 
     MenuPage.setBodyContent(`
     <div class="full-screen-content-container">
@@ -66,6 +92,7 @@ export class HRBotTalkingTemplate {
         <div id="lottie-scan-lines"></div>
       </div>
       <div id="hrbot-talking-large" class="mod-opaque"></div>
+      ${this.renderCodexHtml()}
     </div>
     `);
 

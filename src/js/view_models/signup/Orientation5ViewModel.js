@@ -65,7 +65,7 @@ export class Orientation5ViewModel extends AbstractViewModel {
       banned sentient lifeforms from operating Alpha mining colonies.`
     );
     MenuPage.dialogueBtnAHandler = () => {
-      MenuPage.router.goto('Auth', 'orientation6');
+      MenuPage.router.goto('Auth', 'orientationStructs');
     };
 
     this.initLottieAnimations();

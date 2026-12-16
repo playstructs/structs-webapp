@@ -62,7 +62,7 @@ export class Orientation3ViewModel extends AbstractViewModel {
         href="javascript: void(0)" 
         data-sui-tooltip="Alpha Matter fuels faster-than-light travel and provides power to the galaxy."
       >Alpha Matter</a>
-      is a rare and powerful substance that fuels galactic civilization. Unfortunately, it is dangerously unstable.`
+      is the fuel of galactic civilization. However, it is rare, and dangerously unstable.`
     );
     MenuPage.dialogueBtnAHandler = () => {
       MenuPage.router.goto('Auth', 'orientation4');

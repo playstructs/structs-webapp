@@ -56,12 +56,13 @@ export class ActivateDeviceViewModel extends AbstractViewModel {
     MenuPage.enablePageTemplate(MenuPage.navItemAccountId, false);
 
     MenuPage.setPageTemplateHeaderBtn('Activate Device', true, () => {
-      MenuPage.router.goto('Auth', 'index');
+      MenuPage.router.goto('Auth', 'loginOptions');
     });
 
     MenuPage.setPageTemplateContent(`
       <div class="login-activate-device-layout">
-        <div>To receive an activation code, go to <span class="sui-text-secondary">Account > Devices</span> on any logged in device.</div>
+        <i class="sui-icon-lg icon-phone sui-text-primary"></i>
+        <div>On your logged-in device, go to <span class="sui-text-secondary">Settings > Devices</span> to receive an activation code.</div>
         
         <div class="login-activation-code-input-wrapper">
           <div class="login-activation-code-input-group">
