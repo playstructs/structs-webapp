@@ -1,5 +1,10 @@
 export const
   ANIMATION = {
+    /**
+     * Longest wait, in milliseconds, before an online struct starts an intermittent active loop.
+     * Each struct picks its own wait up to this so several of the same type don't move in step.
+     */
+    ACTIVE_LOOP_MAX_START_DELAY_MS: 10000,
     NAMES: {
       ACTIVE_LOOP: 'ACTIVE_LOOP',
       ATTACK: {

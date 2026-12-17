@@ -253,4 +253,16 @@ export class StructType {
       || this.type === STRUCT_TYPES.DESTROYER
       || this.type === STRUCT_TYPES.SUBMERSIBLE;
   }
+
+  /**
+   * Whether the active loop is meant to run without a break from the moment the struct is online.
+   * The other active loops are drawn as occasional idle movement, so each struct starts its own
+   * after a random delay to keep several of the same type from moving in step.
+   * @return {boolean}
+   */
+  hasContinuousActiveLoopAnimation() {
+    return this.type === STRUCT_TYPES.FIELD_GENERATOR
+      || this.type === STRUCT_TYPES.ORE_EXTRACTOR
+      || this.type === STRUCT_TYPES.ORE_REFINERY;
+  }
 }
