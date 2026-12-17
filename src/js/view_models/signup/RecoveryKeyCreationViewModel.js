@@ -1,6 +1,8 @@
 import {MenuPage} from "../../framework/MenuPage";
 import {AbstractViewModel} from "../../framework/AbstractViewModel";
 import {PageHeader} from "../templates/partials/PageHeader";
+import {NavItemDTO} from "../../dtos/NavItemDTO";
+import {RecoveryKeyRevealComponent} from "../components/RecoveryKeyRevealComponent";
 
 export class RecoveryKeyCreationViewModel extends AbstractViewModel {
 
@@ -10,41 +12,11 @@ export class RecoveryKeyCreationViewModel extends AbstractViewModel {
   constructor(mnemonic) {
     super();
     this.mnemonic = mnemonic;
-  }
-
-  /**
-   * @param {string} mnemonic
-   * @return {string} html
-   */
-  renderRecoveryKeyHtml(mnemonic) {
-    const mnemonicArray = mnemonic.split(' ');
-
-    let html = `<div id="recovery-key" class="text-recovery-key hidden">`;
-
-    for (let i = 0; i < mnemonicArray.length; i++) {
-      html += `
-      <div class="recovery-key-word">
-        <span class="sui-text-secondary">${i + 1}</span>
-        <span class="mod-white">${mnemonicArray[i]}</span>
-      </div>
-      `;
-    }
-
-    html += `</div>`;
-
-    return html;
+    this.recoveryKeyReveal = null;
   }
 
   initPageCode() {
-    document.getElementById('display-recovery-key-btn').addEventListener('click', () => {
-      document.getElementById('display-recovery-key-btn').classList.add('hidden');
-      document.getElementById('recovery-key').classList.remove('hidden');
-
-      const writtenDownBtn = document.getElementById('written-down-btn');
-      writtenDownBtn.classList.remove('sui-mod-disabled');
-      writtenDownBtn.classList.add('sui-mod-primary');
-      writtenDownBtn.disabled = false;
-    });
+    this.recoveryKeyReveal.initPageCode();
 
     document.getElementById('written-down-btn').addEventListener('click', () => {
       MenuPage.router.goto('Auth', 'signupRecoveryKeyConfirmation');
@@ -56,7 +28,7 @@ export class RecoveryKeyCreationViewModel extends AbstractViewModel {
    * @param {boolean} showBackButton
    * @param {function} backButtonHandler
    * @param {string} messageHtml
-   * @param {string} writtenDownBtnLabel
+   * @param {string} writtenDownBtnLabel shown under the copy button once the key is displayed
    * @param {function} customCodeCallback
    */
   renderPage(
@@ -67,36 +39,40 @@ export class RecoveryKeyCreationViewModel extends AbstractViewModel {
     writtenDownBtnLabel,
     customCodeCallback = () => {}
   ) {
-    const recoveryKeyHtml = this.renderRecoveryKeyHtml(this.mnemonic);
+    this.recoveryKeyReveal = new RecoveryKeyRevealComponent(
+      this.mnemonic,
+      () => {},
+      {
+        actionsHtml: `<button id="written-down-btn" class="sui-screen-btn sui-mod-primary" type="button">${writtenDownBtnLabel}</button>`
+      }
+    );
 
     const pageHeader = new PageHeader();
     pageHeader.pageLabel = pageLabel;
     pageHeader.showBackButton = showBackButton;
     pageHeader.backButtonHandler = backButtonHandler;
 
-    MenuPage.hideAndClearNav();
+    MenuPage.setNavItems([
+      new NavItemDTO(
+        'nav-item-text-only',
+        'SN.Corporation'
+      )
+    ]);
+    MenuPage.disableCloseBtn();
+    MenuPage.showNav();
 
     MenuPage.setBodyContent(`
     <div class="full-screen-content-container">
-    
+
       ${pageHeader.render()}
-        
+
       <div class="common-layout-col">
         <div class="common-group-col">
           ${messageHtml}
         </div>
-        <div class="common-group-col mod-border">
-          <a id="display-recovery-key-btn" href="javascript: void(0);" class="sui-screen-btn sui-mod-secondary">
-            <i class="sui-icon-md icon-key"></i>
-            <span>Display Recovery Key</span>
-          </a>
-          ${ recoveryKeyHtml }
-        </div>
-        <div>
-          <button id="written-down-btn" class="sui-screen-btn sui-mod-disabled" disabled>${writtenDownBtnLabel}</button>
-        </div>
+        ${this.recoveryKeyReveal.renderHTML()}
       </div>
-        
+
     </div>
     `);
 
@@ -111,14 +87,16 @@ export class RecoveryKeyCreationViewModel extends AbstractViewModel {
 
   renderCreationView() {
     this.renderPage(
-      'Create Recovery Key',
-      false,
-      () => {},
+      'Confirm Recovery Key',
+      true,
+      () => {
+        MenuPage.router.goto('Auth', 'signupRecoveryKeyIntro');
+      },
       `
       <div>Write down your 12-word Recovery Key and keep it in a safe place. You will need this Key to recover your account if you log out or clear your browser cache.</div>
       <a id="recovery-key-faq-link" href="javascript: void(0);" class="sui-text-secondary">Learn More About Recovery Keys</a>
       `,
-      `I've Written It Down`,
+      `Next`,
       () => {
         document.getElementById('recovery-key-faq-link').addEventListener('click', () => {
           MenuPage.router.goto(
@@ -159,6 +137,5 @@ export class RecoveryKeyCreationViewModel extends AbstractViewModel {
     } else if (view === 'CONFIRM_FAIL') {
       this.renderConfirmFail();
     }
-    console.log(this.mnemonic);
   }
 }

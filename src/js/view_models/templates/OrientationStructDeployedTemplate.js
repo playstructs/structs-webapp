@@ -8,6 +8,8 @@ export class OrientationStructDeployedTemplate {
 
     this.dialogueSequence = []; // Dialogue always changes in the sequence index changes.
 
+    this.headerText = 'STRUCTS';
+
     // Objects allow you to specify which indexes the body text and page code should change.
     this.bodyTextSequence = {};
     this.pageCodeSequence = {};
@@ -72,10 +74,10 @@ export class OrientationStructDeployedTemplate {
             >
             <div class="orientation-display-text-group" style="min-width: 294px">
               <div class="orientation-display-text-header mod-dark-bg">
-                <span class="sui-text-display">STRUCTS</span>
+                <span class="sui-text-display">${this.headerText}</span>
               </div>
               <div class="orientation-display-text-body mod-dark-bg">
-                <span id="orientation-struct-deployment-body-text" class="sui-text-hint">Galactic Codex Entry #2722</span>
+                <span id="orientation-struct-deployment-body-text" class="sui-text-hint">${this.bodyTextSequence[0] ?? ''}</span>
               </div>
             </div>
           </div>
@@ -86,15 +88,7 @@ export class OrientationStructDeployedTemplate {
     `);
 
     MenuPage.setDialogueIndicatorContent(`<div id="hrbot-talking-small"></div>`);
-    MenuPage.setDialogueScreenContent(
-      `For this reason, Alpha mining operations are now conducted by a race of advanced machines known as
-      <a 
-        id="dialogueStructsHint" 
-        class="sui-mod-secondary"
-        href="javascript: void(0)" 
-        data-sui-tooltip="A civilization of machines, discovered approximately 1200 years ago."
-      >Structs.</a>`
-    );
+    MenuPage.setDialogueScreenContent(this.dialogueSequence[0]);
     MenuPage.dialogueBtnAHandler = () => {
       this.sequenceIndex++;
 

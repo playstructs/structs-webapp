@@ -71,6 +71,7 @@ const NAVIGATION_STEP_KEYS = {
   'Auth.signupIncomingCall1': 'signup.incoming_call',
   'Auth.signupIncomingCall2': 'signup.hr_greeting',
   'Auth.signupIncomingCall3': 'signup.orientation_brief',
+  'Auth.signupPfp': 'signup.pfp',
   'Auth.signupSetUsername': 'signup.profile',
   'Auth.signupRecoveryKeyIntro': 'signup.recovery_key_intro',
   'Auth.signupRecoveryKeyCreation': 'signup.recovery_key_create',

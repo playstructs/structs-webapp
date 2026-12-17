@@ -2,33 +2,30 @@ import {AbstractViewModel} from "../../framework/AbstractViewModel";
 import {MenuPage} from "../../framework/MenuPage";
 import {OrientationStructDeployedTemplate} from "../templates/OrientationStructDeployedTemplate";
 
+/**
+ * Plays after the CMD Ship scene (Orientation 8): the ship deploys combat Structs.
+ */
 export class Orientation6ViewModel extends AbstractViewModel {
 
   render() {
     const view = new OrientationStructDeployedTemplate();
 
+    view.headerText = 'COMBAT STRUCTS';
+
+    // The license switches on as the player moves from the first line to the second.
     view.bodyTextSequence = {
-      0: `Galactic Codex Entry #2722`,
-      1: `Status: <span class="sui-text-destructive">DISPUTED</span>`,
-      2: `Status: <span class="sui-text-destructive">DISPUTED</span>`,
+      0: `Hardware License: Inactive`,
+      1: `Hardware License: <span class="sui-text-destructive">ACTIVATED</span>`,
     };
 
     view.dialogueSequence = [
-      `For this reason, Alpha mining operations are now conducted by a race of advanced machines known as
-      <a 
-        id="dialogueStructsHint" 
-        class="sui-mod-secondary"
-        href="javascript: void(0)" 
-        data-sui-tooltip="A civilization of machines, discovered approximately 1200 years ago."
-      >Structs.</a>`,
+      `The CMD Ship is capable of deploying a variety of specialized Struct hardware configurations for use in your operations.`,
 
-      `Structs are not officially recognized as sentient lifeforms by the Alpha Star Council, granting them sole access to Alpha-laced worlds.`,
-
-      `Guilds, species and galactic powers across the Milky Way have established contracts with the Structs Conglomerate to secure Alpha Matter.`
+      `Military-grade combat Structs are at your disposal. You are authorized to take whatever steps necessary to defend company interests.`
     ];
 
     view.actionOnSequenceEnd = () => {
-      MenuPage.router.goto('Auth', 'orientation7');
+      MenuPage.router.goto('Auth', 'orientationNoResponsibility');
     }
 
     view.render();

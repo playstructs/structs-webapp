@@ -74,7 +74,7 @@ export class OrientationEndViewModel extends AbstractViewModel {
     MenuPage.showDialoguePanel();
     MenuPage.setDialogueIndicatorContent(`<div id="hrbot-talking-small"></div>`);
     MenuPage.setDialogueScreenContent(
-      `Due to increased pirate activity in the frontier regions, SN.CORP recommends all new employees undergo Combat Training.`
+      `Due to increased pirate activity in the frontier regions, SN.CORP requires all new employees undergo Combat Training.`
     );
     MenuPage.clearDialogueBtnAHandler();
     MenuPage.clearDialogueBtnBHandler();

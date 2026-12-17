@@ -71,7 +71,7 @@ export class RecoverAccountStartViewModel extends AbstractViewModel {
     pageHeader.pageLabel = 'Recover Account';
     pageHeader.showBackButton = true;
     pageHeader.backButtonHandler = () => {
-      MenuPage.router.goto('Auth', 'loginActivateDevice');
+      MenuPage.router.goto('Auth', 'loginOptions');
     };
 
     MenuPage.hideAndClearNav();
@@ -95,12 +95,22 @@ export class RecoverAccountStartViewModel extends AbstractViewModel {
         <div class="common-group-row mod-border">
           <label class="sui-input-text" for="recovery-key-input">
             <span>Recovery Key</span>
-            <input
-              type="text"
-              name="recovery-key-input"
-              id="recovery-key-input"
-              placeholder="word word word ..."
-            >
+            <div class="input-text-action-row">
+              <input
+                type="text"
+                name="recovery-key-input"
+                id="recovery-key-input"
+                placeholder="word word word ..."
+              >
+              <a
+                id="recovery-key-tip"
+                class="input-text-action-icon sui-text-secondary"
+                href="javascript: void(0)"
+                data-sui-tooltip="Enter all twelve words of your Recovery Key, separated by spaces."
+              >
+                <i class="sui-icon icon-tip"></i>
+              </a>
+            </div>
           </label>
           <button id="submit-btn" class="sui-screen-btn sui-mod-disabled" disabled>Next</button>
         </div>

@@ -136,10 +136,10 @@ export class Orientation8ViewModel extends AbstractViewModel {
 
     MenuPage.setDialogueIndicatorContent(`<div id="hrbot-talking-small"></div>`);
     MenuPage.setDialogueScreenContent(
-      `You have been issued a ST-21 "Spearpoint" CMD Ship to explore the uncharted regions for Alpha-seeded worlds.`
+      `You have been issued an ST-21 "Spearpoint" CMD Ship to facilitate your exploration of frontier space.`
     );
     MenuPage.dialogueBtnAHandler = () => {
-      MenuPage.router.goto('Auth', 'orientationEnd');
+      MenuPage.router.goto('Auth', 'orientation6');
     };
     MenuPage.disableDialogueBtnB();
     MenuPage.enableDialogueBtnA();

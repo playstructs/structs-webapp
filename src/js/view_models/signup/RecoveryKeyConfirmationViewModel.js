@@ -1,6 +1,7 @@
 import {AbstractViewModel} from "../../framework/AbstractViewModel";
 import {PageHeader} from "../templates/partials/PageHeader";
 import {MenuPage} from "../../framework/MenuPage";
+import {NavItemDTO} from "../../dtos/NavItemDTO";
 import {normalizeRecoveryKey} from "../../util/RecoveryKey";
 import {bindSubmitButtonToInput} from "../../util/SubmitButtonToggle";
 
@@ -106,7 +107,14 @@ export class RecoveryKeyConfirmationViewModel extends AbstractViewModel {
       MenuPage.router.goto('Auth', 'signupRecoveryKeyCreation');
     };
 
-    MenuPage.hideAndClearNav();
+    MenuPage.setNavItems([
+      new NavItemDTO(
+        'nav-item-text-only',
+        'SN.Corporation'
+      )
+    ]);
+    MenuPage.disableCloseBtn();
+    MenuPage.showNav();
 
     MenuPage.setBodyContent(`
     <div class="full-screen-content-container">
@@ -119,12 +127,22 @@ export class RecoveryKeyConfirmationViewModel extends AbstractViewModel {
         </div>
         <div class="common-group-row mod-border">
           <label class="sui-input-text" for="recovery-key-input">
-            <span>Confirm Recovery Key</span>
+            <span>
+              Confirm Recovery Key&nbsp;
+              <a
+                id="confirm-recovery-key-tip"
+                class="sui-text-secondary"
+                href="javascript: void(0)"
+                data-sui-tooltip="Enter each word of your Recovery Key, in order, separated by spaces."
+              >
+                <i class="sui-icon icon-tip"></i>
+              </a>
+            </span>
             <input
               type="text"
               name="recovery-key-input"
               id="recovery-key-input"
-              placeholder="word word word ..."
+              placeholder="Enter your Recovery Key"
             >
           </label>
           <button id="submit-btn" class="sui-screen-btn sui-mod-disabled" disabled>Next</button>
