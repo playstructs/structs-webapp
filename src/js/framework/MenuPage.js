@@ -221,6 +221,18 @@ export class MenuPage {
     MenuPage.setDialogueScreenTheme('sui-theme-enemy');
   }
 
+  /**
+   * Swap the icon on dialogue button A. Every navigation puts 'icon-okay' back.
+   *
+   * @param {string} iconClass
+   */
+  static setDialogueBtnAIcon(iconClass) {
+    const dialogueBtnA = document.getElementById(MenuPage.dialogueBtnAId);
+    if (dialogueBtnA) {
+      dialogueBtnA.innerHTML = `<i class="sui-icon-md ${iconClass}"></i>`;
+    }
+  }
+
   static enableDialogueBtnA() {
     document.getElementById(MenuPage.dialogueBtnAId).classList.remove('hidden');
   }
@@ -307,6 +319,7 @@ export class MenuPage {
   }
 
   static initListeners() {
+    MenuPage.router.beforeRender = () => MenuPage.setDialogueBtnAIcon('icon-okay');
     MenuPage.initCloseBtnListener();
     MenuPage.initDialogueBtnAListener();
     MenuPage.initDialogueBtnBListener();

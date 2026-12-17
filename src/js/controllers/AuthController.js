@@ -24,7 +24,6 @@ import {Orientation6ViewModel} from "../view_models/signup/Orientation6ViewModel
 import {Orientation7ViewModel} from "../view_models/signup/Orientation7ViewModel";
 import {Orientation8ViewModel} from "../view_models/signup/Orientation8ViewModel";
 import {OrientationEndViewModel} from "../view_models/signup/OrientationEndViewModel";
-import {TutorialConfirmViewModel} from "../view_models/tutorial/TutorialConfirmViewModel";
 import {TutorialMode} from "../tutorial/TutorialMode";
 import {onboardingTelemetry} from "../telemetry/OnboardingTelemetry";
 import {ActivateDeviceViewModel} from "../view_models/login/ActivateDeviceViewModel";
@@ -44,6 +43,17 @@ import {LogoutAssetsWarningViewModel} from "../view_models/logout/LogoutAssetsWa
 import {LogoutDeviceConfirmViewModel} from "../view_models/logout/LogoutDeviceConfirmViewModel";
 import {MenuPage} from "../framework/MenuPage";
 import {MenuWaitingOptions} from "../options/MenuWaitingOptions";
+import {SetPfpViewModel} from "../view_models/signup/SetPfpViewModel";
+import {OrientationPresentationOfferViewModel} from "../view_models/signup/OrientationPresentationOfferViewModel";
+import {OrientationResponseViewModel} from "../view_models/signup/OrientationResponseViewModel";
+import {OrientationDeclinedViewModel} from "../view_models/signup/OrientationDeclinedViewModel";
+import {OrientationEightHoursLaterViewModel} from "../view_models/signup/OrientationEightHoursLaterViewModel";
+import {OrientationStructsViewModel} from "../view_models/signup/OrientationStructsViewModel";
+import {OrientationNoResponsibilityViewModel} from "../view_models/signup/OrientationNoResponsibilityViewModel";
+import {SkipTutorialConfirmViewModel} from "../view_models/signup/SkipTutorialConfirmViewModel";
+import {LoginOptionsViewModel} from "../view_models/login/LoginOptionsViewModel";
+import {LegalDocumentViewModel} from "../view_models/legal/LegalDocumentViewModel";
+import {PRIVACY_POLICY_HTML, TERMS_OF_SERVICE_HTML} from "../constants/LegalDocuments";
 
 export class AuthController extends AbstractController {
 
@@ -112,6 +122,11 @@ export class AuthController extends AbstractController {
     viewModel.render();
   }
 
+  signupPfp() {
+    const viewModel = new SetPfpViewModel(this.gameState);
+    viewModel.render();
+  }
+
   signupSetUsername() {
     const viewModel = new SetUsernameViewModel(this.gameState);
     viewModel.render();
@@ -169,6 +184,26 @@ export class AuthController extends AbstractController {
     viewModel.render();
   }
 
+  orientationPresentationOffer() {
+    const viewModel = new OrientationPresentationOfferViewModel();
+    viewModel.render();
+  }
+
+  orientationResponse() {
+    const viewModel = new OrientationResponseViewModel(this.gameState);
+    viewModel.render();
+  }
+
+  orientationDeclined() {
+    const viewModel = new OrientationDeclinedViewModel();
+    viewModel.render();
+  }
+
+  orientationEightHoursLater() {
+    const viewModel = new OrientationEightHoursLaterViewModel();
+    viewModel.render();
+  }
+
   orientation2() {
     const viewModel = new Orientation2ViewModel();
     viewModel.render();
@@ -189,6 +224,11 @@ export class AuthController extends AbstractController {
     viewModel.render();
   }
 
+  orientationStructs() {
+    const viewModel = new OrientationStructsViewModel();
+    viewModel.render();
+  }
+
   orientation6() {
     const viewModel = new Orientation6ViewModel();
     viewModel.render();
@@ -204,24 +244,63 @@ export class AuthController extends AbstractController {
     viewModel.render();
   }
 
+  orientationNoResponsibility() {
+    const viewModel = new OrientationNoResponsibilityViewModel();
+    viewModel.render();
+  }
+
   orientationEnd() {
     const viewModel = new OrientationEndViewModel();
     viewModel.render();
   }
 
   skipTutorialConfirm() {
-    const viewModel = new TutorialConfirmViewModel(
-      'Skip Tutorial?',
-      'Are you sure you want to skip the tutorial? You can revisit the tutorial later from the menu.',
-      'Skip Tutorial',
-      'sui-mod-destructive',
+    const viewModel = new SkipTutorialConfirmViewModel(
+      () => TutorialMode.launch(),
       () => {
         onboardingTelemetry.skipped('orientation.tutorial_offer');
         TutorialMode.markSkipped();
         MenuPage.close();
-      },
-      () => MenuPage.router.goto('Auth', 'orientationEnd'),
-      false
+      }
+    );
+    viewModel.render();
+  }
+
+  loginOptions() {
+    const viewModel = new LoginOptionsViewModel();
+    viewModel.render();
+  }
+
+  /**
+   * @param {{backTo?: {controller: string, method: string, options?: object}}} options where Back
+   *   goes: the title screen unless the Account menu opened the page
+   */
+  privacyPolicy(options = {}) {
+    this.renderLegalDocument('Privacy Policy', PRIVACY_POLICY_HTML, options);
+  }
+
+  /**
+   * @param {{backTo?: {controller: string, method: string, options?: object}}} options
+   */
+  termsOfService(options = {}) {
+    this.renderLegalDocument('Terms of Service', TERMS_OF_SERVICE_HTML, options);
+  }
+
+  /**
+   * @param {string} title
+   * @param {string} documentHtml
+   * @param {{backTo?: {controller: string, method: string, options?: object}}} options
+   */
+  renderLegalDocument(title, documentHtml, options) {
+    const backTo = options?.backTo ?? {controller: 'Auth', method: 'index'};
+    const viewModel = new LegalDocumentViewModel(
+      title,
+      documentHtml,
+      () => MenuPage.router.goto(backTo.controller, backTo.method, backTo.options ?? {}),
+      // Back from the linked Privacy Policy returns to this document, which keeps its own way back.
+      () => MenuPage.router.goto('Auth', 'privacyPolicy', {
+        backTo: {controller: 'Auth', method: 'termsOfService', options: {backTo}}
+      })
     );
     viewModel.render();
   }

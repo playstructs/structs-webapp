@@ -22,6 +22,9 @@ export class AccountIndexViewModel extends AbstractViewModel {
     this.profileBtnId = 'account-menu-profile-btn';
     this.transfersBtnId = 'account-menu-transfers-btn';
     this.devicesBtnId = 'account-menu-devices-btn';
+    this.recoveryKeyBtnId = 'account-menu-recovery-key-btn';
+    this.privacyPolicyLinkId = 'account-menu-privacy-policy-link';
+    this.termsOfServiceLinkId = 'account-menu-terms-of-service-link';
     this.combatTutorialBtnId = 'account-menu-combat-tutorial-btn';
     this.logoutBtnId = 'account-menu-logout-btn';
     this.signingRecoveryBtnId = 'account-menu-signing-recovery-btn';
@@ -67,6 +70,16 @@ export class AccountIndexViewModel extends AbstractViewModel {
     });
     document.getElementById(this.devicesBtnId).addEventListener('click', () => {
       MenuPage.router.goto('Account', 'devices');
+    });
+    document.getElementById(this.recoveryKeyBtnId).addEventListener('click', () => {
+      MenuPage.router.goto('Account', 'recoveryKey');
+    });
+    const backToAccount = {backTo: {controller: 'Account', method: 'index'}};
+    document.getElementById(this.privacyPolicyLinkId).addEventListener('click', () => {
+      MenuPage.router.goto('Auth', 'privacyPolicy', backToAccount);
+    });
+    document.getElementById(this.termsOfServiceLinkId).addEventListener('click', () => {
+      MenuPage.router.goto('Auth', 'termsOfService', backToAccount);
     });
     document.getElementById(this.combatTutorialBtnId).addEventListener('click', () => {
       MenuPage.router.goto('Account', 'startTutorial');
@@ -162,6 +175,17 @@ export class AccountIndexViewModel extends AbstractViewModel {
             </div>
           </a>
           
+          <a id="${this.recoveryKeyBtnId}" class="menu-index-btn" href="javascript: void(0)">
+            <i class="sui-icon sui-icon-lg icon-key sui-text-primary"></i>
+            <div class="menu-index-btn-labels-container">
+              <div class=menu-index-btn-nav-label>
+                <span class="sui-text-header">Recovery Key</span>
+                <i class="sui-icon icon-chevron-right sui-text-primary"></i>
+              </div>
+              <div></div>
+            </div>
+          </a>
+
           <a id="${this.combatTutorialBtnId}" class="menu-index-btn" href="javascript: void(0)">
             <i class="sui-icon sui-icon-lg icon-unknown sui-text-primary"></i>
             <div class="menu-index-btn-labels-container">
@@ -172,6 +196,11 @@ export class AccountIndexViewModel extends AbstractViewModel {
               <div></div>
             </div>
           </a>
+
+          <div class="legal-links">
+            <a id="${this.privacyPolicyLinkId}" href="javascript: void(0)" class="sui-text-header sui-text-secondary">Privacy Policy</a>
+            <a id="${this.termsOfServiceLinkId}" href="javascript: void(0)" class="sui-text-header sui-text-secondary">Terms of Service</a>
+          </div>
         </div>
       `);
 

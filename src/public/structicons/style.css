@@ -1,10 +1,10 @@
 @font-face {
   font-family: 'Structicons';
-  src:  url('fonts/Structicons.eot?z7q0in');
-  src:  url('fonts/Structicons.eot?z7q0in#iefix') format('embedded-opentype'),
-    url('fonts/Structicons.ttf?z7q0in') format('truetype'),
-    url('fonts/Structicons.woff?z7q0in') format('woff'),
-    url('fonts/Structicons.svg?z7q0in#Structicons') format('svg');
+  src:  url('fonts/Structicons.eot?59acrl');
+  src:  url('fonts/Structicons.eot?59acrl#iefix') format('embedded-opentype'),
+    url('fonts/Structicons.ttf?59acrl') format('truetype'),
+    url('fonts/Structicons.woff?59acrl') format('woff'),
+    url('fonts/Structicons.svg?59acrl#Structicons') format('svg');
   font-weight: normal;
   font-style: normal;
   font-display: block;
@@ -35,6 +35,18 @@ i, .icomoon-liga {
   -moz-osx-font-smoothing: grayscale;
 }
 
+.icon-reply:before {
+  content: "\e949";
+}
+.icon-stats:before {
+  content: "\e94a";
+}
+.icon-ore-ready2:before {
+  content: "\e946";
+}
+.icon-undiscovered-ore2:before {
+  content: "\e948";
+}
 .icon-scroll:before {
   content: "\e945";
 }
@@ -196,6 +208,9 @@ i, .icomoon-liga {
 }
 .icon-subtract:before {
   content: "\e92a";
+}
+.icon-settings:before {
+  content: "\e947";
 }
 .icon-link-out:before {
   content: "\e943";

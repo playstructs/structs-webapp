@@ -6,36 +6,35 @@ export class RecoveryKeyFaqViewModel extends AbstractViewModel {
 
   /**
    * @param {function} backButtonHandler
+   * @param {function} loginFromAnotherDeviceHandler where the "Login From Another Device" link goes
    */
-  constructor(backButtonHandler) {
+  constructor(
+    backButtonHandler,
+    loginFromAnotherDeviceHandler = () => MenuPage.router.goto('Auth', 'loginActivateDevice')
+  ) {
     super();
     this.backButtonHandler = backButtonHandler;
+    this.loginFromAnotherDeviceHandler = loginFromAnotherDeviceHandler;
     this.loginFromAnotherDeviceLinkId = 'recovery-key-faq-login-from-another-device-link';
   }
 
   initPageCode() {
     document.getElementById(this.loginFromAnotherDeviceLinkId).addEventListener('click', () => {
-      MenuPage.router.goto('Auth', 'loginActivateDevice');
+      this.loginFromAnotherDeviceHandler();
     });
   }
 
-  render() {
-    const pageHeader = new PageHeader();
-    pageHeader.pageLabel = 'About Recovery Keys';
-    pageHeader.showBackButton = true;
-    pageHeader.backButtonHandler = this.backButtonHandler;
-
-    MenuPage.hideAndClearNav();
-
-    MenuPage.setBodyContent(`
-    <div class="full-screen-content-container">
-    
-      ${pageHeader.render()}
-        
+  /**
+   * The questions and answers, shared by the signup page and the Account menu page.
+   *
+   * @return {string}
+   */
+  renderFaqHTML() {
+    return `
       <div class="recovery-key-faq-layout">
         <div class="recovery-key-faq-question-group">
           <div class="sui-text-secondary">What is a Recovery Key?</div>
-          <div>Your recovery key is the 12-word secret code that was given to you when you created your account.</div>
+          <div>Your Recovery Key is a 12-word secret code that is used to restore access to your account.</div>
         </div>
         <div class="recovery-key-faq-question-group">
           <div class="sui-text-secondary">Why do I need my Recovery Key?</div>
@@ -59,7 +58,24 @@ export class RecoveryKeyFaqViewModel extends AbstractViewModel {
           </div>
         </div>
       </div>
-        
+    `;
+  }
+
+  render() {
+    const pageHeader = new PageHeader();
+    pageHeader.pageLabel = 'About Recovery Keys';
+    pageHeader.showBackButton = true;
+    pageHeader.backButtonHandler = this.backButtonHandler;
+
+    MenuPage.hideAndClearNav();
+
+    MenuPage.setBodyContent(`
+    <div class="full-screen-content-container">
+
+      ${pageHeader.render()}
+
+      ${this.renderFaqHTML()}
+
     </div>
     `);
 

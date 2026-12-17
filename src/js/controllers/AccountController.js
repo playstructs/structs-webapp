@@ -19,6 +19,8 @@ import {AccountRecipientSearchResults} from "../view_models/account/AccountRecip
 import {AccountRecipientViewModel} from "../view_models/account/AccountRecipientViewModel";
 import {AccountConfirmTransfer} from "../view_models/account/AccountConfirmTransfer";
 import {AccountStartTutorialViewModel} from "../view_models/account/AccountStartTutorialViewModel";
+import {AccountRecoveryKeyFaqViewModel} from "../view_models/account/AccountRecoveryKeyFaqViewModel";
+import {AccountRecoveryKeyViewModel} from "../view_models/account/AccountRecoveryKeyViewModel";
 import {PLAYER_TYPES} from "../constants/PlayerTypes";
 
 export class AccountController extends AbstractController {
@@ -52,6 +54,16 @@ export class AccountController extends AbstractController {
 
   index() {
     const viewModel = new AccountIndexViewModel(this.gameState, this.guildAPI, this.authManager);
+    viewModel.render();
+  }
+
+  recoveryKey() {
+    const viewModel = new AccountRecoveryKeyViewModel(this.gameState);
+    viewModel.render();
+  }
+
+  recoveryKeyFaq() {
+    const viewModel = new AccountRecoveryKeyFaqViewModel();
     viewModel.render();
   }
 
