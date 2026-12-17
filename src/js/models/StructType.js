@@ -240,6 +240,17 @@ export class StructType {
       || this.type === STRUCT_TYPES.ORBITAL_SHIELD_GENERATOR
       || this.type === STRUCT_TYPES.ORE_BUNKER
       || this.type === STRUCT_TYPES.JAMMING_SATELLITE
-      || this.type === STRUCT_TYPES.COMMAND_SHIP;
+      || this.type === STRUCT_TYPES.COMMAND_SHIP
+      || this.type === STRUCT_TYPES.FRIGATE
+      || this.type === STRUCT_TYPES.BATTLESHIP
+      || this.type === STRUCT_TYPES.PURSUIT_FIGHTER
+      || this.type === STRUCT_TYPES.STEALTH_BOMBER
+      || this.type === STRUCT_TYPES.HIGH_ALTITUDE_INTERCEPTOR
+      || this.type === STRUCT_TYPES.MOBILE_ARTILLERY
+      || this.type === STRUCT_TYPES.TANK
+      || this.type === STRUCT_TYPES.SAM_LAUNCHER
+      || this.type === STRUCT_TYPES.CRUISER
+      || this.type === STRUCT_TYPES.DESTROYER
+      || this.type === STRUCT_TYPES.SUBMERSIBLE;
   }
 }
