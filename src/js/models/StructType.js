@@ -252,5 +252,6 @@ export class StructType {
       || this.type === STRUCT_TYPES.CRUISER
       || this.type === STRUCT_TYPES.DESTROYER
       || this.type === STRUCT_TYPES.SUBMERSIBLE;
+      || this.type === STRUCT_TYPES.STARFIGHTER;
   }
 }
