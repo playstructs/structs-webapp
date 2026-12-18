@@ -64,7 +64,17 @@ export class MapStructViewerComponent {
      */
     this.activeLoopStartTimeoutId = null;
 
-    this.structType =this.gameState.structTypes.getStructTypeById(structTypeId);
+    /**
+     * Whether the still is drawn in its stealth state. Kept here rather than
+     * read from the struct because a stealth animation can finish before the
+     * struct's hidden flag is updated, and nothing redraws the viewer when
+     * that flag lands.
+     *
+     * @type {boolean}
+     */
+    this.isStealthShown = false;
+
+    this.structType = this.gameState.structTypes.getStructTypeById(structTypeId);
 
     this.deploymentSpaceAnimationContainerId = `${this.idPrefix}deploymentSpaceAnimation-${this.structId}`;
     this.deploymentAirAnimationContainerId = `${this.idPrefix}deploymentAirAnimation-${this.structId}`;
@@ -150,7 +160,9 @@ export class MapStructViewerComponent {
       if (this.canPlayActiveLoop()) {
         if (this.structType.hasContinuousActiveLoopAnimation()) {
           this.cancelActiveLoopStart();
-          structStillContainer.classList.add('invisible');
+          // The still stays up until the loop is drawn over it; see
+          // handleActiveLoopShown().
+          structStillContainer.classList.remove('invisible');
           this.lottieCustomPlayer.play(ANIMATION.NAMES.ACTIVE_LOOP);
         } else if (this.activeLoopStartTimeoutId === null) {
           // Hold the still for a random time so several structs of the same
@@ -177,7 +189,12 @@ export class MapStructViewerComponent {
    */
   canPlayActiveLoop() {
     const struct = this.structManager.getStructById(this.structId);
-    return !!struct && struct.isOnline() && !this.structManager.isOreWorkHaltedByRaid(struct);
+    // Stealth only shows on the still, and the loop draws over it, so a
+    // struct drawn in stealth keeps its still.
+    return !!struct
+      && struct.isOnline()
+      && !this.structManager.isOreWorkHaltedByRaid(struct)
+      && !this.isStealthShown;
   }
 
   /**
@@ -194,8 +211,34 @@ export class MapStructViewerComponent {
       return;
     }
 
-    structStillContainer.classList.add('invisible');
+    // The still stays up until the loop is drawn over it; see
+    // handleActiveLoopShown().
     this.lottieCustomPlayer.play(ANIMATION.NAMES.ACTIVE_LOOP);
+  }
+
+  /**
+   * Hide the still once the active loop is on screen with all its frame
+   * images. Starting the loop can take a while, especially the first time,
+   * when its file and images are fetched; hiding the still any sooner leaves
+   * the tile empty for that time. The still is the bottom layer, so leaving
+   * it up under the loop until then can't be seen.
+   */
+  handleActiveLoopShown() {
+    const activeLoopAnimation = this.lottieCustomPlayer.getAnimation(ANIMATION.NAMES.ACTIVE_LOOP);
+    const structStillContainer = document.getElementById(this.structStillContainerId);
+
+    if (!activeLoopAnimation || !structStillContainer) {
+      return;
+    }
+
+    activeLoopAnimation.whenImagesLoaded().then(() => {
+      // The loop may have been stopped, or the struct gone offline or into
+      // stealth, while the images loaded. Whatever did that has already put
+      // the still in the state it needs.
+      if (activeLoopAnimation.isShown() && this.canPlayActiveLoop()) {
+        structStillContainer.classList.add('invisible');
+      }
+    });
   }
 
   /**
@@ -212,6 +255,8 @@ export class MapStructViewerComponent {
    * @param {boolean} isActive whether the struct should be rendered in a stealth-active state
    */
   setStealthActive(isActive) {
+    this.isStealthShown = isActive;
+
     const structStillContainer = document.getElementById(this.structStillContainerId);
     if (!structStillContainer) {
       return;
@@ -342,6 +387,12 @@ export class MapStructViewerComponent {
 
         pendingCount--;
         if (pendingCount === 0) {
+          // Redrawing the still only changes the stealth look of a
+          // submersible, whose hidden art is part of the image. Other units
+          // show stealth through a class on the still, which this leaves as is.
+          if (this.structType.type === STRUCT_TYPES.SUBMERSIBLE) {
+            this.isStealthShown = isHidden;
+          }
           this.updateStructStill(healthAfter, isHidden);
           if (this.showStructStillAfterAnimation) {
             this.showStructStill();
@@ -483,6 +534,7 @@ export class MapStructViewerComponent {
   renderHTML() {
     const struct = this.structManager.getStructById(this.structId);
     const isHidden = struct && struct.isHidden();
+    this.isStealthShown = !!isHidden;
     const stealthClass = isHidden && this.structType.type !== STRUCT_TYPES.SUBMERSIBLE
       ? ' struct-stealth-active'
       : '';
@@ -1184,7 +1236,7 @@ export class MapStructViewerComponent {
 
     const structTypeDirectory = this.caseConverter.convert(this.structType.type, LOWER_SNAKE_CASE);
 
-    this.lottieCustomPlayer.registerAnimation(new MapStructLottieAnimationSVG(
+    const activeLoopAnimation = new MapStructLottieAnimationSVG(
       this.gameState,
       this.structManager,
       ANIMATION.NAMES.ACTIVE_LOOP,
@@ -1198,6 +1250,9 @@ export class MapStructViewerComponent {
         autoplay: false,
         path: `/lottie/active_loop/${structTypeDirectory}/data.json`
       }
-    ));
+    );
+    activeLoopAnimation.onShowCallback = () => this.handleActiveLoopShown();
+
+    this.lottieCustomPlayer.registerAnimation(activeLoopAnimation);
   }
 }
