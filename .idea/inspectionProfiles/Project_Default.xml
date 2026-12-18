@@ -8,7 +8,6 @@
       <scope name="Open Files" level="WEAK WARNING" enabled="true">
         <GlobalSettings restrictedDuplicateScope="SAME_FILE" />
         <Languages>
-          <language minSize="100" name="Kotlin" />
           <language minSize="128" name="PHP" />
         </Languages>
       </scope>
