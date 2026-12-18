@@ -56,7 +56,15 @@ export class MapStructViewerComponent {
     this.onAnimationsComplete = null;
 
     this.showStructStillAfterAnimation = true;
-    this.structType = this.gameState.structTypes.getStructTypeById(structTypeId);
+
+    /**
+     * Pending timer that starts an intermittent active loop after its random delay, or null.
+     *
+     * @type {number|null}
+     */
+    this.activeLoopStartTimeoutId = null;
+
+    this.structType =this.gameState.structTypes.getStructTypeById(structTypeId);
 
     this.deploymentSpaceAnimationContainerId = `${this.idPrefix}deploymentSpaceAnimation-${this.structId}`;
     this.deploymentAirAnimationContainerId = `${this.idPrefix}deploymentAirAnimation-${this.structId}`;
@@ -112,6 +120,8 @@ export class MapStructViewerComponent {
   }
 
   hideStructStill() {
+    this.cancelActiveLoopStart();
+
     const structStillContainer = document.getElementById(this.structStillContainerId);
 
     if (!structStillContainer) {
@@ -135,19 +145,66 @@ export class MapStructViewerComponent {
     }
 
     if (this.structType.hasActiveLoopAnimation()) {
-
-      const struct = this.structManager.getStructById(this.structId);
       const activeLoopAnimation = this.lottieCustomPlayer.getAnimation(ANIMATION.NAMES.ACTIVE_LOOP);
 
-      if (struct && struct.isOnline() && !this.structManager.isOreWorkHaltedByRaid(struct)) {
-        structStillContainer.classList.add('invisible');
-        this.lottieCustomPlayer.play(ANIMATION.NAMES.ACTIVE_LOOP);
+      if (this.canPlayActiveLoop()) {
+        if (this.structType.hasContinuousActiveLoopAnimation()) {
+          this.cancelActiveLoopStart();
+          structStillContainer.classList.add('invisible');
+          this.lottieCustomPlayer.play(ANIMATION.NAMES.ACTIVE_LOOP);
+        } else if (this.activeLoopStartTimeoutId === null) {
+          // Hold the still for a random time so several structs of the same
+          // type don't start their loop, and so move, in step. A start that is
+          // already pending keeps its delay rather than drawing a new one.
+          activeLoopAnimation.stop();
+          structStillContainer.classList.remove('invisible');
+
+          const delay = Math.random() * ANIMATION.ACTIVE_LOOP_MAX_START_DELAY_MS;
+          this.activeLoopStartTimeoutId = setTimeout(() => this.startDelayedActiveLoop(), delay);
+        }
       } else {
+        this.cancelActiveLoopStart();
         activeLoopAnimation.stop();
         structStillContainer.classList.remove('invisible');
       }
     } else {
       structStillContainer.classList.remove('invisible');
+    }
+  }
+
+  /**
+   * @return {boolean} whether the struct is in a state that runs its active loop
+   */
+  canPlayActiveLoop() {
+    const struct = this.structManager.getStructById(this.structId);
+    return !!struct && struct.isOnline() && !this.structManager.isOreWorkHaltedByRaid(struct);
+  }
+
+  /**
+   * Swap the still for the active loop once its random delay has passed. The
+   * struct may have gone offline or been raided while waiting, so its state is
+   * checked again here.
+   */
+  startDelayedActiveLoop() {
+    this.activeLoopStartTimeoutId = null;
+
+    const structStillContainer = document.getElementById(this.structStillContainerId);
+
+    if (!structStillContainer || !this.canPlayActiveLoop()) {
+      return;
+    }
+
+    structStillContainer.classList.add('invisible');
+    this.lottieCustomPlayer.play(ANIMATION.NAMES.ACTIVE_LOOP);
+  }
+
+  /**
+   * Drop a delayed active loop start that hasn't fired yet.
+   */
+  cancelActiveLoopStart() {
+    if (this.activeLoopStartTimeoutId !== null) {
+      clearTimeout(this.activeLoopStartTimeoutId);
+      this.activeLoopStartTimeoutId = null;
     }
   }
 
@@ -496,6 +553,7 @@ export class MapStructViewerComponent {
    * the JSON, image bitmaps, rAF subscription, and DOM listeners alive.
    */
   destroy() {
+    this.cancelActiveLoopStart();
     this.lottieCustomPlayer.destroyAll();
   }
 
