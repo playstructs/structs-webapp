@@ -75,6 +75,22 @@ export class MapStructLottieAnimationSVG {
 
     this.onCompleteCallback = () => {};
 
+    /**
+     * Called each time play() makes the animation visible and starts it.
+     *
+     * @type {function(): void}
+     */
+    this.onShowCallback = () => {};
+
+    /**
+     * Settles once lottie has loaded the animation's own frame images. The SVG
+     * renderer starts drawing before they arrive, so a frame shown earlier can
+     * be missing pieces. Null until load() runs.
+     *
+     * @type {Promise<void>|null}
+     */
+    this._imagesLoaded = null;
+
     // Monotonic generation token used to disambiguate overlapping
     // configStructImages() calls. Each new config bumps the counter
     // so that in flight swaps that finish after a newer config started
@@ -206,6 +222,23 @@ export class MapStructLottieAnimationSVG {
 
     this.show();
     this.animation.play();
+    this.onShowCallback();
+  }
+
+  /**
+   * @return {boolean} whether the animation is loaded and currently visible
+   */
+  isShown() {
+    const container = this.lottieLoadOptions && this.lottieLoadOptions.container;
+    return !!this.animation && !!container && container.style.visibility === 'visible';
+  }
+
+  /**
+   * @return {Promise<void>} settles once the animation's own frame images
+   *   have loaded; at once if it was never loaded
+   */
+  whenImagesLoaded() {
+    return this._imagesLoaded || Promise.resolve();
   }
 
   stop() {
@@ -285,6 +318,18 @@ export class MapStructLottieAnimationSVG {
 
     animation.addEventListener('DOMLoaded', this.customizeLottie.bind(this, autoplayAfterCustomized));
 
+    // lottie fires loaded_images once every frame image has loaded or failed.
+    // An animation with no images never fires it, so DOMLoaded also settles
+    // the wait when the preloader has nothing left to load.
+    this._imagesLoaded = new Promise((resolve) => {
+      animation.addEventListener('loaded_images', () => resolve());
+      animation.addEventListener('DOMLoaded', () => {
+        if (!animation.imagePreloader || animation.imagePreloader.loadedImages()) {
+          resolve();
+        }
+      });
+    });
+
     animation.addEventListener('complete', () => {
       this.hide();
       this.onCompleteCallback();
@@ -304,6 +349,7 @@ export class MapStructLottieAnimationSVG {
     // fires during lottie teardown can't re-enter wrapper logic against a
     // half-destroyed instance.
     this.onCompleteCallback = () => {};
+    this.onShowCallback = () => {};
 
     if (this.animation) {
       try {

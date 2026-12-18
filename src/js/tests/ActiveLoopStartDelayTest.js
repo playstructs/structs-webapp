@@ -73,7 +73,7 @@ export class ActiveLoopStartDelayTest extends DTestSuite {
    * A viewer with just enough state for the still and active loop code.
    *
    * @param {string} type one of STRUCT_TYPES
-   * @param {{online: boolean}} struct
+   * @param {{online: boolean, hidden?: boolean}} struct
    * @return {{viewer: MapStructViewerComponent, plays: string[]}}
    */
   static givenViewer(type, struct) {
@@ -89,16 +89,74 @@ export class ActiveLoopStartDelayTest extends DTestSuite {
     viewer.structStillContainerId = 'structStill-5-1';
     viewer.structType = structType;
     viewer.activeLoopStartTimeoutId = null;
+    viewer.isStealthShown = false;
     viewer.structManager = {
-      getStructById: () => ({isOnline: () => struct.online}),
+      getStructById: () => ({isOnline: () => struct.online, isHidden: () => !!struct.hidden}),
       isOreWorkHaltedByRaid: () => false
     };
-    viewer.lottieCustomPlayer = {
-      getAnimation: () => ({stop: () => {}}),
-      play: (name) => plays.push(name)
+    // The active loop starts some time after play(): the test decides when it
+    // appears and when its frame images finish loading.
+    let resolveImages;
+    const imagesLoaded = new Promise((resolve) => { resolveImages = resolve; });
+    const loop = {
+      animationName: ANIMATION.NAMES.ACTIVE_LOOP,
+      shown: false,
+      stop: () => { loop.shown = false; },
+      onCompleteCallback: () => {},
+      onShowCallback: () => viewer.handleActiveLoopShown(),
+      isShown: () => loop.shown,
+      whenImagesLoaded: () => imagesLoaded,
+      appear: () => {
+        loop.shown = true;
+        loop.onShowCallback();
+      },
+      resolveImages: () => resolveImages()
     };
 
-    return {viewer, plays};
+    const animations = {[ANIMATION.NAMES.ACTIVE_LOOP]: loop};
+    viewer.lottieCustomPlayer = {
+      animations: [],
+      getAnimation: (name) => {
+        if (!animations[name]) {
+          animations[name] = {animationName: name, stop: () => {}, onCompleteCallback: () => {}};
+          viewer.lottieCustomPlayer.animations.push(animations[name]);
+        }
+        return animations[name];
+      },
+      play: (name) => plays.push(name)
+    };
+    // The still's art and HUD come from the struct type's images, which these
+    // tests don't need; only the stealth state and the loop matter here.
+    viewer.updateStructStill = () => {};
+    viewer.renderStructStillInnerHTML = () => '';
+    viewer.showStructStillAfterAnimation = true;
+    viewer.onAnimationsComplete = null;
+    viewer.dispatchAnimationEnd = false;
+
+    return {viewer, plays, loop};
+  }
+
+  /**
+   * Let pending promise callbacks run.
+   *
+   * @return {Promise<void>}
+   */
+  static async settle() {
+    for (let i = 0; i < 5; i++) {
+      await Promise.resolve();
+    }
+  }
+
+  /**
+   * Play one animation on the viewer through to its end, as the map does.
+   *
+   * @param {MapStructViewerComponent} viewer
+   * @param {string} animationName
+   */
+  static finishAnimation(viewer, animationName) {
+    viewer.lottieCustomPlayer.getAnimation(animationName);
+    viewer.prepareAnimationLifecycle([animationName]);
+    viewer.lottieCustomPlayer.getAnimation(animationName).onCompleteCallback();
   }
 
   intermittentLoopWaitsForItsRandomDelayTest = new DTest('intermittentLoopWaitsForItsRandomDelayTest', function() {
@@ -115,7 +173,6 @@ export class ActiveLoopStartDelayTest extends DTestSuite {
       fakes.fireTimers();
 
       this.assertArrayEquals(plays, [ANIMATION.NAMES.ACTIVE_LOOP]);
-      this.assertEquals(fakes.still.classList.contains('invisible'), true);
     });
   });
 
@@ -130,6 +187,78 @@ export class ActiveLoopStartDelayTest extends DTestSuite {
         this.assertEquals(fakes.timers.size, 0);
       });
     });
+  });
+
+  // Starting the loop takes time, especially when its file and images are
+  // fetched on the first play. Hiding the still sooner left the tile empty.
+  stillStaysUpUntilTheLoopIsDrawnTest = new DTest('stillStaysUpUntilTheLoopIsDrawnTest', async function() {
+    let still;
+    let loop;
+
+    ActiveLoopStartDelayTest.withFakes(0.5, (fakes) => {
+      const given = ActiveLoopStartDelayTest.givenViewer(STRUCT_TYPES.BATTLESHIP, {online: true});
+      still = fakes.still;
+      loop = given.loop;
+
+      given.viewer.showStructStill();
+      fakes.fireTimers();
+      this.assertEquals(still.classList.contains('invisible'), false);
+
+      loop.appear();
+    });
+
+    await ActiveLoopStartDelayTest.settle();
+    this.assertEquals(still.classList.contains('invisible'), false);
+
+    loop.resolveImages();
+    await ActiveLoopStartDelayTest.settle();
+    this.assertEquals(still.classList.contains('invisible'), true);
+  });
+
+  continuousLoopKeepsTheStillUntilTheLoopIsDrawnTest = new DTest('continuousLoopKeepsTheStillUntilTheLoopIsDrawnTest', async function() {
+    let still;
+    let loop;
+
+    ActiveLoopStartDelayTest.withFakes(0.5, (fakes) => {
+      const given = ActiveLoopStartDelayTest.givenViewer(STRUCT_TYPES.ORE_EXTRACTOR, {online: true});
+      still = fakes.still;
+      loop = given.loop;
+
+      given.viewer.showStructStill();
+      this.assertEquals(still.classList.contains('invisible'), false);
+
+      loop.appear();
+      loop.resolveImages();
+    });
+
+    await ActiveLoopStartDelayTest.settle();
+    this.assertEquals(still.classList.contains('invisible'), true);
+  });
+
+  // Going offline while the loop's images load stops the loop; the still
+  // must not be hidden when they finish.
+  loopStoppedWhileImagesLoadKeepsTheStillTest = new DTest('loopStoppedWhileImagesLoadKeepsTheStillTest', async function() {
+    let still;
+    let loop;
+
+    ActiveLoopStartDelayTest.withFakes(0.5, (fakes) => {
+      const struct = {online: true};
+      const given = ActiveLoopStartDelayTest.givenViewer(STRUCT_TYPES.TANK, struct);
+      still = fakes.still;
+      loop = given.loop;
+
+      given.viewer.showStructStill();
+      fakes.fireTimers();
+      loop.appear();
+
+      struct.online = false;
+      given.viewer.showStructStill();
+    });
+
+    loop.resolveImages();
+    await ActiveLoopStartDelayTest.settle();
+    this.assertEquals(loop.isShown(), false);
+    this.assertEquals(still.classList.contains('invisible'), false);
   });
 
   // Another animation taking over (or the viewer going away) drops the pending start.
@@ -186,6 +315,83 @@ export class ActiveLoopStartDelayTest extends DTestSuite {
 
       this.assertEquals(fakes.timers.size, 1);
       this.assertEquals(viewer.activeLoopStartTimeoutId, firstTimerId);
+    });
+  });
+
+  // Stealth only shows on the still, which the loop would cover.
+  stealthedUnitKeepsItsStillTest = new DTest('stealthedUnitKeepsItsStillTest', function() {
+    ActiveLoopStartDelayTest.withFakes(0.5, (fakes) => {
+      const {viewer, plays} = ActiveLoopStartDelayTest.givenViewer(STRUCT_TYPES.STEALTH_BOMBER, {online: true});
+
+      viewer.setStealthActive(true);
+      viewer.showStructStill();
+
+      this.assertEquals(fakes.timers.size, 0);
+      this.assertEquals(plays.length, 0);
+      this.assertEquals(fakes.still.classList.contains('invisible'), false);
+      this.assertEquals(fakes.still.classList.contains('struct-stealth-active'), true);
+    });
+  });
+
+  // The stealth animation can finish before the struct's hidden flag is
+  // updated, so the look on the still decides, not the flag.
+  stealthShownBeforeTheFlagLandsKeepsTheStillTest = new DTest('stealthShownBeforeTheFlagLandsKeepsTheStillTest', function() {
+    ActiveLoopStartDelayTest.withFakes(0.5, (fakes) => {
+      const {viewer, plays} = ActiveLoopStartDelayTest.givenViewer(STRUCT_TYPES.STEALTH_BOMBER, {online: true, hidden: false});
+
+      viewer.showStructStill();
+      viewer.setStealthActive(true);
+      fakes.fireTimers();
+
+      this.assertEquals(plays.length, 0);
+      this.assertEquals(fakes.still.classList.contains('invisible'), false);
+    });
+  });
+
+  stealthEndingBeforeTheFlagLandsStartsTheLoopTest = new DTest('stealthEndingBeforeTheFlagLandsStartsTheLoopTest', function() {
+    ActiveLoopStartDelayTest.withFakes(0.5, (fakes) => {
+      const {viewer, plays} = ActiveLoopStartDelayTest.givenViewer(STRUCT_TYPES.STEALTH_BOMBER, {online: true, hidden: true});
+
+      viewer.setStealthActive(true);
+      viewer.showStructStill();
+      viewer.setStealthActive(false);
+      viewer.showStructStill();
+      fakes.fireTimers();
+
+      this.assertArrayEquals(plays, [ANIMATION.NAMES.ACTIVE_LOOP]);
+    });
+  });
+
+  // A stealth bomber shows stealth through a class on its still, which the end
+  // of an attack leaves alone, even when the hidden flag hasn't landed yet.
+  otherAnimationEndingKeepsABombersStealthTest = new DTest('otherAnimationEndingKeepsABombersStealthTest', function() {
+    ActiveLoopStartDelayTest.withFakes(0.5, (fakes) => {
+      const {viewer, plays} = ActiveLoopStartDelayTest.givenViewer(STRUCT_TYPES.STEALTH_BOMBER, {online: true, hidden: false});
+
+      ActiveLoopStartDelayTest.finishAnimation(viewer, ANIMATION.NAMES.STEALTH.ACTIVATE);
+      ActiveLoopStartDelayTest.finishAnimation(viewer, ANIMATION.NAMES.ATTACK.PRIMARY_WEAPON);
+      fakes.fireTimers();
+
+      this.assertEquals(viewer.isStealthShown, true);
+      this.assertEquals(plays.length, 0);
+      this.assertEquals(fakes.still.classList.contains('struct-stealth-active'), true);
+    });
+  });
+
+  // A submersible's hidden art is part of its still, so the redraw at the end
+  // of an attack follows the hidden flag, and the loop with it.
+  otherAnimationEndingRedrawsASubmersibleFromItsFlagTest = new DTest('otherAnimationEndingRedrawsASubmersibleFromItsFlagTest', function() {
+    ActiveLoopStartDelayTest.withFakes(0.5, (fakes) => {
+      const {viewer, plays} = ActiveLoopStartDelayTest.givenViewer(STRUCT_TYPES.SUBMERSIBLE, {online: true, hidden: false});
+
+      ActiveLoopStartDelayTest.finishAnimation(viewer, ANIMATION.NAMES.STEALTH.ACTIVATE);
+      this.assertEquals(viewer.isStealthShown, true);
+
+      ActiveLoopStartDelayTest.finishAnimation(viewer, ANIMATION.NAMES.ATTACK.PRIMARY_WEAPON);
+      fakes.fireTimers();
+
+      this.assertEquals(viewer.isStealthShown, false);
+      this.assertArrayEquals(plays, [ANIMATION.NAMES.ACTIVE_LOOP]);
     });
   });
 }
