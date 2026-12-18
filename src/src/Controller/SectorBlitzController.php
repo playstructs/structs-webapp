@@ -14,46 +14,55 @@ use UnexpectedValueException;
 
 /**
  * The public Sector Blitz leaderboard: a page anyone can open, without an account, and the
- * cached read-only API behind it. Only fixed parameters are accepted (sector and page).
+ * cached read-only API behind it. Only fixed parameters are accepted (contest, sector and page).
+ * Without a contest, the latest one is shown; /sector-blitz/contest/{contest} links to one contest.
  */
 class SectorBlitzController extends AbstractController
 {
     private const string PLANET_ID = '2-[1-9][0-9]{0,18}';
+    private const string CONTEST_ID = '[1-9][0-9]{0,17}';
+    private const string SECTOR = '44|127|999';
 
     #[Route('/sector-blitz', name: 'app_sector_blitz', methods: ['GET'])]
-    #[Route('/sector-blitz/{sector}', name: 'app_sector_blitz_sector', requirements: ['sector' => '44|127|999'], methods: ['GET'])]
-    public function index(?string $sector = null): Response
+    #[Route('/sector-blitz/{sector}', name: 'app_sector_blitz_sector', requirements: ['sector' => self::SECTOR], methods: ['GET'])]
+    #[Route('/sector-blitz/contest/{contest}', name: 'app_sector_blitz_contest', requirements: ['contest' => self::CONTEST_ID], methods: ['GET'])]
+    #[Route('/sector-blitz/contest/{contest}/{sector}', name: 'app_sector_blitz_contest_sector',
+        requirements: ['contest' => self::CONTEST_ID, 'sector' => self::SECTOR], methods: ['GET'])]
+    public function index(SectorBlitzPublicManager $manager, ?string $sector = null, ?string $contest = null): Response
     {
         SectorBlitzPublicManager::assertEnabled();
+        if ($contest !== null && !$manager->hasContest((int) $contest)) {
+            throw $this->createNotFoundException();
+        }
 
-        return $this->render('sector_blitz/index.html.twig', ['sector' => $sector]);
+        return $this->render('sector_blitz/index.html.twig', ['sector' => $sector, 'contest' => $contest]);
     }
 
     #[Route('/api/public/sector-blitz', name: 'api_public_sector_blitz', methods: ['GET'])]
     public function summary(Request $request, SectorBlitzPublicManager $manager): Response
     {
         $query = $request->query->all();
-        P::only($query, ['sector']);
+        P::only($query, ['contest', 'sector']);
 
-        return $manager->summary($this->sector($query));
+        return $manager->summary($this->sector($query), $this->contest($query));
     }
 
     #[Route('/api/public/sector-blitz/guilds', name: 'api_public_sector_blitz_guilds', methods: ['GET'])]
     public function guilds(Request $request, SectorBlitzPublicManager $manager): Response
     {
         $query = $request->query->all();
-        P::only($query, ['sector', 'page']);
+        P::only($query, ['contest', 'sector', 'page']);
 
-        return $manager->guilds($this->sector($query), $this->pageNumber($query));
+        return $manager->guilds($this->sector($query), $this->pageNumber($query), $this->contest($query));
     }
 
     #[Route('/api/public/sector-blitz/players', name: 'api_public_sector_blitz_players', methods: ['GET'])]
     public function players(Request $request, SectorBlitzPublicManager $manager): Response
     {
         $query = $request->query->all();
-        P::only($query, ['sector', 'page']);
+        P::only($query, ['contest', 'sector', 'page']);
 
-        return $manager->players($this->sector($query), $this->pageNumber($query));
+        return $manager->players($this->sector($query), $this->pageNumber($query), $this->contest($query));
     }
 
     #[Route('/api/public/sector-blitz/battles', name: 'api_public_sector_blitz_battles', methods: ['GET'])]
@@ -109,6 +118,11 @@ class SectorBlitzController extends AbstractController
         }
 
         return $sector;
+    }
+
+    private function contest(array $query): ?int
+    {
+        return array_key_exists('contest', $query) ? P::integer($query['contest'], 'contest', 1, PHP_INT_MAX) : null;
     }
 
     private function pageNumber(array $query): int

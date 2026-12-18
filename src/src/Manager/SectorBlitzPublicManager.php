@@ -31,9 +31,6 @@ class SectorBlitzPublicManager
     public const int BATTLE_PAGE_SIZE = 5;
     public const int MAX_PAGE = 1000;
 
-    /** 14 days of 6 second blocks: how long results stay on display after a contest ends. */
-    public const int RESULTS_DISPLAY_BLOCKS = 201600;
-
     public const string PHASE_NONE = 'none';
     public const string PHASE_ACTIVE = 'active';
     public const string PHASE_RESULTS = 'results';
@@ -81,14 +78,22 @@ class SectorBlitzPublicManager
         }
     }
 
+    /** Whether a contest has started, so its results page can be shown. */
+    public function hasContest(int $contestId): bool
+    {
+        return $this->current($contestId)['contest'] !== null;
+    }
+
     /**
      * The contest, its sector standings and the overall guild ranks (for the Sector Blitz card).
      * With a sector after the contest, also that sector's podium.
+     *
+     * @param ?int $contestId one contest; by default the latest
      */
-    public function summary(?int $sector): Response
+    public function summary(?int $sector, ?int $contestId = null): Response
     {
-        return $this->respond(function () use ($sector): array {
-            $current = $this->current();
+        return $this->respond(function () use ($sector, $contestId): array {
+            $current = $this->current($contestId);
             $empty = ['phase' => $current['phase'], 'contest' => $current['contest'], 'available' => true,
                 'standings' => [], 'guilds' => [], 'podium' => null];
             if ($current['contest'] === null) {
@@ -96,7 +101,7 @@ class SectorBlitzPublicManager
             }
 
             $withPodium = $sector !== null && $current['phase'] === self::PHASE_RESULTS;
-            $slot = 'summary.' . ($withPodium ? $sector : 'all');
+            $slot = 'summary.' . $current['contest']['contest_id'] . '.' . ($withPodium ? $sector : 'all');
 
             $data = $this->cached($slot, $current['identity'], function () use ($current, $withPodium, $sector): array {
                 $cid = $current['contest']['contest_id'];
@@ -132,16 +137,16 @@ class SectorBlitzPublicManager
     }
 
     /** One page of Top Guilds: overall (ranked by sectors controlled) or for one sector. */
-    public function guilds(?int $sector, int $page): Response
+    public function guilds(?int $sector, int $page, ?int $contestId = null): Response
     {
-        return $this->respond(fn (): array => $this->leaderboard('guilds', $sector, $page,
+        return $this->respond(fn (): array => $this->leaderboard('guilds', $sector, $page, $contestId,
             fn (string $cid, array $query) => $this->influence->guildRanks($cid, $query, (string) $page)));
     }
 
     /** One page of Top Players: overall or for one sector. */
-    public function players(?int $sector, int $page): Response
+    public function players(?int $sector, int $page, ?int $contestId = null): Response
     {
-        return $this->respond(fn (): array => $this->leaderboard('players', $sector, $page,
+        return $this->respond(fn (): array => $this->leaderboard('players', $sector, $page, $contestId,
             fn (string $cid, array $query) => $this->influence->players($cid, $query, (string) $page)));
     }
 
@@ -276,14 +281,15 @@ class SectorBlitzPublicManager
     /**
      * @param callable(string, array): Response $fetch
      */
-    private function leaderboard(string $kind, ?int $sector, int $page, callable $fetch): array
+    private function leaderboard(string $kind, ?int $sector, int $page, ?int $contestId, callable $fetch): array
     {
-        $current = $this->current();
+        $current = $this->current($contestId);
         if ($current['contest'] === null) {
             return ['phase' => $current['phase'], 'available' => true, 'data' => [], 'total' => '0'];
         }
 
-        $slot = "{$kind}." . ($sector ?? 'all') . ".{$page}";
+        // Slots are per contest, so a link to a past contest never shares one with the latest.
+        $slot = "{$kind}.{$current['contest']['contest_id']}." . ($sector ?? 'all') . ".{$page}";
 
         return $this->cached($slot, $current['identity'], function () use ($current, $sector, $fetch): array {
             $query = ['limit' => (string) self::PAGE_SIZE, 'include_total' => '1', 'scored_only' => '1'];
@@ -298,18 +304,21 @@ class SectorBlitzPublicManager
     }
 
     /**
-     * The contest on display, from a cache refreshed about once a block.
+     * The contest on display, from a cache refreshed about once a block: the latest one, or the
+     * one asked for (none until it has started).
      *
      * @return array{phase: string, contest: ?array, identity: string}
      */
-    private function current(): array
+    private function current(?int $contestId = null): array
     {
-        $item = $this->sectorBlitzCache->getItem('current');
+        $item = $this->sectorBlitzCache->getItem($contestId === null ? 'current' : "current.{$contestId}");
         if ($item->isHit() && is_array($item->get())) {
             return $item->get();
         }
 
-        $row = $this->db->fetchAssociative(SectorBlitzPublicQuery::CURRENT_CONTEST, ['results' => self::RESULTS_DISPLAY_BLOCKS]);
+        $row = $contestId === null
+            ? $this->db->fetchAssociative(SectorBlitzPublicQuery::CURRENT_CONTEST)
+            : $this->db->fetchAssociative(SectorBlitzPublicQuery::CONTEST, ['contest_id' => $contestId]);
         if ($row === false) {
             $current = ['phase' => self::PHASE_NONE, 'contest' => null, 'identity' => 'none'];
         } else {

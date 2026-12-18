@@ -5,21 +5,31 @@ namespace App\Query;
 /** Fixed SQL for the public Sector Blitz leaderboard; request values are always bound parameters. */
 final class SectorBlitzPublicQuery
 {
-    /**
-     * The contest the public page shows: the latest running contest, otherwise the contest whose
-     * results are still on display (:results blocks after its end), with its published build.
-     */
-    public const CURRENT_CONTEST = <<<'SQL'
+    /** A contest with its published build, as the public page reads it. */
+    private const CONTEST_SELECT = <<<'SQL'
 SELECT c.contest_id::text, c.chain_id, c.start_height::text, c.end_height::text, cb.height::text AS height,
  b.build_id::text, b.projected_height::text, b.state
 FROM structs.influence_contest c
 JOIN structs.current_block cb ON cb.chain=c.chain_id
 LEFT JOIN structs.influence_published_build pub ON pub.contest_id=c.contest_id
 LEFT JOIN structs.influence_projection_build b ON b.build_id=pub.build_id
-WHERE cb.height>=c.start_height AND cb.height<c.end_height+CAST(:results AS bigint)
+
+SQL;
+
+    /**
+     * The contest the public page shows: the latest running contest, otherwise the contest that
+     * ended most recently (its results stay on display until the next one starts).
+     */
+    public const CURRENT_CONTEST = self::CONTEST_SELECT . <<<'SQL'
+WHERE cb.height>=c.start_height
 ORDER BY (cb.height<c.end_height) DESC,
  CASE WHEN cb.height<c.end_height THEN c.start_height ELSE c.end_height END DESC, c.contest_id DESC
 LIMIT 1
+SQL;
+
+    /** One contest, for a link to its results; none until it has started. */
+    public const CONTEST = self::CONTEST_SELECT . <<<'SQL'
+WHERE c.contest_id=CAST(:contest_id AS bigint) AND cb.height>=c.start_height
 SQL;
 
     /**

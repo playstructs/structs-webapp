@@ -32,7 +32,8 @@ class PublicPagination extends Pagination {
 }
 
 /**
- * The public Sector Blitz leaderboard (/sector-blitz and /sector-blitz/{sector}).
+ * The public Sector Blitz leaderboard (/sector-blitz and /sector-blitz/{sector}), for the latest
+ * contest or, under /sector-blitz/contest/{contest}, for one contest.
  *
  * Anyone can open it, so it only reads the cached public API, and it refreshes itself at a
  * random point 30-60 seconds after each load so viewers don't all ask at once. It stops
@@ -48,6 +49,7 @@ export class PublicLeaderboardPage {
     this.root = root;
     this.api = api;
     this.sector = root.dataset.sector ? Number(root.dataset.sector) : null;
+    this.contest = root.dataset.contest || null;
     this.homeUrl = root.dataset.homeUrl || '/sector-blitz';
     this.playUrl = root.dataset.playUrl || '/';
 
@@ -134,9 +136,9 @@ export class PublicLeaderboardPage {
 
     const isMain = this.sector === null;
     const results = await Promise.allSettled([
-      this.api.getSummary(this.sector),
-      this.api.getGuilds(this.sector, this.pages.guilds),
-      this.api.getPlayers(this.sector, this.pages.players),
+      this.api.getSummary(this.sector, this.contest),
+      this.api.getGuilds(this.sector, this.pages.guilds, this.contest),
+      this.api.getPlayers(this.sector, this.pages.players, this.contest),
       isMain ? this.api.getBattles(this.pages.battles) : Promise.resolve(null),
     ]);
 
