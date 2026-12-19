@@ -28,12 +28,11 @@ class SectorBlitzController extends AbstractController
     #[Route('/sector-blitz/contest/{contest}', name: 'app_sector_blitz_contest', requirements: ['contest' => self::CONTEST_ID], methods: ['GET'])]
     #[Route('/sector-blitz/contest/{contest}/{sector}', name: 'app_sector_blitz_contest_sector',
         requirements: ['contest' => self::CONTEST_ID, 'sector' => self::SECTOR], methods: ['GET'])]
-    public function index(SectorBlitzPublicManager $manager, ?string $sector = null, ?string $contest = null): Response
+    public function index(?string $sector = null, ?string $contest = null): Response
     {
+        // No database work here: the page shell always renders, and the cached API says whether
+        // the contest exists (an unknown or unstarted one shows as no contest).
         SectorBlitzPublicManager::assertEnabled();
-        if ($contest !== null && !$manager->hasContest((int) $contest)) {
-            throw $this->createNotFoundException();
-        }
 
         return $this->render('sector_blitz/index.html.twig', ['sector' => $sector, 'contest' => $contest]);
     }

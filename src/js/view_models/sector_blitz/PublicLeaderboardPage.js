@@ -168,7 +168,7 @@ export class PublicLeaderboardPage {
    */
   render(summary, guilds, players, battles) {
     this.paginations = [];
-    // Before a contest starts and once its results stop showing, there is nothing to list.
+    // Before the first contest starts (or for a link to a contest that hasn't), there is nothing to list.
     const phase = summary?.phase ?? null;
     const sections = this.sector === null
       ? [

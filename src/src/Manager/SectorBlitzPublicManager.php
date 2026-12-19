@@ -78,12 +78,6 @@ class SectorBlitzPublicManager
         }
     }
 
-    /** Whether a contest has started, so its results page can be shown. */
-    public function hasContest(int $contestId): bool
-    {
-        return $this->current($contestId)['contest'] !== null;
-    }
-
     /**
      * The contest, its sector standings and the overall guild ranks (for the Sector Blitz card).
      * With a sector after the contest, also that sector's podium.
@@ -304,26 +298,40 @@ class SectorBlitzPublicManager
     }
 
     /**
-     * The contest on display, from a cache refreshed about once a block: the latest one, or the
-     * one asked for (none until it has started).
+     * The contest on display: the latest one, or the one asked for (none until it has started).
+     * Every started contest is read at once and cached for about a block, so asking for any
+     * contest id, real or not, adds no database work.
      *
      * @return array{phase: string, contest: ?array, identity: string}
      */
     private function current(?int $contestId = null): array
     {
-        $item = $this->sectorBlitzCache->getItem($contestId === null ? 'current' : "current.{$contestId}");
+        $none = ['phase' => self::PHASE_NONE, 'contest' => null, 'identity' => 'none'];
+        $contests = $this->contests();
+        if ($contestId === null) {
+            return reset($contests) ?: $none;
+        }
+
+        return $contests['c' . $contestId] ?? $none;
+    }
+
+    /**
+     * Every started contest, keyed by contest id, the latest first.
+     *
+     * @return array<string, array{phase: string, contest: array, identity: string}>
+     */
+    private function contests(): array
+    {
+        $item = $this->sectorBlitzCache->getItem('contests');
         if ($item->isHit() && is_array($item->get())) {
             return $item->get();
         }
 
-        $row = $contestId === null
-            ? $this->db->fetchAssociative(SectorBlitzPublicQuery::CURRENT_CONTEST)
-            : $this->db->fetchAssociative(SectorBlitzPublicQuery::CONTEST, ['contest_id' => $contestId]);
-        if ($row === false) {
-            $current = ['phase' => self::PHASE_NONE, 'contest' => null, 'identity' => 'none'];
-        } else {
+        $contests = [];
+        foreach ($this->db->fetchAllAssociative(SectorBlitzPublicQuery::STARTED_CONTESTS) as $row) {
             $phase = (int) $row['height'] < (int) $row['end_height'] ? self::PHASE_ACTIVE : self::PHASE_RESULTS;
-            $current = [
+            // A string key keeps the order: PHP would renumber integer keys on some array operations.
+            $contests['c' . $row['contest_id']] = [
                 'phase' => $phase,
                 'contest' => [
                     'contest_id' => $row['contest_id'],
@@ -337,10 +345,10 @@ class SectorBlitzPublicManager
             ];
         }
 
-        $item->set($current)->expiresAfter(self::CURRENT_TTL);
+        $item->set($contests)->expiresAfter(self::CURRENT_TTL);
         $this->sectorBlitzCache->save($item);
 
-        return $current;
+        return $contests;
     }
 
     /**
