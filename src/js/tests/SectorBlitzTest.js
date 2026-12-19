@@ -6,6 +6,8 @@ import {SectorBlitzDialogueSequence} from "../view_models/components/sequences/S
 import {RaidTarget} from "../util/RaidTarget";
 import {ScanViewModel} from "../view_models/fleet/ScanViewModel";
 import {GuildAPI} from "../api/GuildAPI";
+import {PublicSectorBlitzAPI} from "../api/PublicSectorBlitzAPI";
+import {PublicLeaderboardPage} from "../view_models/sector_blitz/PublicLeaderboardPage";
 import {SectorBlitzHTML} from "../view_models/sector_blitz/SectorBlitzHTML";
 
 /**
@@ -19,6 +21,12 @@ class TestSectorBlitzManager extends SectorBlitzManager {
   isEnabled() { return true; }
   isSignedIn() { return true; }
   restartLiveUpdates() {}
+}
+
+// Exercise the public page without a browser URL or a refresh timer.
+class TestPublicLeaderboardPage extends PublicLeaderboardPage {
+  readPages() { return {guilds: 1, players: 2, battles: 1}; }
+  scheduleRefresh() {}
 }
 
 const contest = (id, start, end) => ({contest_id: `${id}`, start_height: `${start}`, end_height: `${end}`, source_height: '0'});
@@ -129,6 +137,48 @@ export class SectorBlitzTest extends DTestSuite {
       {target: {planet_id: null, under_attack: false}, expected: 'View'},
     ];
   });
+
+  publicContestLinkTest = new DTest('publicContestLinkTest', async function() {
+    const api = new PublicSectorBlitzAPI();
+    const requests = {};
+    api.get = async (path, params) => {
+      requests[path] = params;
+      return path === '' ? {phase: 'results', available: true} : {data: []};
+    };
+    const root = {dataset: {contest: '42', sector: '127', homeUrl: '/sector-blitz/contest/42'}};
+    await new TestPublicLeaderboardPage(root, api).load();
+    for (const path of ['', '/guilds', '/players']) {
+      this.assertEquals(requests[path].contest, '42');
+      this.assertEquals(requests[path].sector, 127);
+    }
+    this.assertEquals(requests['/players'].page, 2);
+    this.assertEquals(root.innerHTML.includes('href="/sector-blitz/contest/42"'), true);
+  });
+
+  publicBattlesTest = new DTest('publicBattlesTest', function({summary, visible}) {
+    const root = {dataset: {contest: '42'}};
+    new TestPublicLeaderboardPage(root).render(summary, null, null, {phase: 'active', data: []});
+    this.assertEquals(root.innerHTML.includes('Current Battles'), visible);
+  }, () => [
+    {summary: {phase: 'active'}, visible: true},
+    {summary: {phase: 'results'}, visible: false},
+    {summary: {phase: 'none'}, visible: false},
+    {summary: null, visible: false},
+  ]);
+
+  publicResultsAvailabilityTest = new DTest('publicResultsAvailabilityTest', function({sector, empty}) {
+    const root = {dataset: {contest: '42', sector}};
+    const page = new TestPublicLeaderboardPage(root);
+    for (const available of [false, true]) {
+      const list = {available, data: []};
+      page.render({phase: 'results', available}, list, list, null);
+      this.assertEquals(root.innerHTML.includes(empty), available);
+      this.assertEquals((root.innerHTML.match(/unavailable/gi) ?? []).length, available ? 0 : 3);
+    }
+  }, () => [
+    {sector: '', empty: 'No Winner'},
+    {sector: '44', empty: 'No Activity in Sector'},
+  ]);
 
   publicGuildRowTest = new DTest('publicGuildRowTest', function(params) {
     const html = SectorBlitzHTML.publicGuildRowHTML({

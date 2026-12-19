@@ -23,12 +23,13 @@ class SectorBlitzController extends AbstractController
     private const string CONTEST_ID = '[1-9][0-9]{0,17}';
     private const string SECTOR = '44|127|999';
 
+    // Symfony supplies null for absent arguments. PHP defaults would also make URL segments optional.
     #[Route('/sector-blitz', name: 'app_sector_blitz', methods: ['GET'])]
     #[Route('/sector-blitz/{sector}', name: 'app_sector_blitz_sector', requirements: ['sector' => self::SECTOR], methods: ['GET'])]
     #[Route('/sector-blitz/contest/{contest}', name: 'app_sector_blitz_contest', requirements: ['contest' => self::CONTEST_ID], methods: ['GET'])]
     #[Route('/sector-blitz/contest/{contest}/{sector}', name: 'app_sector_blitz_contest_sector',
         requirements: ['contest' => self::CONTEST_ID, 'sector' => self::SECTOR], methods: ['GET'])]
-    public function index(?string $sector = null, ?string $contest = null): Response
+    public function index(?string $sector, ?string $contest): Response
     {
         // No database work here: the page shell always renders, and the cached API says whether
         // the contest exists (an unknown or unstarted one shows as no contest).

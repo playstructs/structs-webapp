@@ -173,8 +173,8 @@ export class PublicLeaderboardPage {
     const sections = this.sector === null
       ? [
         this.renderTopRowHTML(summary),
-        // The event is over once its results show, so there are no battles to follow.
-        phase === PHASES.RESULTS ? '' : this.renderBattlesHTML(battles),
+        // The battles endpoint always returns the live contest's raids.
+        phase === PHASES.ACTIVE ? this.renderBattlesHTML(battles) : '',
         this.renderGuildsHTML(guilds, phase),
         this.renderPlayersHTML(players, phase),
       ]
@@ -259,7 +259,7 @@ export class PublicLeaderboardPage {
     const overall = summary?.guilds ?? [];
 
     let bodyHTML;
-    if (!summary) {
+    if (!summary || summary.available === false) {
       bodyHTML = SectorBlitzHTML.emptyHTML('Sector data is currently unavailable.');
     } else if (isResults) {
       bodyHTML = SectorBlitzHTML.resultsHTML(standings, overall, link);
@@ -288,15 +288,17 @@ export class PublicLeaderboardPage {
    * @return {string}
    */
   renderSectorCardHTML(summary) {
-    if (summary?.phase === PHASES.RESULTS) {
+    if (!summary || summary.available === false) {
+      return this.listCardHTML(SectorBlitzFormat.sectorLabel(this.sector),
+        SectorBlitzHTML.emptyHTML('Sector data is currently unavailable.'));
+    }
+    if (summary.phase === PHASES.RESULTS) {
       return SectorBlitzHTML.sectorResultsCardHTML(this.sector, summary.podium?.guilds ?? [], summary.podium?.players ?? []);
     }
 
-    const overall = summary?.guilds ?? [];
+    const overall = summary.guilds ?? [];
     const label = sectorId => `<span class="sui-text-header">${SectorBlitzFormat.sectorLabel(sectorId)}</span>`;
-    const bodyHTML = summary
-      ? `${SectorBlitzHTML.sectorsHTML(summary.standings ?? [], overall, label, [this.sector])}${SectorBlitzHTML.legendHTML(overall)}`
-      : SectorBlitzHTML.emptyHTML('Sector data is currently unavailable.');
+    const bodyHTML = `${SectorBlitzHTML.sectorsHTML(summary.standings ?? [], overall, label, [this.sector])}${SectorBlitzHTML.legendHTML(overall)}`;
 
     return `
       <div class="sui-data-card sector-blitz-fleet-card">
@@ -342,7 +344,7 @@ export class PublicLeaderboardPage {
    * @return {string}
    */
   rowsHTML(list, response, pageSize, rowFn, emptyMessage) {
-    if (!response) {
+    if (!response || response.available === false) {
       return SectorBlitzHTML.emptyHTML('Currently unavailable');
     }
     const rows = response.data ?? [];
