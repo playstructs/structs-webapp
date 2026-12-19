@@ -35,7 +35,8 @@
                                 id="public-leaderboard"
                                 class="sui-page-body-screen-content"
                                 data-sector="{{ sector ?? '' }}"
-                                data-home-url="{{ path('app_sector_blitz') }}"
+                                data-contest="{{ contest ?? '' }}"
+                                data-home-url="{{ contest ? path('app_sector_blitz_contest', {contest: contest}) : path('app_sector_blitz') }}"
                                 data-play-url="{{ path('app_game') }}"
                             >
                                 <div class="public-leaderboard-loading">

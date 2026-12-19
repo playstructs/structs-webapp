@@ -2,6 +2,7 @@
 
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
+use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 
 class ApiRoutingTest extends KernelTestCase
 {
@@ -124,6 +125,20 @@ class ApiRoutingTest extends KernelTestCase
         $router->getContext()->setMethod('GET');
         $this->expectException(MethodNotAllowedException::class);
         $router->match('/api/onboarding/events');
+    }
+
+    public function testSectorBlitzContestLinksRequireAnId(): void
+    {
+        $router = $this->router();
+        $this->assertSame('app_sector_blitz', $router->match('/sector-blitz')['_route']);
+        $this->assertSame('app_sector_blitz_sector', $router->match('/sector-blitz/44')['_route']);
+        $this->assertSame('42', $router->match('/sector-blitz/contest/42')['contest']);
+        $match = $router->match('/sector-blitz/contest/42/127');
+        $this->assertSame('42', $match['contest']);
+        $this->assertSame('127', $match['sector']);
+
+        $this->expectException(ResourceNotFoundException::class);
+        $router->match('/sector-blitz/contest');
     }
 
     public function testInfluenceIsReadOnlyAndProtected(): void

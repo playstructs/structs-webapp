@@ -39,28 +39,31 @@ export class PublicSectorBlitzAPI {
    * also that sector's podium.
    *
    * @param {number|null} sector
+   * @param {string|null} contest one contest; by default the latest
    * @return {Promise<{phase: string, contest: ?object, available: boolean, standings: object[], guilds: object[], podium: ?object}>}
    */
-  getSummary(sector = null) {
-    return this.get('', {sector});
+  getSummary(sector = null, contest = null) {
+    return this.get('', {contest, sector});
   }
 
   /**
    * @param {number|null} sector
    * @param {number} page
+   * @param {string|null} contest one contest; by default the latest
    * @return {Promise<{data: object[], total: string}>}
    */
-  getGuilds(sector = null, page = 1) {
-    return this.get('/guilds', {sector, page});
+  getGuilds(sector = null, page = 1, contest = null) {
+    return this.get('/guilds', {contest, sector, page});
   }
 
   /**
    * @param {number|null} sector
    * @param {number} page
+   * @param {string|null} contest one contest; by default the latest
    * @return {Promise<{data: object[], total: string}>}
    */
-  getPlayers(sector = null, page = 1) {
-    return this.get('/players', {sector, page});
+  getPlayers(sector = null, page = 1, contest = null) {
+    return this.get('/players', {contest, sector, page});
   }
 
   /**
