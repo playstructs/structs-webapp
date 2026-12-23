@@ -76,7 +76,9 @@ class WorkManager
      * progress_reset reports whether the last solved day went without a payout.
      * So does a rig that replaced another, which takes over its solved day but
      * none of its progress, so both progress_reset and run_complete are only
-     * reported for the rig that did the work.
+     * reported for the rig that did the work. A rig that stood before that day
+     * ended is taken for the one, by when it was recorded or, since a replayed
+     * history records it late, by the block of anything reported about it.
      *
      * @throws Exception
      */
@@ -88,7 +90,23 @@ class WorkManager
                    p.required, p.progress, p.solved_today, p.next_step, p.online,
                    p.activation_blocker, p.submission_blocker, p.deadline::text AS deadline, p.work::text AS work,
                    s.struct_id IS NOT NULL AND p.has_solved AND p.day > p.solved_day + 1
-                   AND st.created_at < to_timestamp(((p.solved_day + 1) * p.deadline / (p.day + 1))::double precision)
+                   AND (
+                       st.created_at < to_timestamp(((p.solved_day + 1) * p.deadline / (p.day + 1))::double precision)
+                       OR EXISTS (
+                           SELECT
+                           FROM structs.planet_activity a
+                           WHERE a.planet_id = st.location_id
+                             AND a.detail->>'struct_id' = st.id
+                             AND a.block_height < (
+                                 SELECT l.block_height
+                                 FROM structs.ledger l
+                                 WHERE l.time >= to_timestamp(((p.solved_day + 1) * p.deadline / (p.day + 1))::double precision)
+                                   AND l.block_height > 0
+                                 ORDER BY l.time ASC
+                                 LIMIT 1
+                             )
+                       )
+                   )
                    AND NOT EXISTS (
                        SELECT
                        FROM structs.asset_owner o

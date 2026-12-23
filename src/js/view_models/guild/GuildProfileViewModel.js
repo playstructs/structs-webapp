@@ -2,6 +2,8 @@ import {MenuPage} from "../../framework/MenuPage";
 import {AbstractViewModel} from "../../framework/AbstractViewModel";
 import {GenericResourceComponent} from "../components/GenericResourceComponent";
 import {NumberFormatter} from "../../util/NumberFormatter";
+import {exactAlphaAmount} from "../../util/ReactorIntent";
+import {alphaDecimal} from "../../util/ReactorState";
 
 export class GuildProfileViewModel extends AbstractViewModel {
 
@@ -59,6 +61,14 @@ export class GuildProfileViewModel extends AbstractViewModel {
         await navigator.clipboard.writeText(this.guild.id);
       }
     }.bind(this));
+  }
+
+  /**
+   * @return {string} the exact amount in Alpha, as the Reactor page shows it
+   */
+  guildMinimumDisplay() {
+    const minimum = this.guild.join_infusion_minimum_p;
+    return minimum === null ? '' : alphaDecimal(exactAlphaAmount(minimum));
   }
 
   renderJoinWarningHTML() {
@@ -210,7 +220,7 @@ export class GuildProfileViewModel extends AbstractViewModel {
                       this.guildMinimumId,
                       'sui-icon-alpha-matter',
                       'Minimum alpha required to join guild',
-                      this.numberFormatter.format(this.guild.join_infusion_minimum)
+                      this.guildMinimumDisplay()
                     )
                   }
                 </div>

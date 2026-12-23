@@ -51,15 +51,15 @@ export class NewPlanetListener extends AbstractGrassListener {
         this.structManager.readStructs(playerId)
       ]).then(([planet, fleet, structs]) => {
 
-        // Filter fleet structs to prevent abandoned planetary
-        // structs from rendering as destroyed on the new planet.
-        const fleetStructs = structs.filter(struct => struct.location_type === 'fleet');
-
         this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setPlanet(planet);
         this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setPlanetShieldHealth(this.gameState.currentBlockHeight);
         this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setFleet(fleet);
         this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].player.fleet_id = fleet.id;
-        this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setStructs(fleetStructs);
+        // Leave out abandoned planetary structs, which would otherwise render as
+        // destroyed on the new planet.
+        this.structManager.setStructs(PLAYER_TYPES.PLAYER, structs, struct =>
+          struct.location_type === 'fleet' || struct.location_id === messageData.planet_id
+        );
 
         this.mapManager.configureAlphaBaseMap();
         this.gameState.alphaBaseMap.render();

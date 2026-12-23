@@ -1,3 +1,4 @@
+import {GuildProfileViewModel} from '../../src/js/view_models/guild/GuildProfileViewModel';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {setTimeout as pause} from 'node:timers/promises';
@@ -336,6 +337,8 @@ async function main() {
   Object.assign(display.infusion,{fuel_p:'1500000',defusing_p:'1234567890',join_infusion_minimum_p:null});
   assert.equal(display.alphaDisplay('fuel_p'),'1.5');assert.equal(display.alphaDisplay('defusing_p'),'1234.56789');
   assert.equal(display.alphaDisplay('join_infusion_minimum_p'),'');
+  const profile=join_infusion_minimum_p=>GuildProfileViewModel.prototype.guildMinimumDisplay.call({guild:{join_infusion_minimum_p}});
+  assert.deepEqual([profile('1500000'),profile('0'),profile(null)],['1.5','0',''],'The guild page shows the same exact minimum');
   console.log('Reactor controls passed: exact native preview context, per-position rounding/health, vault limits, real Alpha/queue/view signing flow, whole-group committed correlation, rejection, unknown/reload, missed notifications, delayed indexing and navigation cleanup. No chain broadcast.');
 }
 main().then(()=>{process.exitCode=0;},error=>{console.error(error);process.exitCode=1;});

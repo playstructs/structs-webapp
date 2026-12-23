@@ -53,9 +53,14 @@ export function workSubmissionCommit(tx, state, registry) {
   return exactQueryHeight(tx.response.height);
 }
 
+/**
+ * An attempt can wait long after it is queued, and be refused without being sent.
+ *
+ * @return {bigint} the last block it is known to have been tried at
+ */
 export function workAttemptHeight(tx) {
   let height=0n;
-  for (const value of [tx.enqueuedAtBlock,tx.submission?.observedHeight,tx.response?.height]) {
+  for (const value of [tx.enqueuedAtBlock,tx.submission?.observedHeight,tx.response?.height,tx.refusedAtBlock]) {
     if (value == null || value === 0) continue;
     const candidate=BigInt(exactQueryHeight(value));
     if (candidate > height) height=candidate;

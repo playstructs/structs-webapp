@@ -10,7 +10,7 @@ import {TASK_MANAGER_STATUS} from '../../src/js/constants/TaskManagerStatus';
 import {TX_STATUS} from '../../src/js/models/SigningTransaction';
 import {CHAIN} from '../../src/js/constants/ChainConstants';
 import {signedSubmission} from '../../src/js/util/SignedSubmission';
-import {workMessageIdentity, workSubmissionMatches, workSubmissionCommit} from '../../src/js/util/WorkSubmission';
+import {workMessageIdentity, workSubmissionMatches, workSubmissionCommit, workAttemptHeight} from '../../src/js/util/WorkSubmission';
 import {workProof} from '../../src/js/util/WorkDifficulty';
 import {TEST_MNEMONIC} from './helpers';
 
@@ -124,12 +124,55 @@ async function retryTests() {
   // The proof outlives a reload, and is sent without hashing for it again.
   f.control.code=0;f.control.found=true;
   const reload=f.create();reload.signing.queue.loadPersistedState();
-  await offer(reload.tasks,height+5);
+  await offer(reload.tasks,height+8);
   const settled=reload.signing.queue.findWorkSubmission(work);
   assert.equal(settled.status,TX_STATUS.SUCCEEDED);assert.equal(settled.intent.payload.nonce,work.result_nonce);
   assert.equal(f.control.signed,4);assert.equal(f.control.workers.length,0);
   assert.equal(Object.keys(reload.tasks.processes).length,0,'An accepted proof ends its work');
   reload.tasks.closeSession();await tick();
+
+  // Reloading at the height of a refusal asks for newer work on the next block,
+  // and still sits out the wait those refusals had earned.
+  const refused=fixture(),kept=candidate(refused);refused.control.code=7;
+  refused.tasks.submitCompletedProof(kept);await refused.signing.queue.transactOnBlock();await tick();
+  const again=async(tasks,block,rules=block)=>{
+    refused.game.currentBlockHeight=block;tasks.spawn(state('BUILD',height-10,rules));tasks.retryCompletedProofs();
+    await tasks.signingClientManager.queue.transactOnBlock();await tick();
+  };
+  await again(refused.tasks,height+2);assert.equal(refused.control.signed,2);
+  refused.tasks.closeSession();await tick();
+  const reopened=refused.create();reopened.signing.queue.loadPersistedState();
+  assert.equal(reopened.tasks.proofRetryNeeded,false);
+  await again(reopened.tasks,height+2);
+  assert.equal(Object.keys(reopened.tasks.processes).length,0,'The same snapshot cannot retry it');
+  assert.equal(reopened.tasks.proofRetryNeeded,true,'So a newer one is asked for on the next block');
+  assert.equal(reopened.tasks.workHeightFloor,BigInt(height+3));
+  await again(reopened.tasks,height+3);assert.equal(refused.control.signed,2,'A reload does not skip the wait');
+  await again(reopened.tasks,height+4);assert.equal(refused.control.signed,3);
+  await again(reopened.tasks,height+7);assert.equal(refused.control.signed,3,'Nor does it start the count over');
+  await again(reopened.tasks,height+8);assert.equal(refused.control.signed,4);
+  reopened.tasks.closeSession();await tick();
+
+  // A proof can wait in the queue, then fail before it is ever sent.
+  const unsent=fixture(),waited=candidate(unsent);
+  const prepare=unsent.signing.queue.submission.prepare;
+  unsent.signing.queue.submission.prepare=async()=>{throw new Error('Simulation refused');};
+  unsent.tasks.submitCompletedProof(waited);unsent.game.currentBlockHeight=height+30;
+  await unsent.signing.queue.transactOnBlock();await tick();
+  const failed=unsent.signing.queue.findWorkSubmission(waited);
+  assert.equal(failed.status,TX_STATUS.DROPPED);assert.equal(failed.enqueuedAtBlock,height);
+  assert.equal(failed.submission,null);assert.equal(failed.response,null);
+  assert.equal(workAttemptHeight(failed),BigInt(height+30));
+  assert.equal(unsent.tasks.workHeightFloor,BigInt(height+31));
+  unsent.signing.queue.submission.prepare=prepare;
+  const reloaded=unsent.create();reloaded.signing.queue.loadPersistedState();
+  assert.equal(workAttemptHeight(reloaded.signing.queue.findWorkSubmission(waited)),BigInt(height+30),'The refusal height is saved');
+  unsent.tasks.spawn(state('BUILD',height-10,height+1));unsent.tasks.retryCompletedProofs();
+  assert.equal(unsent.signing.queue.immediateQueue.length,0,'Rules from before the refusal cannot retry it');
+  unsent.game.currentBlockHeight=height+31;
+  unsent.tasks.spawn(state('BUILD',height-10,height+31));unsent.tasks.retryCompletedProofs();
+  assert.equal(unsent.signing.queue.immediateQueue.length,1);
+  unsent.tasks.closeSession();reloaded.tasks.closeSession();await tick();
 
   // A stronger shield can leave a finished proof short of the bar.
   const raised=fixture(),short=candidate(raised);

@@ -253,7 +253,15 @@ export class SigningQueueManager {
    * @return {SigningTransaction|null} a submission of this work, preferring one that succeeded
    */
   findWorkSubmission(state) {
-    return this.#findIntent(tx => workSubmissionMatches(tx, state, this.registry), true);
+    return this.findWorkSubmissions(state)[0] ?? null;
+  }
+
+  /**
+   * @param {object} state
+   * @return {SigningTransaction[]} every saved submission of this work, any that succeeded first, then the latest
+   */
+  findWorkSubmissions(state) {
+    return this.#findIntents(tx => workSubmissionMatches(tx, state, this.registry), true);
   }
 
   /**
@@ -267,10 +275,18 @@ export class SigningQueueManager {
 
   /**
    * @param {function(SigningTransaction): boolean} matches
-   * @param {boolean} successFirst
    * @return {SigningTransaction|null}
    */
-  #findIntent(matches, successFirst = false) {
+  #findIntent(matches) {
+    return this.#findIntents(matches)[0] ?? null;
+  }
+
+  /**
+   * @param {function(SigningTransaction): boolean} matches
+   * @param {boolean} successFirst
+   * @return {SigningTransaction[]}
+   */
+  #findIntents(matches, successFirst = false) {
     this.loadPersistedState();
     if (this.recoveryError) throw new Error('Saved signing evidence requires recovery');
     this.#bindScope();
@@ -290,7 +306,7 @@ export class SigningQueueManager {
         || Number(a.isTerminal()) - Number(b.isTerminal())
         || b.createdAt - a.createdAt
         || b.id.localeCompare(a.id)
-      )[0] ?? null;
+      );
   }
 
   /**
@@ -872,6 +888,8 @@ export class SigningQueueManager {
     tx.response = response ? savedResponse : null;
     tx.status = response?.stage === 'committed' && response.code === 0 ? TX_STATUS.SUCCEEDED : TX_STATUS.DROPPED;
     tx.error = error;
+    // A transaction that made it into a block has that height instead.
+    tx.refusedAtBlock = response?.stage === 'committed' ? null : this.gameState.currentBlockHeight;
     if (!tx.error && tx.status !== TX_STATUS.SUCCEEDED) {
       tx.error = response?.stage === 'expired'
         ? 'Transaction expired without execution'

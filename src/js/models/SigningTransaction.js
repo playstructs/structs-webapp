@@ -50,6 +50,7 @@ const PERSISTED_FIELDS = [
   'createdAt',
   'enqueuedAtBlock',
   'broadcastAtBlock',
+  'refusedAtBlock',
   'attempts',
   'retryLimit',
   'response',
@@ -92,6 +93,8 @@ export class SigningTransaction {
     this.enqueuedAtBlock = fields.enqueuedAtBlock;
     /** @type {number|null} */
     this.broadcastAtBlock = fields.broadcastAtBlock;
+    /** @type {number|null} The block it was refused at without being included in one. */
+    this.refusedAtBlock = fields.refusedAtBlock ?? null;
     /** @type {number} */
     this.attempts = fields.attempts;
     /** @type {number} Legacy saved field; signed submissions never auto-retry. */
@@ -305,6 +308,7 @@ export class SigningTransaction {
       createdAt: obj.createdAt,
       enqueuedAtBlock: typeof obj.enqueuedAtBlock === 'number' ? obj.enqueuedAtBlock : null,
       broadcastAtBlock: typeof obj.broadcastAtBlock === 'number' ? obj.broadcastAtBlock : null,
+      refusedAtBlock: typeof obj.refusedAtBlock === 'number' ? obj.refusedAtBlock : null,
       attempts: typeof obj.attempts === 'number' ? obj.attempts : 0,
       retryLimit: typeof obj.retryLimit === 'number' ? obj.retryLimit : 0,
       response: obj.response ?? null,

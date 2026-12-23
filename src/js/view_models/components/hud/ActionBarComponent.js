@@ -632,7 +632,8 @@ export class ActionBarComponent extends AbstractViewModelComponent {
 
     const cancelBtnId = `${this.playerType}-action-bar-cancel-btn`;
 
-    // Only the owning player can cancel a build in progress
+    // Only the owning player can cancel a build in progress, and only once: the
+    // chain holds the slot of a cancelled one for a while.
     const isOwnedByPlayer = !this.gameState.spectatorMode
       && struct.owner === this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id;
 
@@ -642,7 +643,7 @@ export class ActionBarComponent extends AbstractViewModelComponent {
           <a 
             id="${cancelBtnId}"
             href="javascript: void(0)"
-            class="sui-panel-btn sui-mod-default"
+            class="sui-panel-btn ${struct.isDestroyed() ? 'sui-mod-disabled' : 'sui-mod-default'}"
           >
             <i class="sui-icon-md icon-close"></i>
           </a>

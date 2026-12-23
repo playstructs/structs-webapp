@@ -153,6 +153,21 @@ class WorkExactResponseTest extends ApiManagerTestCase
             $db->executeStatement("UPDATE structs.production_slot SET struct_id='5-990940' WHERE player_id='1-990940'");
             $db->executeStatement("UPDATE structs.struct SET created_at=to_timestamp(20757 * 86400::bigint) WHERE id='5-990940'");
             $this->assertFalse($this->production($db)['progress_reset']);
+
+            // Replaying the chain's history records an old rig as if it were new,
+            // but keeps the blocks that its activity happened in.
+            $db->executeStatement("INSERT INTO structs.ledger(time,address,amount_p,block_height,action,direction,denom) VALUES
+                (to_timestamp(20757 * 86400::bigint - 1),'replay-fixture',1,4796500,'received','credit','ualpha'),
+                (to_timestamp(20757 * 86400::bigint + 1),'replay-fixture',1,4796501,'received','credit','ualpha')");
+            $activity = "INSERT INTO structs.planet_activity(time,seq,planet_id,category,detail,block_height)
+                VALUES (to_timestamp(20758 * 86400::bigint),%d,'2-990940','struct_status','{\"struct_id\":\"%s\",\"status\":7}',%d)";
+            $db->executeStatement(sprintf($activity, 990001, '5-990939', 4796000));
+            $db->executeStatement(sprintf($activity, 990002, '5-990940', 4796501));
+            $this->assertFalse($this->production($db)['progress_reset'], 'Another rig, or one built after that day');
+            $db->executeStatement(sprintf($activity, 990003, '5-990940', 4796500));
+            $this->assertTrue($this->production($db)['progress_reset']);
+            $db->executeStatement("DELETE FROM structs.planet_activity WHERE planet_id='2-990940'");
+
             $db->executeStatement("UPDATE structs.struct SET created_at=to_timestamp(20756 * 86400::bigint) WHERE id='5-990940'");
             $this->assertTrue($this->production($db)['progress_reset']);
 

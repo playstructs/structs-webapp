@@ -24,6 +24,8 @@ use UnexpectedValueException;
  * Conventions:
  *  - Every list query is paged via PaginationLimits::DEFAULT and gets a deterministic
  *    ORDER BY so LIMIT/OFFSET pagination is stable across repeat calls.
+ *  - The Daily Reset changes values without touching updated_at, so updated_since
+ *    readers must also reload at it. See tools/api/incremental-reads.md.
  *  - SELECT lists mirror the underlying table columns (1:1) without joining other
  *    tables; specialized read paths live on dedicated controllers/managers.
  *  - All bound params are validated by ApiRequestParsingManager via the trait.
@@ -1763,7 +1765,7 @@ class TableReadManager
     }
 
     /**
-     * Providers that can take on new agreements. alpha_equivalent_rate_p, like
+     * Providers that take on new agreements, for everyone or their guild. alpha_equivalent_rate_p, like
      * rate_amount, is the price of rate_capacity milliwatts for one block.
      *
      * @throws Exception
@@ -1793,7 +1795,7 @@ class TableReadManager
                 ELSE NULL
               END)::text AS alpha_equivalent_rate_p,
               COALESCE(c.committed_capacity, 0) AS committed_capacity
-            FROM structs.provider p
+            FROM structs.provider_offer p
             LEFT JOIN structs.substation s ON s.id = p.substation_id
             LEFT JOIN structs.player pl ON pl.id = p.owner
             LEFT JOIN structs.guild owner_guild ON owner_guild.id = p.owner
@@ -1805,7 +1807,6 @@ class TableReadManager
               WHERE end_block IS NULL OR end_block > (SELECT height FROM current_block LIMIT 1)
               GROUP BY provider_id
             ) c ON c.provider_id = p.id
-            WHERE NOT p.closing AND NOT p.reserve_set_aside
             ORDER BY p.id";
 
         return $this->queryAllStamped(

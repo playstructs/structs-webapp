@@ -164,6 +164,8 @@ export class StructListener extends AbstractGrassListener {
       !== (messageData.detail.status & STRUCT_STATUS_FLAGS.ONLINE)
     );
 
+    const block = messageData.block_height ?? this.gameState.currentBlockHeight;
+
     // A cancelled build confirms as a transition to DESTROYED on a struct that
     // was never built (status 33 = MATERIALIZED + DESTROYED).
     if (
@@ -171,9 +173,7 @@ export class StructListener extends AbstractGrassListener {
       && (messageData.detail.status & STRUCT_STATUS_FLAGS.DESTROYED) > 0
       && (messageData.detail.status & STRUCT_STATUS_FLAGS.BUILT) === 0
     ) {
-      this.structManager.finalizeBuildCancel(messageData.detail.struct_id, mapId);
-
-      // Skip refreshStruct so the struct isn't re-added.
+      this.structManager.finalizeBuildCancel(messageData.detail.struct_id, mapType, block);
       return;
     }
 
@@ -255,7 +255,7 @@ export class StructListener extends AbstractGrassListener {
     if (structDestroyed) {
       // Certain as of now, while the refresh can still take a while. Until it
       // lands nothing may act with this struct, or target it.
-      structBeforeStatusChange?.addStatusFlag(STRUCT_STATUS_FLAGS.DESTROYED);
+      this.structManager.markDestroyed(messageData.detail.struct_id, block);
       if (!this.gameState.actionBarLock.isLocked() && this.isActionSourceStruct(messageData.detail.struct_id)) {
         this.structManager.cancelTargetSelection(mapId);
       } else if (!this.gameState.actionBarLock.getCurrentAction()) {

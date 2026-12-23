@@ -20,10 +20,11 @@ export class SoldStructTest extends DTestSuite {
   }
 
   /**
+   * @param {string} id
    * @param {number} status
    * @return {{gameState: object, structManager: StructManager, events: string[]}}
    */
-  static givenAFleetStructTheChainNoLongerHas(status) {
+  static givenAFleetStructTheChainNoLongerHas(id, status) {
     const keyPlayers = {};
     Object.values(PLAYER_TYPES).forEach(playerType => {
       keyPlayers[playerType] = new KeyPlayer(playerType, true, MAP_TYPES.ALPHA_BASE);
@@ -31,7 +32,7 @@ export class SoldStructTest extends DTestSuite {
     keyPlayers[PLAYER_TYPES.PLAYER].id = '1-1';
     keyPlayers[PLAYER_TYPES.PLAYER].player = {planet_id: '2-1'};
     const struct = Object.assign(new Struct(), {
-      id: '5-9', owner: '1-1', location_type: 'fleet', location_id: '9-1', operating_ambit: 'space', slot: 0, type: 2, status,
+      id, owner: '1-1', location_type: 'fleet', location_id: '9-1', operating_ambit: 'space', slot: 0, type: 2, status,
     });
     keyPlayers[PLAYER_TYPES.PLAYER].structs[struct.id] = struct;
 
@@ -55,10 +56,13 @@ export class SoldStructTest extends DTestSuite {
 
   soldShipLeavesItsTileTest = new DTest('soldShipLeavesItsTileTest', async function() {
     const {gameState, structManager} = SoldStructTest.givenAFleetStructTheChainNoLongerHas(
+      '5-9',
       STRUCT_STATUS_FLAGS.BUILT | STRUCT_STATUS_FLAGS.ONLINE
     );
     const cleared = [];
-    const onClear = event => cleared.push([event.mapId, event.slot, event.playerId].join());
+    const onClear = event => {
+      if (event.structId === '5-9') cleared.push([event.mapId, event.slot, event.playerId].join());
+    };
     window.addEventListener(EVENTS.CLEAR_STRUCT_TILE, onClear);
     HUDViewModel.currentSelectedTile = {structId: '5-9'};
 
@@ -75,12 +79,13 @@ export class SoldStructTest extends DTestSuite {
     this.assertEquals(await structManager.refreshStruct('5-9', MAP_TYPES.ALPHA_BASE), null);
   });
 
-  // DestroyedStructManager removes these once their animation has played.
-  destroyedStructIsLeftToItsAnimationTest = new DTest('destroyedStructIsLeftToItsAnimationTest', async function() {
+  // Known to be destroyed, and no longer in its slot either.
+  sweptStructLeavesTooTest = new DTest('sweptStructLeavesTooTest', async function() {
     const {gameState, structManager} = SoldStructTest.givenAFleetStructTheChainNoLongerHas(
+      '5-19',
       STRUCT_STATUS_FLAGS.BUILT | STRUCT_STATUS_FLAGS.DESTROYED
     );
-    this.assertEquals(await structManager.refreshStruct('5-9', MAP_TYPES.ALPHA_BASE), null);
-    this.assertEquals(gameState.keyPlayers[PLAYER_TYPES.PLAYER].structs['5-9'].id, '5-9');
+    this.assertEquals(await structManager.refreshStruct('5-19', MAP_TYPES.ALPHA_BASE), null);
+    this.assertEquals(gameState.keyPlayers[PLAYER_TYPES.PLAYER].structs['5-19'], undefined);
   });
 }

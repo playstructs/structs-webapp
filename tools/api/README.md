@@ -1,5 +1,8 @@
 # Catalog HTTP regression
 
+API contracts: [public guild reads](public-guild-api.md) and
+[incremental reads and the Daily Reset](incremental-reads.md).
+
 ## Fixture setup
 
 Both runners read from one labelled, disposable structs-pg container and never

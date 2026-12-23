@@ -159,6 +159,11 @@ class CatalogEconomyTest extends ApiManagerTestCase
                 ('9-990975','1-990980',5,1000,'ualpha',false,NULL,NULL,false),
                 ('9-990974','1-990980',5,1000,'ualpha',true,NULL,NULL,false),
                 ('9-990973','1-990980',5,1000,'ualpha',false,0,0,true)");
+            $db->executeStatement("INSERT INTO structs.provider(id,owner,rate_amount,rate_capacity,rate_denom,access_policy) VALUES
+                ('9-990972','1-990980',5,1000,'ualpha','closedMarket')");
+            $db->executeStatement("UPDATE structs.provider SET access_policy='openMarket' WHERE id LIKE '9-9909%' AND id <> '9-990972'");
+            $db->executeStatement("UPDATE structs.provider SET access_policy='guildMarket' WHERE id='9-990975'");
+            $db->executeStatement("UPDATE structs.guild SET join_infusion_minimum_p=1500000 WHERE id='0-990980'");
             $db->executeStatement('DELETE FROM structs.current_block');
             $db->executeStatement('INSERT INTO structs.current_block(chain,height) VALUES (\'fixture\',4796000)');
             $db->executeStatement("INSERT INTO structs.agreement(id,provider_id,capacity,start_block,end_block,owner) VALUES
@@ -202,6 +207,7 @@ class CatalogEconomyTest extends ApiManagerTestCase
             $this->assertSame(['1000', '1'], [$rows['9-990975']['rate_capacity'], $rows['9-990979']['rate_capacity']]);
             $this->assertArrayNotHasKey('9-990974', $rows, 'A closing provider takes no new agreements');
             $this->assertArrayNotHasKey('9-990973', $rows, 'Neither does one whose reserve is set aside');
+            $this->assertArrayNotHasKey('9-990972', $rows, 'Nor one that is off the market');
             $mine = array_column(json_decode($manager->providerByOwner('1-990980', 1)->getContent(), true)['data'], null, 'id');
             $this->assertSame(['1000', true, false], [$mine['9-990974']['rate_capacity'], $mine['9-990974']['closing'],
                 $mine['9-990974']['reserve_set_aside']]);
@@ -220,6 +226,7 @@ class CatalogEconomyTest extends ApiManagerTestCase
             $this->assertSame('1-990980', $guilds['0-990980']['charter_solver_id']);
             $guildManager = new GuildManager($this->entityManager($db), $this->validator());
             $guild = json_decode($guildManager->getGuild('0-990980')->getContent(), true)['data'];
+            $this->assertSame('1500000', $guild['join_infusion_minimum_p'], 'A minimum of 1.5 Alpha keeps its fraction');
             foreach ([
                 'rank_purchase_base_price',
                 'rank_purchase_step_increase',

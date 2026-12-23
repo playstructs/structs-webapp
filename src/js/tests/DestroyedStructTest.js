@@ -217,7 +217,12 @@ export class DestroyedStructTest extends DTestSuite {
       const answers = DestroyedStructTest.holdAnswers(world);
       const refresh = () => structManager.refreshStruct('5-90', MAP_TYPES.ALPHA_BASE, false, false);
 
-      const early = all ? structManager.readStructs('1-1') : refresh();
+      const early = all
+        ? structManager.readStructs('1-1').then(answer => {
+          structManager.setStructs(PLAYER_TYPES.PLAYER, answer);
+          return structManager.getStructById('5-90');
+        })
+        : refresh();
       const afterDeath = refresh();
       answers[1](DestroyedStructTest.makeStruct('5-90', WRECK));
       await afterDeath;
@@ -232,13 +237,152 @@ export class DestroyedStructTest extends DTestSuite {
       window.addEventListener(EVENTS.UPDATE_TILE_STRUCT_ID, onEvent);
       const living = DestroyedStructTest.makeStruct('5-90', ONLINE);
       answers[0](all ? [living] : living);
-      const answer = [await early].flat()[0] ?? null;
+      const answer = await early;
       window.removeEventListener(EVENTS.UPDATE_TILE_STRUCT_ID, onEvent);
 
       this.assertEquals(answer?.isDestroyed() ?? null, swept ? null : true);
       this.assertEquals(Object.keys(structs).join(), swept ? '5-100' : '5-90');
       this.assertEquals(swept ? drawn.length : 0, 0);
     }
+  });
+
+  /**
+   * Destroys a struct the way the chain reports it, with a sweeper listening.
+   *
+   * @param {object} world
+   * @param {string} structId
+   * @param {number} statusOld
+   * @param {number} status
+   * @return {{manager: DestroyedStructManager, stop: function(): void}}
+   */
+  static reportDestroyed({gameState, structManager}, structId, statusOld, status) {
+    const manager = new DestroyedStructManager(gameState, structManager);
+    const track = event => {
+      if (event.structId === structId) manager.track(event.playerType, structManager.getStructById(structId));
+    };
+    window.addEventListener(EVENTS.TRACK_DESTROYED_STRUCT, track);
+    new StructListener(gameState, null, structManager).handleStructStatus('structs.planet.2-1', {
+      category: 'struct_status', subject: 'structs.planet.2-1', block_height: DESTROYED_AT,
+      detail: {struct_id: structId, status_old: statusOld, status},
+    });
+    return {manager, stop: () => window.removeEventListener(EVENTS.TRACK_DESTROYED_STRUCT, track)};
+  }
+
+  // The first read after a destruction can be answered once the slot is free.
+  wreckIsClearedWithoutAnAnswerInTimeTest = new DTest('wreckIsClearedWithoutAnAnswerInTimeTest', async function() {
+    for (const [answer, sweptFirst] of [[null, false], [null, true], [WRECK, false], [WRECK, true]]) {
+      const world = DestroyedStructTest.givenStructs([DestroyedStructTest.makeStruct('5-190', ONLINE)], DESTROYED_AT);
+      const {gameState, structManager} = world;
+      const structs = gameState.keyPlayers[PLAYER_TYPES.PLAYER].structs;
+      gameState[MAP_TYPES.ALPHA_BASE] = {mapId: 'late-wreck-map'};
+      structManager.getMapIdByPlayerTypeAndStruct = () => 'late-wreck-map';
+      const answers = DestroyedStructTest.holdAnswers(world);
+      const cleared = [];
+      const onClear = event => { if (event.mapId === 'late-wreck-map') cleared.push(event.structId); };
+      window.addEventListener(EVENTS.CLEAR_STRUCT_TILE, onClear);
+
+      const {manager, stop} = DestroyedStructTest.reportDestroyed(world, '5-190', ONLINE, WRECK);
+      gameState.currentBlockHeight = DESTROYED_AT + 4;
+      manager.sweep();
+      this.assertEquals(Object.keys(structs).join(), '5-190');
+      this.assertEquals(structs['5-190'].destroyed_block, DESTROYED_AT);
+
+      gameState.currentBlockHeight = DESTROYED_AT + 5;
+      structs['5-200'] = DestroyedStructTest.makeStruct('5-200', ONLINE);
+      if (sweptFirst) manager.sweep();
+      answers[0](answer && DestroyedStructTest.makeStruct('5-190', answer));
+      for (let turn = 0; turn < 20; turn++) {
+        await Promise.resolve();
+      }
+      this.assertEquals(Object.keys(structs).join(), '5-200');
+      manager.sweep();
+      stop();
+      window.removeEventListener(EVENTS.CLEAR_STRUCT_TILE, onClear);
+
+      // Naming the wreck leaves a tile that shows the replacement alone.
+      this.assertEquals(cleared.length > 0 && cleared.every(id => id === '5-190'), true);
+      this.assertEquals(Object.keys(structs).join(), '5-200');
+    }
+  });
+
+  // The chain keeps a cancelled build in its slot as long as it does a wreck.
+  cancelledBuildHoldsItsSlotTest = new DTest('cancelledBuildHoldsItsSlotTest', async function() {
+    const building = STRUCT_STATUS_FLAGS.MATERIALIZED;
+    const cancelled = building | STRUCT_STATUS_FLAGS.DESTROYED;
+    const world = DestroyedStructTest.givenStructs([DestroyedStructTest.makeStruct('5-290', building)], DESTROYED_AT);
+    const {gameState, structManager} = world;
+    const structs = gameState.keyPlayers[PLAYER_TYPES.PLAYER].structs;
+    gameState[MAP_TYPES.ALPHA_BASE] = {mapId: 'cancel-map'};
+    structManager.getMapIdByPlayerTypeAndStruct = () => 'cancel-map';
+    const ended = [];
+    gameState.removePendingBuild = (tileType, ambit, slot) => ended.push(`${ambit}${slot}`);
+    const answers = DestroyedStructTest.holdAnswers(world);
+    const seen = [];
+    const onEvent = event => {
+      if (event.structId === '5-290' || event.pid === '5-290') seen.push(event.type);
+    };
+    const types = [EVENTS.TASK_CMD_KILL, EVENTS.CLEAR_STRUCT_TILE];
+    types.forEach(type => window.addEventListener(type, onEvent));
+    const slotTaken = () => !!structManager.getStructIdByPositionAndPlayerId(
+      '1-1', 'fleet', '9-1', '2-1', 'space', 0, false, {location_id: '2-1'}
+    );
+
+    const early = structManager.refreshStruct('5-290', MAP_TYPES.ALPHA_BASE, false, false);
+    const {manager, stop} = DestroyedStructTest.reportDestroyed(world, '5-290', building, cancelled);
+    this.assertEquals(seen.join(), EVENTS.TASK_CMD_KILL);
+    this.assertEquals(ended.join(), 'SPACE0');
+    // The type can be built again elsewhere at once.
+    this.assertEquals(structManager.getDeploymentBlockerBuildLimitReached({id: 2, build_limit: 1}), '');
+
+    // Asked for while it was still being built.
+    answers[0](DestroyedStructTest.makeStruct('5-290', building));
+    this.assertEquals((await early).status, cancelled);
+
+    gameState.currentBlockHeight = DESTROYED_AT + 4;
+    manager.sweep();
+    this.assertEquals(slotTaken(), true);
+    gameState.currentBlockHeight = DESTROYED_AT + 5;
+    manager.sweep();
+    this.assertEquals(slotTaken(), false);
+    this.assertEquals(seen.join(), types.join());
+    stop();
+    types.forEach(type => window.removeEventListener(type, onEvent));
+    this.assertEquals(Object.keys(structs).length, 0);
+  });
+
+  // A list waits for the reads made with it, and plenty can happen meanwhile.
+  lateListKeepsWhatHappenedSinceTest = new DTest('lateListKeepsWhatHappenedSinceTest', async function() {
+    const world = DestroyedStructTest.givenStructs([
+      DestroyedStructTest.makeStruct('5-90', ONLINE),
+      DestroyedStructTest.makeStruct('5-91', ONLINE, {slot: 1}),
+      DestroyedStructTest.makeStruct('5-93', ONLINE, {slot: 3}),
+      DestroyedStructTest.makeStruct('5-95', ONLINE, {owner: '1-9'}),
+    ], DESTROYED_AT);
+    const {gameState, structManager} = world;
+    const keyPlayer = gameState.keyPlayers[PLAYER_TYPES.PLAYER];
+    gameState[MAP_TYPES.ALPHA_BASE] = {mapId: 'late-list-map'};
+    const answers = DestroyedStructTest.holdAnswers(world);
+    const refresh = async (structId, answer) => {
+      const read = structManager.refreshStruct(structId, MAP_TYPES.ALPHA_BASE, false, false);
+      answers.pop()(answer);
+      await read;
+    };
+
+    const reading = structManager.readStructs('1-1');
+    answers.pop()(['5-90', '5-91', '5-93', '5-94'].map((id, slot) => DestroyedStructTest.makeStruct(id, ONLINE, {slot})));
+    const list = await reading;
+
+    await refresh('5-90', DestroyedStructTest.makeStruct('5-90', WRECK));
+    await refresh('5-91', null);
+    await refresh('5-92', DestroyedStructTest.makeStruct('5-92', ONLINE, {slot: 2}));
+    // Reported, but not read again yet.
+    structManager.markDestroyed('5-93', DESTROYED_AT);
+    structManager.setStructs(PLAYER_TYPES.PLAYER, list);
+
+    this.assertEquals(Object.keys(keyPlayer.structs).sort().join(), '5-90,5-92,5-93,5-94');
+    this.assertEquals(keyPlayer.structs['5-90'].status, WRECK);
+    this.assertEquals(keyPlayer.structs['5-93'].isDestroyed(), true);
+    this.assertEquals(keyPlayer.structs['5-94'].isOnline(), true);
   });
 
   // Built and switched on are reported back to back, and only the first ends the build.

@@ -55,7 +55,7 @@ export class TaskManager {
         this.proofObservers = new Map();
         this.proofController = new AbortController();
         this.proofRetryNeeded = false;
-        /** @type {Map<string, {refusals: number, height: bigint}>} When a refused proof may go out again, by challenge. */
+        /** @type {Map<string, bigint>} The block a refused proof may go out again at, by challenge. */
         this.proofRetries = new Map();
 
         /*
@@ -264,8 +264,10 @@ export class TaskManager {
                 task_state.rules_height == null
                 || workUint64(task_state.rules_height) <= workAttemptHeight(existing)
             ) {
+                this.requireWorkSince(existing);
                 return true;
             }
+            this.delayRefusedProof(task_state);
             // The challenge is unchanged, so the proof itself is still good.
             task_state.setCandidate(workSubmissionNonce(existing, task_state, this.signingClientManager.registry));
             return false;
@@ -399,7 +401,7 @@ export class TaskManager {
             || this.gameState.isSessionCurrent?.() === false
             || !this.processes[state.getPID()]?.state.isSameWork(state)
             || state.isSubmissionHeld()
-            || BigInt(this.gameState.currentBlockHeight) < (this.proofRetries.get(state.challenge)?.height ?? 0n)
+            || BigInt(this.gameState.currentBlockHeight) < (this.proofRetries.get(state.challenge) ?? 0n)
         ) {
             return;
         }
@@ -411,10 +413,7 @@ export class TaskManager {
                     return this.observeWorkSubmission(state, existing);
                 }
                 if (state.rules_height == null || workUint64(state.rules_height) <= workAttemptHeight(existing)) {
-                    this.workHeightFloor = this.workHeightFloor > workAttemptHeight(existing) + 1n
-                        ? this.workHeightFloor
-                        : workAttemptHeight(existing) + 1n;
-                    this.proofRetryNeeded = true;
+                    this.requireWorkSince(existing);
                     return;
                 }
             }
@@ -455,6 +454,34 @@ export class TaskManager {
     }
 
     /**
+     * Asks for work indexed after a failed attempt, on the next block.
+     *
+     * @param {SigningTransaction} tx
+     */
+    requireWorkSince(tx) {
+        const height = workAttemptHeight(tx) + 1n;
+        if (height > this.workHeightFloor) {
+            this.workHeightFloor = height;
+        }
+        this.proofRetryNeeded = true;
+    }
+
+    /**
+     * Each refusal of a proof doubles the wait before it is offered again. They
+     * are counted from the saved submissions, so a reload doesn't start over.
+     *
+     * @param {TaskState} state
+     */
+    delayRefusedProof(state) {
+        const refused = this.signingClientManager.queue.findWorkSubmissions(state)
+            .filter(tx => tx.isTerminal() && tx.status !== TX_STATUS.SUCCEEDED);
+        if (refused.length) {
+            const wait = Math.min(2 ** (refused.length - 1), TASK.MAX_PROOF_RETRY_BLOCKS);
+            this.proofRetries.set(state.challenge, workAttemptHeight(refused[0]) + BigInt(wait));
+        }
+    }
+
+    /**
      * Waits for a queued proof to settle, then raises the work height floor and
      * asks for fresh work. Concurrent callers share one observer per transaction.
      *
@@ -481,23 +508,20 @@ export class TaskManager {
                 if (!current()) {
                     return;
                 }
-                let height;
                 if (result.status === TX_STATUS.SUCCEEDED) {
-                    height = BigInt(workSubmissionCommit(result, state, this.signingClientManager.registry));
+                    const height = BigInt(workSubmissionCommit(result, state, this.signingClientManager.registry));
                     this.proofRetries.delete(state.challenge);
                     if (this.processes[state.getPID()]?.state.isSameWork(state)) {
                         this.sweep(state.getPID());
                     }
+                    if (height > this.workHeightFloor) {
+                        this.workHeightFloor = height;
+                    }
+                    this.proofRetryNeeded = true;
                 } else {
-                    height = workAttemptHeight(result) + 1n;
-                    const refusals = (this.proofRetries.get(state.challenge)?.refusals ?? 0) + 1;
-                    const wait = Math.min(2 ** (refusals - 1), TASK.MAX_PROOF_RETRY_BLOCKS);
-                    this.proofRetries.set(state.challenge, {refusals, height: height - 1n + BigInt(wait)});
+                    this.requireWorkSince(result);
+                    this.delayRefusedProof(state);
                 }
-                if (height > this.workHeightFloor) {
-                    this.workHeightFloor = height;
-                }
-                this.proofRetryNeeded = true;
             })
             .catch(error => {
                 if (current()) {

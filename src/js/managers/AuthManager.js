@@ -310,7 +310,7 @@ export class AuthManager {
         () => this.guildAPI.getPlayerLastActionBlockHeight(playerId),
         () => this.guildAPI.getStructTypes(),
         () => this.guildAPI.getFleetByPlayerId(playerId),
-        () => this.guildAPI.getStructsByPlayerId(playerId)
+        () => this.structManager.readStructs(playerId)
       ]));
 
       assertCurrent();
@@ -320,7 +320,7 @@ export class AuthManager {
       this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setLastActionBlockHeight(this.gameState.currentBlockHeight, height);
       this.gameState.setStructTypes(structTypes);
       this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setFleet(fleet);
-      this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setStructs(structs);
+      this.structManager.setStructs(PLAYER_TYPES.PLAYER, structs);
 
       this.grassManager.registerListener(new PlanetRaidStatusListener(
         this.gameState,

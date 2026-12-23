@@ -47,7 +47,7 @@ export class DestroyedStructManager {
       if (this.structManager.isSwept(item.struct)) {
 
         delete(this.destroyedStructs[keys[i]]);
-        this.gameState.removeStruct(item.struct.id);
+        this.structManager.forgetStruct(item.struct.id);
 
         const mapId = this.structManager.getMapIdByPlayerTypeAndStruct(item.struct, item.playerType);
         const tileType = this.structManager.getTileTypeFromStruct(item.struct);

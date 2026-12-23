@@ -67,7 +67,7 @@ async function loginTests() {
   const {PLAYER_TYPES}=require('../../src/js/constants/PlayerTypes');
   const counters={login:0,connect:0,metadata:0,catalog:0,explore:0};
   const owner={id:'1-1',player:null,setId(id){this.id=id;},setPlayer(player){this.player=player;},
-    setLastActionBlockHeight(){},setFleet(){},setStructs(){},setPlanet(){},setPlanetShieldInfo(){}};
+    setLastActionBlockHeight(){},setFleet(){},setPlanet(){},setPlanetShieldInfo(){}};
   const state={signingAccount:{address:'fixture-address'},thisGuild:{id:'0-1'},currentBlockHeight:4796001,
     isSessionCurrent:()=>true,keyPlayers:{[PLAYER_TYPES.PLAYER]:owner},signupRequest:{},
     alphaRefresh:{stop(){},start(){}},setStructTypes(){},setPlanetPlanetRaidInfo(){},setRaidPlanetRaidInfo(){},
@@ -77,14 +77,14 @@ async function loginTests() {
   Object.assign(auth,{gameState:state,buildLoginRequest:async()=>({}),
     guildAPI:{login:async()=>{counters.login++;return {success:true};},getPlayer:async()=>({planet_id:planet,fleet_id:'9-1'}),
       getPlayerLastActionBlockHeight:async()=>0,getStructTypes:async()=>{if(++counters.catalog===1)throw new Error('catalog offline');return [];},
-      getFleetByPlayerId:async()=>({}),getStructsByPlayerId:async()=>[],getPlanet:async()=>({}),getPlanetaryShieldInfo:async()=>({}),
+      getFleetByPlayerId:async()=>({}),getPlanet:async()=>({}),getPlanetaryShieldInfo:async()=>({}),
       getActivePlanetRaidByPlanetId:async()=>({}),getActivePlanetRaidByFleetId:async()=>({})},
     signingClientManager:{initSigningClient:async()=>{counters.connect++;}},
     playerAddressManager:{addPlayerAddressMeta:async()=>{counters.metadata++;}},grassManager:{registerListener(){}},
     destroyedStructManager:{init(){}},sessionAuthority:{start(){}},workRefresh:{start(){}},
     raidManager:{initPlanetRaider:async()=>true,initRaidEnemy:async()=>true},
     mapManager:{configureAlphaBaseMap(){},configureRaidMap(){},showActiveMap(){}},
-    taskManager:{restoreTasksFromDB:async()=>true},structManager:{},
+    taskManager:{restoreTasksFromDB:async()=>true},structManager:{readStructs:async()=>[],setStructs(){}},
     planetManager:{findNewPlanet:async()=>{counters.explore++;throw new Error('uncertain submission');}}});
   const recovery=new StartupRecovery(()=>true,{retryMs:1,maxRetryMs:2});
   assert.equal(await auth.login('1-1',recovery.signal,operation=>recovery.run(operation)),true);
