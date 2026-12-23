@@ -100,6 +100,7 @@ export class PublicLeaderboardPage {
     }
     const query = params.toString();
     window.history.pushState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
+    window.scrollTo(0, 0);
     this.load().then();
   }
 

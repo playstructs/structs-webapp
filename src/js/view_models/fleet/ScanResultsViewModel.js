@@ -164,6 +164,9 @@ export class ScanResultsViewModel extends AbstractViewModel {
   }
 
   render() {
+    // The search form stays up until the results have loaded.
+    MenuPage.scrollPageTemplateToTop();
+
     Promise.all([
       this.guildAPI.raidSearch(this.raidSearchRequest),
       this.guildAPI.raidSearchCount(this.raidSearchRequest)

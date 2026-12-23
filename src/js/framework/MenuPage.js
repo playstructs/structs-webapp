@@ -460,14 +460,12 @@ export class MenuPage {
   /**
    * Scroll the page template back to the top. The scrolling container outlives
    * page renders, so a freshly rendered page otherwise keeps the old position.
+   * The page behind the menu is the map's own scroller, so it is left alone.
    */
   static scrollPageTemplateToTop() {
-    let el = document.getElementById(this.pageTemplateContentId);
-    while (el) {
-      if (el.scrollTop > 0) {
-        el.scrollTop = 0;
-      }
-      el = el.parentElement;
+    const scroller = document.getElementById(MenuPage.screenBodyId);
+    if (scroller?.scrollTop > 0) {
+      scroller.scrollTop = 0;
     }
   }
 
