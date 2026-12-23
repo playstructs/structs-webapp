@@ -1,25 +1,25 @@
-import {sha256} from "js-sha256";
 import {TxBody, TxRaw} from "cosmjs-types/cosmos/tx/v1beta1/tx";
 import {CHAIN} from "../constants/ChainConstants";
 import {TX_STATUS} from "../models/SigningTransaction";
 import {exactQueryHeight} from "./ChainProtocol";
+import {isUint64} from "./ExactInteger";
 import {submissionBytes} from "./SignedSubmission";
-import {workUint64} from "./WorkDifficulty";
+import {workProof} from "./WorkDifficulty";
 
 const messages=Object.freeze({BUILD:'MsgStructBuildComplete',MINE:'MsgStructOreMinerComplete',
   REFINE:'MsgStructOreRefineryComplete',RAID:'MsgPlanetRaidComplete'});
 
-/** Derive identity independently of a mutable worker's cached prefix. */
+/** The message that completes this work. */
 export function workMessageIdentity(state) {
-  if (!Object.hasOwn(messages,state.task_type) || typeof state.object_id !== 'string' || !state.object_id
-      || (state.task_type === 'RAID' && (typeof state.target_id !== 'string' || !state.target_id))) throw new Error('Invalid proof work identity');
-  const anchor=String(workUint64(state.block_start));
-  const object=state.task_type === 'RAID' ? `${state.object_id}@${state.target_id}` : state.object_id;
-  return {typeUrl:`/structs.structs.${messages[state.task_type]}`,field:state.task_type === 'RAID' ? 'fleetId' : 'structId',
-    prefix:`${object}${state.task_type}${anchor}NONCE`};
+  if (!Object.hasOwn(messages, state.task_type) || typeof state.object_id !== 'string' || !state.object_id
+      || !/^[0-9a-f]{64}$/.test(state.challenge ?? '')) throw new Error('Invalid proof work identity');
+  return {
+    typeUrl: `/structs.structs.${messages[state.task_type]}`,
+    field: state.task_type === 'RAID' ? 'fleetId' : 'structId',
+  };
 }
 
-/** The proof itself binds object, raid target and original anchor across reload. */
+/** The challenge binds object, raid target and opening block, so a proof still identifies its work after a reload. */
 export function workSubmissionMatches(tx, state, registry) {
   const expected=workMessageIdentity(state);
   let message=tx.intent?.kind === 'gameplay' ? {typeUrl:tx.intent.typeUrl,payload:tx.intent.payload} : tx.message;
@@ -32,7 +32,7 @@ export function workSubmissionMatches(tx, state, registry) {
   }
   return message?.typeUrl === expected.typeUrl && message.payload?.[expected.field] === state.object_id
     && typeof message.payload.nonce === 'string' && typeof message.payload.proof === 'string'
-    && sha256(expected.prefix+message.payload.nonce) === message.payload.proof;
+    && isUint64(message.payload.nonce) && workProof(state.challenge, message.payload.nonce) === message.payload.proof;
 }
 
 export function workSubmissionCommit(tx, state, registry) {

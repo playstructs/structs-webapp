@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import {sha256} from 'js-sha256';
 import {Registry, DirectSecp256k1HdWallet} from '@cosmjs/proto-signing';
 import {SigningStargateClient, defaultRegistryTypes} from '@cosmjs/stargate';
 import {msgTypes} from '../../src/js/ts/structs.structs/registry';
@@ -15,15 +14,20 @@ import {TEST_MNEMONIC} from './helpers';
 
 let actor,registry,offline;
 const factory=new TaskStateFactory(),height=4796000;
-function state(type='BUILD',anchor=height-10,rules=height) {
-  const result=type==='RAID' ? factory.initRaidTask('9-1','2-1',anchor,'2') : factory.initStructTask('5-1',type,anchor,'2');
-  result.rules_height=String(rules);result.setBlockCheckpoint(height+20);
+const challenges=(type,anchor,target)=>factory.initLocalTask(type,'x',target,anchor,2n).challenge;
+function state(type='BUILD',anchor=height-10,rules=height,extra={}) {
+  const object=type==='RAID' ? '9-1' : '5-1',target=type==='RAID' ? '2-1' : '5-1';
+  const timed=type==='BUILD' || type==='RAID';
+  const result=factory.initTaskFromWork({object_id:object,target_id:target,category:type,challenge:challenges(type,anchor,target),
+    block_start:String(anchor),work_range:timed ? '2' : null,score_limit:timed ? null : String(2n**60n),first_legal_height:String(anchor+2),
+    deadline:timed ? null : String(Math.floor(Date.now()/1000)+3600),snapshot_meta:{height:String(rules)},...extra});
+  result.setBlockCheckpoint(height+20);
   return result;
 }
 function finish(work) {
   for(let nonce=0;;nonce++) {
-    const message=work.prefix+nonce,hash=sha256(message);
-    if(hash.startsWith('0')) {work.setResult(String(nonce),message,hash,1);return work;}
+    work.setCandidate(nonce);
+    if(work.checkResultProof()) {work.setCompleted();return work;}
   }
 }
 function fixture() {
@@ -48,8 +52,6 @@ function fixture() {
   const create=()=>{
     const signing={registry,queue:new SigningQueueManager(game,{registry,wsUrl:'ws://proof-fixture',submission})};
     const tasks=new TaskManager(game,{},signing,factory);
-    // Recovery is exercised as if this build could already produce proofs.
-    tasks.canProveWork=()=>true;
     return {signing,tasks};
   };
   return {control,game,create,...create()};
@@ -63,17 +65,17 @@ async function identityTests() {
     f.tasks.submitCompletedProof(work);const tx=f.signing.queue.findWorkSubmission(work);
     assert.ok(tx);assert.equal(workSubmissionMatches(tx,work,registry),true);
     assert.equal(workSubmissionMatches(tx,state(type,height-9),registry),false);
-    if(type==='RAID'){const other=state(type);other.target_id='2-2';assert.equal(workSubmissionMatches(tx,other,registry),false);}
+    if(type==='RAID'){const other=state(type);other.challenge=challenges(type,height-10,'2-2');assert.equal(workSubmissionMatches(tx,other,registry),false);}
     await f.signing.queue.transactOnBlock();assert.equal(tx.status,TX_STATUS.UNKNOWN);
     const signed=JSON.parse(JSON.stringify(tx));signed.intent.payload.proof='f'.repeat(64);
     assert.equal(workSubmissionMatches(signed,work,registry),true,'Signed bytes outrank mutable saved intent');
     signed.submission.hash='B'.repeat(64);assert.throws(()=>workSubmissionMatches(signed,work,registry),/hash mismatch/);
     f.tasks.closeSession();await tick();
   }
-  const f=fixture(),bad=state();bad.prefix='changed';candidate(f,finish(bad));f.tasks.submitCompletedProof(bad);
-  assert.equal(f.signing.queue.immediateQueue.length,0,'Worker prefix cannot redefine proof identity');
-  assert.ok(f.tasks.processes[bad.getPID()]);f.tasks.closeSession();
-  console.log('All four proof identities bind the original anchor/target, signed bytes and creator.');
+  const f=fixture(),bad=finish(state());bad.result_nonce+='1';candidate(f,bad);f.tasks.submitCompletedProof(bad);
+  assert.equal(f.signing.queue.immediateQueue.length,0,'A proof that does not match its challenge is never queued');
+  assert.equal(f.tasks.processes[bad.getPID()],undefined);f.tasks.closeSession();
+  console.log('All four proof identities bind the challenge, signed bytes and creator.');
 }
 async function recoveryTests() {
   const f=fixture(),work=candidate(f);f.control.lost=true;
@@ -128,6 +130,22 @@ async function retryTests() {
   pressure.tasks.closeSession();await tick();
   console.log('Definitive failures require newer work; quota/unknown pressure retains candidates without duplicate sends.');
 }
+async function heldTests() {
+  const f=fixture(),work=candidate(f,finish(state('MINE',height-10,height,{submission_blocker:'under_raid'})));
+  f.tasks.submitCompletedProof(work);f.tasks.retryCompletedProofs();
+  assert.equal(f.signing.queue.immediateQueue.length,0,'A raid holds a finished daily proof');
+  assert.equal(f.tasks.processes['5-1'].state,work);
+  f.tasks.spawn(state('MINE',height-10,height+1,{submission_blocker:''}));
+  assert.equal(f.tasks.processes['5-1'].state.result_hash,work.result_hash,'The same challenge keeps its proof once the raid ends');
+  f.tasks.retryCompletedProofs();assert.equal(f.signing.queue.immediateQueue.length,1);
+  f.tasks.closeSession();await tick();
+
+  const late=fixture();candidate(late,finish(state('MINE',height-10,height,{submission_blocker:'no_ore',deadline:'1'})));
+  late.tasks.dropExpiredWork();
+  assert.equal(Object.keys(late.tasks.processes).length,0,'A daily proof is worthless after its deadline');
+  assert.equal(late.tasks.proofRetryNeeded,true);late.tasks.closeSession();
+  console.log('Raids and missing ore hold a daily proof until they clear or its deadline passes.');
+}
 async function logoutTests() {
   const f=fixture(),work=candidate(f);f.tasks.submitCompletedProof(work);await f.signing.queue.transactOnBlock();
   assert.equal(f.signing.queue.settlementWaiters.size,1);f.tasks.closeSession();await tick();
@@ -142,7 +160,6 @@ async function removalTests() {
   const tx=f.signing.queue.findWorkSubmission(work);
   f.tasks.isWorkCurrent=()=>true;
   f.tasks.fetchWork=async()=>[];
-  f.tasks.isPlayerPlanetRaided=()=>false;
   await f.tasks.fetchAndSpawnOutstandingWork();
   assert.equal(Object.keys(f.tasks.processes).length,0,'Authoritative empty work removes a completed candidate outside the task lanes');
   assert.equal(f.signing.queue.findWorkSubmission(work).id,tx.id,'Removing work preserves its durable transaction');
@@ -153,5 +170,5 @@ async function removalTests() {
   const wallet=await DirectSecp256k1HdWallet.fromMnemonic(TEST_MNEMONIC,{prefix:'structs'});
   [actor]=await wallet.getAccounts();registry=new Registry([...defaultRegistryTypes,...msgTypes]);
   offline=await SigningStargateClient.offline(wallet,{registry});
-  await identityTests();await recoveryTests();await retryTests();await logoutTests();await removalTests();
+  await identityTests();await recoveryTests();await retryTests();await heldTests();await logoutTests();await removalTests();
 })().then(()=>{process.exitCode=0;},error=>{console.error(error);process.exitCode=1;});

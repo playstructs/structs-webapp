@@ -70,4 +70,18 @@ class WorkController extends AbstractController
         $workManager = new WorkManager($entityManager, $validator);
         return $workManager->getAllWorkByPlayerId($player_id);
     }
+
+    /**
+     * @throws Exception
+     */
+    #[Route('/api/production/player/{player_id}', name: 'api_get_production_by_player_id', methods: ['GET'])]
+    public function getProductionByPlayerId(
+        string $player_id,
+        EntityManagerInterface $entityManager,
+        ValidatorInterface $validator
+    ): Response {
+        $workManager = new WorkManager($entityManager, $validator);
+
+        return $workManager->getProductionByPlayerId($player_id);
+    }
 }

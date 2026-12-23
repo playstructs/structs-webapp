@@ -109,6 +109,9 @@ export class GameState {
 
     this.structTypes = new StructTypeCollection();
 
+    /** @type {Production[]} Daily steps of the player's extractors and refineries; see ProductionManager. */
+    this.production = [];
+
     /** @type {Object<string, Struct>} */
     this.previewDefenderStructs = {};
 

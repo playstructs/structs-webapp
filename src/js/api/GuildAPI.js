@@ -10,6 +10,7 @@ import {GuildAPICacheItemDTO} from "../dtos/GuildAPICacheItemDTO";
 import {InfusionFactory} from "../factories/InfusionFactory";
 import {PlayerOreStatsFactory} from "../factories/PlayerOreStatsFactory";
 import {PlanetFactory} from "../factories/PlanetFactory";
+import {ProductionFactory} from "../factories/ProductionFactory";
 import {PlayerAddressFactory} from "../factories/PlayerAddressFactory";
 import {Guild} from "../models/Guild";
 import {ActivationCodeInfoDTO} from "../dtos/ActivationCodeInfoDTO";
@@ -59,6 +60,7 @@ export class GuildAPI {
     this.structFactory = new StructFactory();
     this.fleetFactory = new FleetFactory();
     this.workFactory = new WorkFactory();
+    this.productionFactory = new ProductionFactory();
     this.settingFactory = new SettingFactory();
 
   }
@@ -1017,6 +1019,25 @@ export class GuildAPI {
     const response = this.guildAPIResponseFactory.make(jsonResponse);
     this.handleResponseFailure(response);
     return this.fleetFactory.make(response.data);
+  }
+
+  /**
+   * The daily steps of the player's extractors and refineries.
+   *
+   * @param {string} playerId
+   * @return {Promise<Production[]>}
+   */
+  async getProductionByPlayerId(playerId) {
+    const jsonResponse = await this.ajax.get(`${this.apiUrl}/production/player/${playerId}`, {timeoutMs: 15000});
+    const response = this.guildAPIResponseFactory.make(jsonResponse);
+    this.handleResponseFailure(response);
+    validateReadSnapshot(response.meta, {chainId: CHAIN.ID, height: response.meta?.observed_tip}, ['work']);
+    const production = this.productionFactory.parseList(response.data);
+    if (production.some(item => item.player_id !== playerId)) {
+      throw new Error('Production owner is invalid');
+    }
+    production.snapshot_meta = response.meta;
+    return production;
   }
 
   /**

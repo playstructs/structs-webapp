@@ -7,8 +7,6 @@ import {NotificationDialogueSequenceFactory} from "../factories/NotificationDial
 import {MAP_CONTAINER_IDS} from "../constants/MapConstants";
 import {MenuPage} from "../framework/MenuPage";
 import {TaskCmdReconcileEvent} from "../events/TaskCmdReconcileEvent";
-import {TaskCmdRefreshOreEvent} from "../events/TaskCmdRefreshOreEvent";
-import {ORE_TASK_TYPES} from "../constants/TaskTypes";
 
 export class PlanetRaidStatusListener extends AbstractGrassListener {
   /**
@@ -33,15 +31,11 @@ export class PlanetRaidStatusListener extends AbstractGrassListener {
   }
 
   /**
-   * The chain refuses mining and refining for as long as a raider is on the
-   * planet, so anything hashed in that window is unredeemable. The ore clocks
-   * are shifted forward by the length of the raid once it ends, and the fresh
-   * clocks are what start the work up again.
+   * The chain accepts no daily step while a raider is on the planet. The proof
+   * stays good, so the work list is re-read to hold it rather than stop it.
    */
-  stopOreWork() {
-    for (const taskType of ORE_TASK_TYPES) {
-      window.dispatchEvent(new TaskCmdRefreshOreEvent(taskType, 0));
-    }
+  holdOreWork() {
+    window.dispatchEvent(new TaskCmdReconcileEvent());
   }
 
   raidInitiated(messageData) {
@@ -51,7 +45,7 @@ export class PlanetRaidStatusListener extends AbstractGrassListener {
 
     console.log('PLANET RAID INITIATED HANDLER');
 
-    this.stopOreWork();
+    this.holdOreWork();
 
     this.guildAPI.getActivePlanetRaidByPlanetId(this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].getPlanetId()).then(raidInfo => {
       this.gameState.setPlanetPlanetRaidInfo(raidInfo, false);
@@ -78,7 +72,7 @@ export class PlanetRaidStatusListener extends AbstractGrassListener {
 
     console.log('PLANET RAID ONGOING HANDLER');
 
-    this.stopOreWork();
+    this.holdOreWork();
 
     this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setPlanetRaidStatus(messageData.detail.status);
   }
@@ -90,7 +84,7 @@ export class PlanetRaidStatusListener extends AbstractGrassListener {
 
     console.log('PLANET RAID SHIELD VULNERABLE HANDLER');
 
-    this.stopOreWork();
+    this.holdOreWork();
 
     this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setPlanetRaidStatus(messageData.detail.status);
   }
@@ -98,7 +92,7 @@ export class PlanetRaidStatusListener extends AbstractGrassListener {
   raidEndActions() {
     this.gameState.clearPlanetRaidData();
 
-    // Ore changed hands, so pick up whatever work the player is left with.
+    // Ore may have changed hands, and held proofs can go out again.
     window.dispatchEvent(new TaskCmdReconcileEvent());
 
     this.mapManager.configureAlphaBaseMap()

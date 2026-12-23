@@ -303,7 +303,7 @@ export class KeyPlayer {
       && currentBlockHeight
       && this.planetShieldInfo.block_start_raid
     ) {
-      let health = this.difficultyEstimator.getTimeRemainingEstimate(
+      let health = this.difficultyEstimator.getShieldTimeRemaining(
         this.planetShieldInfo.planetary_shield,
         this.planetShieldInfo.block_start_raid,
         currentBlockHeight
@@ -529,7 +529,7 @@ export class KeyPlayer {
    * @return {string}
    */
   getProjectedShieldBreachTime() {
-    let health = this.difficultyEstimator.getTimeRemainingEstimate(
+    let health = this.difficultyEstimator.getShieldTimeRemaining(
       this.planetShieldInfo.planetary_shield,
       1,
       1

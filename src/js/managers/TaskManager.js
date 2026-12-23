@@ -56,12 +56,6 @@ export class TaskManager {
         this.proofController = new AbortController();
         this.proofRetryNeeded = false;
 
-        /** @type {Object<string, number>} Ore clocks that arrived while the planet was still raided. */
-        this.held_ore_clocks = {};
-
-        /** @type {number} Blocks left in which to look for refine work the indexer has yet to list. */
-        this.refine_work_lookups_remaining = 0;
-
         /*
             TASK_STATE_CHANGED used to propagate task state throughout. Can be
             used by UI elements for updating progress bars and estimates.
@@ -84,7 +78,7 @@ export class TaskManager {
 
                 event.state.setBlockCheckpoint(this.gameState.currentBlockHeight);
                 // Recheck the actual proof at the latest observed block.
-                if (event.state.checkResultHashDifficulty()) {
+                if (event.state.checkResultProof()) {
                     this.complete(event.state.getPID());
                 } else {
                     event.state.setStatus(TASK_STATUS.STARTING);
@@ -144,32 +138,18 @@ export class TaskManager {
         // that no local task is covering yet.
         window.addEventListener(EVENTS.TASK_CMD_RECONCILE, function (event) {
             this.requireObservedWork();
-            this.spawnOutstandingWork();
-        }.bind(this));
-
-        // TASK_CMD_REFRESH_ORE
-        // Dispatched when a planet's shared mine or refine clock changes, which
-        // starts, restarts or stops the work of every eligible struct on it.
-        window.addEventListener(EVENTS.TASK_CMD_REFRESH_ORE, function (event) {
-            this.refreshOreTasks(event.taskType, event.blockStart);
-        }.bind(this));
-
-        // TASK_CMD_AWAIT_REFINE_WORK
-        // Dispatched when the player's stored ore rises from zero, which makes
-        // refining possible again without moving the refine clock.
-        window.addEventListener(EVENTS.TASK_CMD_AWAIT_REFINE_WORK, function (event) {
-            this.awaitRefineWork();
+            this.lookUpWork();
         }.bind(this));
 
         window.addEventListener(EVENTS.BLOCK_HEIGHT_CHANGED, function (event) {
             for (const process of Object.values(this.processes)) {
                 process.setBlockCheckpoint(this.gameState.currentBlockHeight);
             }
-            this.lookForAwaitedRefineWork();
+            this.dropExpiredWork();
             this.retryCompletedProofs();
             if (this.proofRetryNeeded) {
                 this.proofRetryNeeded = false;
-                this.spawnOutstandingWork();
+                this.lookUpWork();
             }
         }.bind(this));
 
@@ -233,7 +213,20 @@ export class TaskManager {
      */
     handleSpawnCommand(task_state) {
         this.requireObservedWork();
-        this.spawnOutstandingWork();
+        this.lookUpWork();
+    }
+
+    /**
+     * Looks up the outstanding work, and again on the next block while the
+     * indexer has yet to reach the height that prompted this.
+     *
+     * @return {Promise<void>}
+     */
+    async lookUpWork() {
+        const session = this.workSession;
+        if (await this.spawnOutstandingWork() === false && session === this.workSession) {
+            this.proofRetryNeeded = true;
+        }
     }
 
     /**
@@ -271,16 +264,6 @@ export class TaskManager {
     }
 
     /**
-     * v0.24.0 refuses the proofs TaskProcess makes, so hashing them is wasted
-     * work until the new proof format is supported.
-     *
-     * @return {boolean}
-     */
-    canProveWork() {
-        return false;
-    }
-
-    /**
      * @param {TaskState} task_state
      * @return {string}
      */
@@ -288,7 +271,7 @@ export class TaskManager {
         const pid = task_state.getPID();
 
         // A spectator's browser never does the watched players' work (raid, build, mining).
-        if (this.gameState.spectatorMode || !this.canProveWork()) {
+        if (this.gameState.spectatorMode) {
             return pid;
         }
 
@@ -390,7 +373,7 @@ export class TaskManager {
 
     /**
      * Queues a completed proof for signing, unless a saved submission already
-     * covers this work or the proof no longer meets the difficulty.
+     * covers this work or the chain would not accept the proof yet.
      *
      * @param {TaskState} state
      * @return {Promise<void>|undefined} the outcome observer, once the proof is queued
@@ -400,6 +383,7 @@ export class TaskManager {
             !this.gameState.signingAccount?.address
             || this.gameState.isSessionCurrent?.() === false
             || !this.processes[state.getPID()]?.state.isSameWork(state)
+            || state.isSubmissionHeld()
         ) {
             return;
         }
@@ -420,7 +404,7 @@ export class TaskManager {
                 }
             }
             state.setBlockCheckpoint(this.gameState.currentBlockHeight);
-            if (!state.checkResultHashDifficulty()) {
+            if (!state.checkResultProof()) {
                 this.sweep(state.getPID());
                 this.requireObservedWork();
                 this.proofRetryNeeded = true;
@@ -672,7 +656,7 @@ export class TaskManager {
         let running_list = [...this.running_queue];
         for (const pid of running_list) {
             if (pid === queue_pid) { return 0; }
-            const current_block_length = this.processes[pid].state.getTimeRemainingEstimate(hashrate, 0 );
+            const current_block_length = this.processes[pid].state.getBlockRemainingEstimate(hashrate, 0 );
             longest_block = (current_block_length > longest_block) ? current_block_length : longest_block;
         }
 
@@ -682,7 +666,7 @@ export class TaskManager {
             let waiting_list = [...this.waiting_queue];
             for (const pid of waiting_list) {
                 if (pid === queue_pid) { break; }
-                const current_block_length = this.processes[pid].state.getTimeRemainingEstimate(hashrate, longest_block );
+                const current_block_length = this.processes[pid].state.getBlockRemainingEstimate(hashrate, longest_block );
                 longest_block = (current_block_length > longest_block) ? current_block_length : longest_block;
             }
         }
@@ -819,92 +803,51 @@ export class TaskManager {
     }
 
     /**
-     * Mining and refining are refused by the chain for as long as a raider sits
-     * on the planet, so no hash found during that window can be redeemed.
-     *
-     * @return {boolean}
+     * Drops daily steps whose window has closed. No event announces this, so
+     * the next lookup is what shows whether there is anything left to do.
      */
-    isPlayerPlanetRaided() {
-        return this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].planetRaidInfo.isRaidActive();
-    }
-
-    /**
-     * Brings the running mine or refine tasks in line with a shared planet
-     * clock, after fetching the structs that clock currently covers.
-     *
-     * @param {string} taskType see ORE_TASK_TYPES
-     * @param {number} block_start Zero when the clock has been cleared.
-     * @return {Promise<void>}
-     */
-    async refreshOreTasks(taskType, block_start) {
-        // A notification, even one with a zero or cleared clock, only asks for
-        // a refresh. Only the ready snapshot may replace or remove real work.
-        this.requireObservedWork();
-        try {
-            const work = await this.fetchWork();
-            this.syncOreTasks(taskType, work);
-        } catch (error) {
-            console.warn('[TaskManager] could not refresh ore work:', error);
+    dropExpiredWork() {
+        for (const [pid, process] of Object.entries(this.processes)) {
+            if (process.state.isExpired()) {
+                this.terminate(pid);
+                this.proofRetryNeeded = true;
+            }
         }
     }
 
     /**
-     * Starts, replaces and stops the tasks of one ore type so they match the
+     * Starts, updates and stops the tasks of one ore type so they match the
      * work the chain currently recognises.
      *
-     * Every eligible struct on a planet shares that planet's clock, and the
-     * chain no longer reports a per-struct stop: a rig going offline leaves the
-     * clock untouched, so the work list is the only signal that it should no
-     * longer be hashing.
+     * A raid or missing ore leaves the step listed with a submission blocker.
+     * Its proof stays valid until the daily deadline, so it keeps hashing and
+     * submitCompletedProof holds the result.
      *
      * @param {string} taskType see ORE_TASK_TYPES
      * @param {Work[]} work
-     * @param {number|null} block_start The clock as reported by GRASS. Only the
-     *   tutorial hashes against it; real work uses the indexed record.
      */
-    syncOreTasks(taskType, work, block_start = null) {
+    syncOreTasks(taskType, work) {
         if (!this.isWorkCurrent(work)) {
             return;
         }
-        const eligible = this.isPlayerPlanetRaided()
-            ? []
-            : work.filter((workTask) =>
-                workTask.category === taskType
-                && workUint64(this.taskBlockStart(workTask, block_start)) > 0n
-            );
-        const eligible_ids = eligible.map((workTask) => workTask.object_id);
+        const tasks = work
+            .filter(workTask => workTask.category === taskType)
+            .map(workTask => this.taskStateFactory.initTaskFromWork(workTask))
+            .filter(task => !task.isExpired());
+        const current = tasks.map(task => task.getPID());
 
         for (const pid of this.getProcessIdsByType(taskType)) {
-            if (!eligible_ids.includes(pid)) {
+            if (!current.includes(pid)) {
                 this.terminate(pid);
             }
         }
 
-        for (const workTask of eligible) {
-            const task_block_start = this.taskBlockStart(workTask, block_start);
-
-            // Without a clock there is nothing to hash against.
-            if (task_block_start === null || String(task_block_start) === '0') {
-                continue;
-            }
-
-            // Respawn even when the range is unchanged, so the task picks up the
-            // new source height. TaskProcess keeps its nonces at the same anchor
-            // and refuses older rules.
-            this.spawn(this.taskStateFactory.initTaskFromWork({...workTask, block_start: task_block_start}));
+        // Respawn even when nothing but the snapshot changed, so the task picks
+        // up its new source height and blocker. TaskProcess keeps its nonces for
+        // the same challenge and refuses older rules.
+        for (const task of tasks) {
+            this.spawn(task);
         }
-    }
-
-    /**
-     * The clock a work task hashes against. Real work always uses the indexed
-     * record; a GRASS clock is only a prompt to fetch it.
-     *
-     * @param {Work} workTask
-     * @param {number|null} block_start
-     * @return {number|string|null}
-     */
-    taskBlockStart(workTask, block_start) {
-        return workTask.block_start;
     }
 
     /**
@@ -1024,8 +967,6 @@ export class TaskManager {
         this.outstanding_work_lookup = null;
         this.workSnapshot = null;
         this.workHeightFloor = 0n;
-        this.refine_work_lookups_remaining = 0;
-        this.held_ore_clocks = {};
         this.setManagerStatus(TASK_MANAGER_STATUS.OFFLINE);
         for (const process of Object.values(this.processes)) {
             process.clearWorker();
@@ -1036,63 +977,10 @@ export class TaskManager {
     }
 
     /**
-     * Starts looking for the refine work that stored ore rising from zero
-     * makes available.
-     *
-     * Extracting ore leaves the refine clock alone, so no clock event follows
-     * to start the refineries and only the work list knows. The ore change can
-     * reach the browser before the indexer lists that work, so the lookup is
-     * repeated on the next few blocks until a refine task is running.
-     *
-     * Only refine work is synced. The mine clock moves in the same block as the
-     * ore, and the work record may still carry the old one.
-     */
-    awaitRefineWork() {
-        this.refine_work_lookups_remaining = TASK.REFINE_WORK_LOOKUP_BLOCKS;
-        this.lookForAwaitedRefineWork();
-    }
-
-    /**
-     * @return {Promise<void>}
-     */
-    lookForAwaitedRefineWork() {
-        if (this.refine_work_lookups_remaining <= 0) {
-            return Promise.resolve();
-        }
-
-        if (this.getProcessIdsByType(TASK_TYPES.REFINE).length) {
-            this.refine_work_lookups_remaining = 0;
-            return Promise.resolve();
-        }
-
-        this.refine_work_lookups_remaining--;
-
-        return this.fetchWork()
-            .then((work) => this.startAwaitedRefineWork(work))
-            .catch((error) => {
-                console.warn('[TaskManager] could not look for refine work:', error);
-            });
-    }
-
-    /**
-     * @param {Work[]} work
-     */
-    startAwaitedRefineWork(work) {
-        // A refine task started while the request was out runs on the clock
-        // GRASS reported, which leads the work record.
-        if (this.getProcessIdsByType(TASK_TYPES.REFINE).length) {
-            return;
-        }
-
-        this.syncOreTasks(TASK_TYPES.REFINE, work);
-    }
-
-    /**
      * Picks up outstanding work the player isn't running yet, such as refining
      * that only became possible once ore changed hands during a raid.
      *
-     * A complete snapshot reconciles removals as well as new work. Ore tasks
-     * additionally depend on the planet's shared clocks and raid state.
+     * A complete snapshot reconciles removals as well as new work.
      *
      * @return {Promise<boolean>} false when no current work snapshot was available
      */
@@ -1132,8 +1020,7 @@ export class TaskManager {
         }
 
         work.forEach((workTask) => {
-            // Ore work runs off the planet's shared clock and is reconciled
-            // below, where the stops this pass cannot see are handled too.
+            // Reconciled below, where work that has stopped is handled too.
             if (ORE_TASK_TYPES.includes(workTask.category)) {
                 return;
             }
@@ -1156,23 +1043,8 @@ export class TaskManager {
         });
 
         for (const taskType of ORE_TASK_TYPES) {
-            this.syncOreTasks(taskType, work, this.consumeHeldOreClock(taskType));
+            this.syncOreTasks(taskType, work);
         }
-    }
-
-    /**
-     * Takes back the ore clock that was held while the planet was raided. The
-     * chain announces a given clock once, so this is the only copy of it and it
-     * leads whatever the indexer has written.
-     *
-     * @param {string} taskType see ORE_TASK_TYPES
-     * @return {number|null}
-     */
-    consumeHeldOreClock(taskType) {
-        const block_start = this.held_ore_clocks[taskType] ?? null;
-        delete this.held_ore_clocks[taskType];
-
-        return block_start;
     }
 
     /**

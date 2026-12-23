@@ -1,5 +1,6 @@
 import {SessionAuthorityManager} from "./SessionAuthorityManager";
 import {isWellFormedRecoveryKey} from "../util/RecoveryKey";
+import {ProductionManager} from "./ProductionManager";
 import {WorkRefreshManager} from "./WorkRefreshManager";
 import {CHAIN} from "../constants/ChainConstants";
 import {deviceChangeIntent} from "../util/DeviceChangeIntent";
@@ -98,6 +99,7 @@ export class AuthManager {
     this.gameState.alphaRefresh = new AlphaRefreshManager(gameState, guildAPI);
     this.sessionAuthority = new SessionAuthorityManager(gameState, signingClientManager, () => this.logout());
     this.workRefresh = new WorkRefreshManager(gameState, guildAPI, taskManager);
+    this.production = new ProductionManager(gameState, guildAPI);
     window.addEventListener('storage', event => this.handleSessionClosed(event));
   }
 
@@ -371,6 +373,7 @@ export class AuthManager {
         await this.taskManager.restoreTasksFromDB();
         assertCurrent();
         this.workRefresh?.start();
+        this.production?.start();
 
         window.dispatchEvent(new LoginCompleteEvent());
 
@@ -384,6 +387,7 @@ export class AuthManager {
         newPlanetListener.redirectCallback = () => {
           if (signal?.aborted || this.gameState.signingAccount?.address !== address) return;
           this.workRefresh?.start();
+          this.production?.start();
           window.dispatchEvent(new LoginCompleteEvent());
         };
 
@@ -667,6 +671,7 @@ export class AuthManager {
     this.signingClientManager.stopForLogout();
     this.sessionAuthority?.stop();
     this.workRefresh?.stop();
+    this.production?.stop();
     this.taskManager?.closeSession?.();
     this.gameState.alphaRefresh.stop();
     this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].clearFunds();

@@ -83,7 +83,7 @@ export class JournalTest extends DTestSuite {
 
   startEntriesAreOpenAndReadTest = new DTest('startEntriesAreOpenAndReadTest', function() {
     const state = {v: 1, e: 0};
-    const start = JOURNAL_ENTRIES.get('codex.hoag-incident');
+    const start = JOURNAL_ENTRIES.get('codex.naros-3-incident');
     const locked = JOURNAL_ENTRIES.get('howto.structs-basics');
 
     this.assertEquals(JournalState.isUnlocked(start, state), true);
@@ -128,7 +128,7 @@ export class JournalTest extends DTestSuite {
     const {objectiveServices, applied} = services({v: 1, e: 0, j: {'howto.battery': {u: 1764500000000}}});
 
     this.assertEquals(objectiveServices.unlockJournalEntry('howto.battery', true), false);
-    this.assertEquals(objectiveServices.unlockJournalEntry('codex.hoag-incident', true), false);
+    this.assertEquals(objectiveServices.unlockJournalEntry('codex.naros-3-incident', true), false);
     this.assertEquals(objectiveServices.unlockJournalEntry('howto.energy', true), true);
     this.assertEquals(applied.length, 1);
   });
@@ -136,7 +136,7 @@ export class JournalTest extends DTestSuite {
   readingRecordsOnlyLockedEntriesOnceTest = new DTest('readingRecordsOnlyLockedEntriesOnceTest', function() {
     const {objectiveServices, applied} = services({v: 1, e: 0, j: {'howto.energy': {u: 1764500000000}}});
 
-    objectiveServices.markRead('codex.hoag-incident');
+    objectiveServices.markRead('codex.naros-3-incident');
     objectiveServices.markRead('howto.energy');
     objectiveServices.markRead('howto.energy');
 

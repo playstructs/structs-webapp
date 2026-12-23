@@ -3,12 +3,12 @@ import {PLAYER_TYPES} from "../constants/PlayerTypes";
 import {STRUCT_UNIT_DEFENSES, STRUCT_WEAPON_CONTROL, STRUCT_WEAPON_SYSTEM} from "../constants/StructConstants";
 import {OBJECTIVES, OBJECTIVES_BY_ID, ARRIVAL, INTRO, OBJECTIVES_MENU_HINT, JOURNAL_INTRO} from "./definitions/index";
 import {check, CONTEXT_SOURCES} from "./conditions";
-import {OBJECTIVE_FACTS, ObjectiveFactListener} from "../grass_listeners/ObjectiveFactListener";
+import {OBJECTIVE_FACTS, ObjectiveFactListener, stepFact} from "../grass_listeners/ObjectiveFactListener";
 import {ObjectiveStateChangedEvent} from "../events/ObjectiveStateChangedEvent";
 import {t} from "../i18n/Copy";
 
-/** Objectives completed from ledger history, and the fact each needs. */
-const HISTORY_OBJECTIVES = OBJECTIVES.filter(definition => definition.completion.kind === 'history');
+/** Objectives that ledger history can complete. */
+const HISTORY_OBJECTIVES = OBJECTIVES.filter(definition => ['history', 'step-done'].includes(definition.completion.kind));
 
 /** How often a tab coming back into view may re-read the ledger history. */
 const FACTS_REFRESH_MS = 60000;
@@ -119,6 +119,7 @@ export class ObjectiveEngine {
       this.director.enqueueSequence('first-objective-hints', missed);
     }
 
+    this.recordProduction();
     this.ready = true;
     this.evaluate();
     this.refreshFactsIfNeeded(true);
@@ -157,6 +158,10 @@ export class ObjectiveEngine {
     window.addEventListener(EVENTS.FLEET_CHANGED, forPlayer(reevaluate), options);
     window.addEventListener(EVENTS.STRUCT_COUNT_CHANGED, forPlayer(reevaluate), options);
     window.addEventListener(EVENTS.UNDISCOVERED_ORE_COUNT_CHANGED, forPlayer(reevaluate), options);
+    window.addEventListener(EVENTS.PRODUCTION_CHANGED, () => {
+      this.recordProduction();
+      this.requestEvaluate();
+    }, options);
     window.addEventListener(EVENTS.STRUCT_DESTROYED, event => this.onStructDestroyed(event), options);
     window.addEventListener(EVENTS.STRUCT_ATTACK_RESOLVED, event => this.onAttackResolved(event.detail), options);
 
@@ -203,6 +208,7 @@ export class ObjectiveEngine {
    */
   evaluate({silent = false, history = null} = {}) {
     let changes = 0;
+    let news = 0;
 
     for (let pass = 0; pass < 20; pass++) {
       let passChanges = 0;
@@ -214,14 +220,20 @@ export class ObjectiveEngine {
         let entry = this.state().o?.[definition.id];
 
         if (!entry?.a && definition.prerequisites.every(requirement => this.check(requirement, definition, entry, history))) {
+          passChanges++;
+          if (definition.impliedBy && this.state().s?.[`fact.${definition.impliedBy}`]) {
+            this.fillIn(definition);
+            continue;
+          }
           this.acquire(definition, silent);
           entry = this.state().o?.[definition.id];
-          passChanges++;
+          news++;
         }
 
         if (entry?.a && !entry.c && this.check(definition.completion, definition, entry, history)) {
           this.complete(definition, silent);
           passChanges++;
+          news++;
         }
       }
 
@@ -233,13 +245,26 @@ export class ObjectiveEngine {
 
     if (changes > 0) {
       window.dispatchEvent(new ObjectiveStateChangedEvent());
-      if (!silent) {
+      if (!silent && news > 0) {
         this.tick({iconHTML: '<i class="sui-icon sui-icon-objectives"></i>', text: t('ticker.objectives-updated'), status: true});
       }
       this.refreshFactsIfNeeded(false);
     }
     this.director.refresh();
     return changes;
+  }
+
+  /**
+   * Fills in an objective silently and already dismissed, because the player is
+   * known to have done it before it could be given: the daily steps behind an
+   * Alpha Ore mined before those steps had objectives, say.
+   *
+   * @param {object} definition
+   */
+  fillIn(definition) {
+    this.acquire(definition, true);
+    this.complete(definition, true);
+    this.store.apply({o: {[definition.id]: {d: this.now()}}});
   }
 
   check(requirement, definition, entry, history) {
@@ -310,6 +335,22 @@ export class ObjectiveEngine {
     if (!this.state().s?.[`fact.${fact}`]) {
       this.store.apply({s: {[`fact.${fact}`]: at}});
       this.requestEvaluate();
+    }
+  }
+
+  /**
+   * Notes the daily steps the player's rigs show as done, and any run lost to a
+   * missed day. Only a run with a step done can be lost.
+   */
+  recordProduction() {
+    for (const production of this.gameState.production ?? []) {
+      const done = production.progress_reset ? 1 : production.getStepsDone();
+      for (let step = 1; step <= done; step++) {
+        this.recordFact(stepFact(production.category, step), this.now());
+      }
+      if (production.progress_reset) {
+        this.setTrigger(`${production.category.toLowerCase()}-reset`);
+      }
     }
   }
 

@@ -1901,6 +1901,89 @@ a.objective-dismiss:visited {
   padding: var(--spacing-md);
 }
 
+.sui-page-body-screen-content:has(.objectives-panel-empty) {
+  height: 100%;
+}
+
+#sui-offcanvas:has(.objectives-panel-empty) .sui-offcanvas-header {
+  border-color: transparent;
+}
+
+.objectives-panel-empty {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---- Extractor and Refinery menus (Figma Multi-Hash Resources 1591:139628) ---- */
+
+.production-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xl);
+  text-align: left;
+}
+
+.production-step > .sui-section-tag:last-child {
+  margin-bottom: 0;
+}
+
+.production-job {
+  display: flex;
+  padding: 11px;
+  border: 1px solid var(--border);
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-body);
+}
+
+.production-job.production-loading {
+  height: 84px;
+  flex-direction: row;
+  justify-content: center;
+  gap: var(--spacing-xl);
+}
+
+.production-loading i {
+  width: 4px;
+  height: 4px;
+  background: var(--border);
+}
+
+.production-status {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.production-time {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 320 wide as in Figma, centred on the panel rather than on the icon, where it would be cut off. */
+.production-time .sui-tooltip {
+  left: 50% !important;
+  width: 320px;
+  box-sizing: border-box;
+  transform: translateX(-50%);
+}
+
+.production-tip,
+a.production-tip:link,
+a.production-tip:visited {
+  display: flex;
+  padding: var(--spacing-md);
+  text-decoration: none;
+}
+
 /* Same framing as the HR Bot's lottie (.tutorial-dialogue-portrait svg). */
 .map-dialogue-portrait img {
   position: absolute;

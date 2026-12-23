@@ -430,12 +430,11 @@ node tools/proto/verify-gameplay-release.cjs /path/to/structsd
 The gameplay suite drives all 17 real builders and exact signing/simulation,
 including reload, authority changes, expiry while signing, charge ordering and
 uncertain outcomes. The release check uses real signed app transactions and
-native simulation on disposable in-memory chains: build proofs, refinement to
-the vault, stale anchors, destroyed state, charge and dynamic name permissions.
-No running testnet state is changed. Against v0.24.0, `TestClientGameplaySimulation`
-fails for build and refine because it still sends the old proofs; it has to be
-updated together with the new ones. Rendered-browser acceptance remains a
-separate release gate.
+native simulation on disposable in-memory chains: build proofs, a refinery
+switched on and its last daily step paid out to the vault, stale challenges,
+destroyed state, charge and dynamic name permissions. Its daily steps use a small
+work value, since a real one takes minutes. No running testnet state is changed.
+Rendered-browser acceptance remains a separate release gate.
 
 ### Catalog/work freshness and proof recovery
 
@@ -445,10 +444,10 @@ and preserves existing type-object references when a complete newer catalog
 arrives. Visible polling, reconnect and new blocks also reconcile
 the player's work. Reads time out after 15 seconds; stale, conflicting, malformed
 or incomplete work cannot replace or remove accepted tasks. Notifications request
-a fresh read instead of supplying an unversioned proof anchor.
+a fresh read instead of supplying an unversioned proof challenge.
 
 Finishing a hash attaches an observer to its durable queue ID. Recovery matches
-the original object, category, raid target and anchor through the actual proof
+the original object, category, raid target and challenge through the actual proof
 input; signed bytes outrank a mutable saved intent. Unknown submissions only
 reconcile. A definitive failure permits hashing again only after a newer complete
 work snapshot. Removing a local task or logging out does not remove its journal.
@@ -457,9 +456,11 @@ block, while logout cancels its observer. Tutorial costs use the release's
 BuildCharge=1 and extractor BuildDifficulty=10, and simulated unsupported actions
 cannot enter the real queue.
 
+The production suite covers the Extractor and Refinery menus and the reads behind
+them: a lagging indexer, late and failed replies, the Daily Reset and logout.
 The freshness and work-recovery suites exercise these paths with the real API
 parsers, task/queue managers and offline signed transactions. Together with the
-existing checks, `test:proto` runs every `*.test.js` file here (25 suites). It
+existing checks, `test:proto` runs every `*.test.js` file here (26 suites). It
 runs all of them even after a failure, lists the failed suites, and a suite whose
 main promise never settles fails. These are controlled fixtures, not
 live broadcasts or full end-to-end browser acceptance. The legacy `src/js/tests`

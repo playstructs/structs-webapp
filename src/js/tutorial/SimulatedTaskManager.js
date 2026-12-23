@@ -1,5 +1,4 @@
 import {TaskManager} from "../managers/TaskManager";
-import {workUint64} from "../util/WorkDifficulty";
 
 const SIMULATED_PROOF_METHODS = {
   RAID: 'queueMsgPlanetRaidComplete',
@@ -10,8 +9,8 @@ const SIMULATED_PROOF_METHODS = {
 
 /**
  * Task manager for the tutorial. Work comes from the TutorialWorld rather than
- * an indexed snapshot, so there is no snapshot to validate, no saved signing
- * evidence to reconcile, and GRASS ore clocks are applied directly.
+ * an indexed snapshot, so there is no snapshot to validate and no saved signing
+ * evidence to reconcile.
  */
 export class SimulatedTaskManager extends TaskManager {
 
@@ -22,15 +21,6 @@ export class SimulatedTaskManager extends TaskManager {
    */
   handleSpawnCommand(task_state) {
     this.spawn(task_state);
-  }
-
-  /**
-   * The tutorial has no chain to refuse its proofs.
-   *
-   * @return {boolean}
-   */
-  canProveWork() {
-    return true;
   }
 
   /**
@@ -54,54 +44,6 @@ export class SimulatedTaskManager extends TaskManager {
   }
 
   retryCompletedProofs() {
-  }
-
-  /**
-   * Applies a GRASS ore clock to the simulated work.
-   *
-   * @param {string} taskType see ORE_TASK_TYPES
-   * @param {number} block_start Zero when the clock has been cleared.
-   * @return {Promise<void>}
-   */
-  async refreshOreTasks(taskType, block_start) {
-    // A cleared clock stops the work outright, and cancels anything held
-    // over from a raid since there is no longer a clock to go back to.
-    if (block_start == null || workUint64(block_start) === 0n) {
-      delete this.held_ore_clocks[taskType];
-      this.terminateAllByType(taskType);
-      return;
-    }
-
-    // The chain shifts the ore clocks forward the moment a raid ends, in the
-    // same block as the raid result and ahead of it, so this can arrive
-    // while the raid is still being played out on screen. Hold it rather
-    // than drop it: the chain announces a given clock once, and the next
-    // reconcile is what puts it back to work.
-    if (this.isPlayerPlanetRaided()) {
-      this.held_ore_clocks[taskType] = block_start;
-      this.terminateAllByType(taskType);
-      return;
-    }
-
-    delete this.held_ore_clocks[taskType];
-
-    try {
-      const work = await this.fetchWork();
-      this.syncOreTasks(taskType, work, block_start);
-    } catch (error) {
-      console.warn('[SimulatedTaskManager] could not refresh ore work:', error);
-    }
-  }
-
-  /**
-   * The GRASS clock leads the simulated work record.
-   *
-   * @param {Work} workTask
-   * @param {number|null} block_start
-   * @return {number|string|null}
-   */
-  taskBlockStart(workTask, block_start) {
-    return block_start ?? workTask.block_start;
   }
 
   acceptWorkSnapshot() {

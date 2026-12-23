@@ -38,8 +38,7 @@ class WorkExactResponseTest extends ApiManagerTestCase
             // SET ROLE does not apply the login role's configured search_path.
             $db->executeStatement('SET LOCAL search_path=cache,public,structs');
             $manager = new WorkManager($this->entityManager($db), $this->validator());
-            foreach ([$manager->getAllWorkByPlayerId('1-990970'), $manager->getWorkByGuildId('0-990970', 1),
-                $manager->getAllWorkPaged(1)] as $response) {
+            foreach ([$manager->getWorkByGuildId('0-990970', 1), $manager->getAllWorkPaged(1)] as $response) {
                 $payload = json_decode($response->getContent(), true);
                 $this->assertSame(200, $response->getStatusCode());
                 $this->assertSame($start, $payload['data'][0]['block_start']);
@@ -62,5 +61,114 @@ class WorkExactResponseTest extends ApiManagerTestCase
             $db->rollBack();
             $db->close();
         }
+    }
+
+    /**
+     * The challenge is structs-pg's fixed vector for this owner, planet and
+     * struct on day 20756 (tests/v024-signer-work.sql).
+     */
+    public function testPlayerWorkAndProductionFollowTheDailyStep(): void
+    {
+        $url = getenv('INTEGRATION_DATABASE_URL');
+        if (!$url) {
+            $this->markTestSkipped('Requires the disposable Sqitch database');
+        }
+        $challenge = '2ef9ab5f60c7fa184f7eeb18bffc70ec1ef613ed6b8734121fc73e8d2a8ce9d1';
+        $db = DriverManager::getConnection(['url' => $url]);
+        $db->beginTransaction();
+        try {
+            $db->executeStatement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+            $db->executeStatement("INSERT INTO structs.struct_type(id,category,planetary_mining,passive_draw_p) VALUES (990940,'planet','oreMiningRig',10)");
+            $db->executeStatement("INSERT INTO structs.planet(id,owner,status,map) VALUES ('2-990940','1-990940','active','{\"land\":[\"5-990940\"]}')");
+            $db->executeStatement("INSERT INTO structs.player(id,primary_address,planet_id) VALUES('1-990940','production-fixture','2-990940')");
+            $db->executeStatement("INSERT INTO structs.struct(id,index,type,owner,location_type,location_id,operating_ambit,slot,is_destroyed)
+                VALUES ('5-990940',990940,990940,'1-990940','planet','2-990940','land',0,false)");
+            $db->executeStatement("INSERT INTO structs.struct_attribute(id,object_id,object_type,attribute_type,val)
+                VALUES ('1-5-990940','5-990940','struct','status',7)");
+            $db->executeStatement("INSERT INTO structs.grid(id,object_id,object_type,attribute_type,val)
+                VALUES ('0-2-990940','2-990940','planet','ore',1)");
+            $db->executeStatement('DELETE FROM structs.production_clock');
+            $db->executeStatement("INSERT INTO structs.production_clock VALUES(true,'structstestnet-111',4796001,'2026-10-30T00:00:00Z',20756,1,86400,3,6,1,0)");
+            $db->executeStatement("INSERT INTO structs.production_slot(player_id,kind,struct_id,planet_id,attempt,solved_day,has_solved,progress,
+                    snapshot_load,source_height,job_day,start_height,start_seconds,start_nanos,draw,step,work,header,challenge,version)
+                VALUES ('1-990940',1,'5-990940','2-990940',1,0,false,0,25010,4796000,20756,4796000,20756*86400::bigint,0,10,1,1,
+                    decode(repeat('aa',32),'hex'),decode('$challenge','hex'),1)");
+
+            $work = $this->read($db, static fn (WorkManager $manager) => $manager->getAllWorkByPlayerId('1-990940'));
+            $this->assertCount(1, $work);
+            $this->assertSame('MINE', $work[0]['category']);
+            $this->assertSame($challenge, $work[0]['challenge']);
+            $this->assertSame('18446744073709551615', $work[0]['score_limit']);
+            $this->assertSame('4796001', $work[0]['first_legal_height']);
+            $this->assertSame((string) (20757 * 86400), $work[0]['deadline']);
+            $this->assertNull($work[0]['work_range']);
+            $this->assertSame('eligible', $work[0]['status']);
+
+            $production = $this->production($db);
+            $this->assertSame([3, 0, 1, true, false], [$production['required'], $production['progress'],
+                $production['next_step'], $production['online'], $production['progress_reset']]);
+            $this->assertSame('active', $production['activation_blocker']);
+
+            $db->executeStatement("UPDATE structs.planet SET location_list_start='9-990941' WHERE id='2-990940'");
+            $this->assertSame('under_raid', $this->production($db)['submission_blocker']);
+            $db->executeStatement("UPDATE structs.planet SET location_list_start=NULL WHERE id='2-990940'");
+
+            // Solved today: offline until the next window, with the step kept.
+            $db->executeStatement("UPDATE structs.production_slot SET solved_day=20756,has_solved=true,progress=1,job_day=NULL,start_height=NULL,
+                start_seconds=NULL,start_nanos=NULL,draw=NULL,step=NULL,work=NULL,header=NULL,challenge=NULL,version=NULL WHERE player_id='1-990940'");
+            $db->executeStatement("UPDATE structs.struct_attribute SET val=3 WHERE id='1-5-990940'");
+            $production = $this->production($db);
+            $this->assertSame(['solved_today', 1, true, false], [$production['activation_blocker'], $production['progress'],
+                $production['solved_today'], $production['progress_reset']]);
+            $this->assertSame([], $this->read($db, static fn (WorkManager $manager) => $manager->getAllWorkByPlayerId('1-990940')));
+
+            // The next day keeps the streak, the day after loses it.
+            $db->executeStatement('UPDATE structs.production_clock SET day=20757');
+            $production = $this->production($db);
+            $this->assertSame(['', 1, 2, false], [$production['activation_blocker'], $production['progress'],
+                $production['next_step'], $production['progress_reset']]);
+            $db->executeStatement('UPDATE structs.production_clock SET day=20758');
+            $production = $this->production($db);
+            $this->assertSame([0, 1, true], [$production['progress'], $production['next_step'], $production['progress_reset']]);
+
+            // A run that paid out on its last day has no progress to lose. An
+            // earlier payout belongs to an earlier run.
+            $this->recordPayout($db, 20755);
+            $this->assertTrue($this->production($db)['progress_reset']);
+            $this->recordPayout($db, 20756);
+            $this->assertFalse($this->production($db)['progress_reset']);
+        } finally {
+            $db->rollBack();
+            $db->close();
+        }
+    }
+
+    private function recordPayout(\Doctrine\DBAL\Connection $db, int $day): void
+    {
+        $db->executeStatement("INSERT INTO structs.ledger(time,address,amount_p,block_height,action,direction,denom)
+            VALUES(to_timestamp(:day * 86400::bigint + 60),'production-fixture',1000000,4796002,'mined','credit','ore')", ['day' => $day]);
+    }
+
+    private function production(\Doctrine\DBAL\Connection $db): array
+    {
+        $rows = $this->read($db, static fn (WorkManager $manager) => $manager->getProductionByPlayerId('1-990940'));
+        $this->assertCount(1, $rows);
+
+        return $rows[0];
+    }
+
+    /**
+     * Reads as the restricted webapp role, then restores the fixture owner.
+     */
+    private function read(\Doctrine\DBAL\Connection $db, callable $query): array
+    {
+        $db->executeStatement('SET LOCAL ROLE structs_webapp');
+        $db->executeStatement('SET LOCAL search_path=cache,public,structs');
+        $response = $query(new WorkManager($this->entityManager($db), $this->validator()));
+        $db->executeStatement('RESET ROLE');
+        $db->executeStatement('RESET search_path');
+        $this->assertSame(200, $response->getStatusCode());
+
+        return json_decode($response->getContent(), true)['data'];
     }
 }

@@ -43,14 +43,64 @@ class WorkManager
      */
     public function getAllWorkByPlayerId(string $player_id): Response
     {
-        $query = '
+        // Queued and closed raids have no challenge to hash yet.
+        $query = "
             SELECT vw.object_id, vw.player_id, vw.target_id, vw.category,
-                   vw.block_start::text AS block_start, vw.difficulty_target::text AS difficulty_target,
-                   vw.location_type, vw.location_id, vw.planet_id
-            FROM view.work vw
+                   vw.location_type, vw.location_id, vw.planet_id,
+                   vw.proof_version, encode(vw.challenge, 'hex') AS challenge,
+                   vw.block_start::text AS block_start, vw.work_range::text AS work_range,
+                   vw.score_limit::text AS score_limit, vw.first_legal_height::text AS first_legal_height,
+                   vw.deadline::text AS deadline, vw.step, vw.status, vw.submission_blocker
+            FROM view.work_v024 vw
             WHERE vw.player_id = :player_id
-            ORDER BY vw.block_start ASC;
-        ';
+              AND vw.challenge IS NOT NULL
+            ORDER BY vw.block_start ASC, vw.object_id ASC;
+        ";
+
+        $requestParams = [ApiParameters::PLAYER_ID => $player_id];
+        $requiredFields = [ApiParameters::PLAYER_ID];
+
+        return $this->queryAllStamped(
+            $this->entityManager,
+            $this->apiRequestParsingManager,
+            $query,
+            $requestParams,
+            $requiredFields,
+            'work'
+        );
+    }
+
+    /**
+     * Daily extraction and refinement for each of the player's surviving rigs.
+     * A lapsed streak reads as zero progress, as a finished run does, so
+     * progress_reset reports whether the last solved day went without a payout.
+     *
+     * @throws Exception
+     */
+    public function getProductionByPlayerId(string $player_id): Response
+    {
+        $query = "
+            SELECT p.struct_id, p.player_id, p.planet_id,
+                   CASE WHEN p.kind = 1 THEN 'MINE' ELSE 'REFINE' END AS category,
+                   p.required, p.progress, p.solved_today, p.next_step, p.online,
+                   p.activation_blocker, p.submission_blocker, p.deadline::text AS deadline, p.work::text AS work,
+                   p.has_solved AND p.day > p.solved_day + 1 AND NOT EXISTS (
+                       SELECT
+                       FROM structs.asset_owner o
+                       JOIN structs.ledger l ON l.address = o.address
+                       WHERE o.owner_type = 'player'
+                         AND o.owner_id = p.player_id
+                         AND l.action = CASE WHEN p.kind = 1 THEN 'mined' ELSE 'refined' END::structs.ledger_action
+                         AND l.direction = 'credit'
+                         AND l.time >= to_timestamp((p.solved_day * p.deadline / (p.day + 1))::double precision)
+                         AND l.time < to_timestamp(((p.solved_day + 1) * p.deadline / (p.day + 1))::double precision)
+                   ) AS progress_reset
+            FROM view.production p
+            WHERE p.player_id = :player_id
+              AND p.struct_id IS NOT NULL
+              AND p.activation_blocker <> 'destroyed'
+            ORDER BY p.kind ASC, p.struct_id ASC;
+        ";
 
         $requestParams = [ApiParameters::PLAYER_ID => $player_id];
         $requiredFields = [ApiParameters::PLAYER_ID];

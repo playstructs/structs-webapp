@@ -466,6 +466,7 @@ startApplication().catch(error => {
   signingClientManager.stopForLogout?.();
   authManager.sessionAuthority?.stop();
   authManager.workRefresh?.stop();
+  authManager.production?.stop();
   gameState.alphaRefresh?.stop();
   taskManager.closeSession?.();
   MenuPage.router.goto('Auth', 'index');

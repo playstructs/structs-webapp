@@ -33,7 +33,9 @@ function meta(height='4796000',models=[]){
     inventory_authority:'current-claims-v1',data_ready:true,transaction_ready:true,required_models:models,
     models:Object.fromEntries(models.map(name=>[name,{height,ready:true}]))};
 }
-const row=(id='5-1',category='MINE')=>({object_id:id,player_id:'1-1',category,target_id:id,block_start:'4795900',difficulty_target:'10'});
+const row=(id='5-1',category='MINE')=>({object_id:id,player_id:'1-1',category,target_id:id,block_start:'4795900',
+  proof_version:1,challenge:'ab'.repeat(32),work_range:null,score_limit:'30744573456',first_legal_height:'4795901',
+  deadline:String(Math.floor(Date.now()/1000)+3600),step:1,submission_blocker:''});
 function fixture(){
   globals();
   const state=Object.assign(Object.create(GameState.prototype),{persistenceEnabled:true,sessionBoundary:null,
@@ -99,15 +101,20 @@ async function workTests(){
     assert.equal(await read,false);assert.deepEqual(late.tasks.spawned,[]);
   }
   const hint=fixture();hint.tasks.processes['5-1']={state:{task_type:'MINE'}};hint.state.currentBlockHeight=4796002;
-  await hint.tasks.refreshOreTasks('MINE','4796002');assert.deepEqual(hint.tasks.stopped,[]);assert.deepEqual(hint.tasks.spawned,[]);
-  hint.control.workMeta=meta('4796002',['work']);hint.control.rows[0].block_start='4796002';
-  await hint.tasks.spawnOutstandingWork();assert.equal(hint.tasks.spawned[0].block_start,'4796002');
-  await hint.tasks.refreshOreTasks('MINE','0');assert.deepEqual(hint.tasks.stopped,[],'A delayed zero hint cannot clear a newer native work clock');
-  hint.control.workMeta=meta('4796003',['work']);hint.control.rows[0].block_start='0';
-  await hint.tasks.refreshOreTasks('MINE','0');assert.deepEqual(hint.tasks.stopped,['5-1'],'An authoritative exact-zero clock stops work');
+  const reconcile=()=>{hint.tasks.requireObservedWork();return hint.tasks.lookUpWork();};
+  hint.control.rows=[];await reconcile();
+  assert.deepEqual(hint.tasks.stopped,[],'An indexer behind the current block cannot stop active work');
+  assert.equal(hint.tasks.proofRetryNeeded,true,'It is asked again on the next block');
+  hint.tasks.proofRetryNeeded=false;hint.control.workMeta=meta('4796002',['work']);hint.control.rows=[{...row(),step:2}];
+  await reconcile();assert.equal(hint.tasks.spawned[0].step,2);assert.equal(hint.tasks.proofRetryNeeded,false);
+  hint.control.workMeta=meta('4796003',['work']);hint.control.rows=[{...row(),deadline:String(Math.floor(Date.now()/1000)-1)}];
+  await reconcile();assert.deepEqual(hint.tasks.stopped,['5-1'],'A step past its Daily Reset is not hashed');
+  hint.tasks.stopped=[];hint.tasks.processes['5-1']={state:{task_type:'MINE'}};
+  hint.control.workMeta=meta('4796004',['work']);hint.control.rows=[];
+  await reconcile();assert.deepEqual(hint.tasks.stopped,['5-1'],'A closed step stops');
   const ordered=fixture();ordered.control.rows=[row('5-1'),row('5-2')];await ordered.tasks.fetchWork();
   ordered.control.rows.reverse();await ordered.tasks.fetchWork(); // SQL ties can change list order without changing state.
-  console.log('Work readiness, exact values, empty/older/conflicting responses, clock catch-up and session fencing passed.');
+  console.log('Work readiness, exact values, empty/older/conflicting responses, indexer catch-up and session fencing passed.');
 }
 async function refreshTests(){
   const f=fixture();const manager=new WorkRefreshManager(f.state,f.api,f.tasks,{pollMs:100,retryMs:5,maxRetryMs:20});

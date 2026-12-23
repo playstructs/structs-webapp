@@ -1711,6 +1711,24 @@ a.sui-screen-portrait:hover {
   background: var(--text-player-highlight);
 }
 
+/* Figma Progress Bar Long: the same bar across the full width of a menu. */
+.sui-action-bar-progress-bar-wrapper.sui-mod-long {
+  height: 24px;
+  max-width: none;
+  box-sizing: border-box;
+  flex: none;
+}
+
+.sui-mod-long .sui-action-bar-progress-bar {
+  justify-content: flex-start;
+}
+
+.sui-action-bar-progress-bar-fill {
+  min-width: 2px;
+  align-self: stretch;
+  background: repeating-linear-gradient(90deg, var(--text-player-highlight) 0 2px, transparent 2px 4px);
+}
+
 /* ---- Action Bar End ---- */
 
 

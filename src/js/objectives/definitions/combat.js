@@ -7,7 +7,7 @@ export const COMBAT_OBJECTIVES = [
   {
     id: 'combat.deploy-tank',
     branch: 'combat',
-    prerequisites: [needs.objectiveCompleted('alpha.deploy-extractor'), needs.objectiveAcquired('alpha.extract-ore')],
+    prerequisites: [needs.objectiveCompleted('alpha.deploy-extractor'), needs.objectiveAcquired('alpha.locate-ore')],
     completion: needs.haveStructs('Tank'),
     acquisitionDialogue: lines('combat.deploy-tank', 'acq', 3, [SNCORP, SNCORP, NOTICE]),
     completionDialogue: lines('combat.deploy-tank', 'done', 2, SNCORP),

@@ -1,4 +1,5 @@
 import {lines, needs, reward, SPEAKERS} from "./builders";
+import {TASK_TYPES} from "../../constants/TaskTypes";
 
 const {SNCORP, NOTICE} = SPEAKERS;
 
@@ -35,5 +36,25 @@ export const CONTEXTUAL_OBJECTIVES = [
     completionDialogue: lines('contextual.signal-jamming', 'done', 2, SNCORP),
     acquisitionRewards: [],
     completionRewards: [reward.journal('howto.weapon-types')],
+  },
+  {
+    id: 'contextual.restart-extraction',
+    branch: 'contextual',
+    prerequisites: [needs.triggerSeen('intro'), needs.triggerSeen('mine-reset')],
+    completion: needs.runUnderway(TASK_TYPES.MINE),
+    acquisitionDialogue: lines('contextual.restart-extraction', 'acq', 3, [SNCORP, SNCORP, NOTICE]),
+    completionDialogue: lines('contextual.restart-extraction', 'done', 1, SNCORP),
+    acquisitionRewards: [],
+    completionRewards: [],
+  },
+  {
+    id: 'contextual.restart-refinement',
+    branch: 'contextual',
+    prerequisites: [needs.triggerSeen('intro'), needs.triggerSeen('refine-reset')],
+    completion: needs.runUnderway(TASK_TYPES.REFINE),
+    acquisitionDialogue: lines('contextual.restart-refinement', 'acq', 3, [SNCORP, SNCORP, NOTICE]),
+    completionDialogue: lines('contextual.restart-refinement', 'done', 1, SNCORP),
+    acquisitionRewards: [],
+    completionRewards: [],
   },
 ];

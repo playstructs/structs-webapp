@@ -5,8 +5,5 @@ export const TASK_TYPES = {
   REFINE: 'REFINE',
 };
 
-/**
- * Task types whose start block is a clock on the planet, shared by every
- * eligible struct standing on it, rather than one held by the struct itself.
- */
+/** Extraction and refinement, solved one step per UTC day. */
 export const ORE_TASK_TYPES = [TASK_TYPES.MINE, TASK_TYPES.REFINE];
