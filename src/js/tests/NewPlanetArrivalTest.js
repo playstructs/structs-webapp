@@ -102,12 +102,29 @@ export class NewPlanetArrivalTest extends DTestSuite {
       const listener = new NewPlanetListener(gameState, guildAPI, new MapManager(gameState), structManager);
       listener.wait = async ms => {
         world.waits.push(ms);
+        world.onWait?.(world.waits.length);
       };
+      // Other suites' components still listen on the shared window, and drawing takes no time.
+      const show = listener.show;
+      listener.show = (...args) => {
+        const sharedWindow = globalThis.window;
+        globalThis.window = {dispatchEvent: () => true};
+        try {
+          show.apply(listener, args);
+        } finally {
+          globalThis.window = sharedWindow;
+        }
+      };
+      const awaitLateArrival = listener.awaitLateArrival;
+      listener.awaitLateArrival = (...args) => world.late = awaitLateArrival.apply(listener, args);
       const router = MenuPage.router;
       map.render = () => {
         shown.commandShipId = structManager.getStructByPositionAndPlayerId(
           PLAYER_ID, 'fleet', map.Defender.fleet_id, map.Planet.id, 'land', 0, true, map.DefenderFleet
         )?.id;
+        if (shown.page) {
+          return;
+        }
         // Drawing and the redirect share one tick, so no other test sees this router.
         MenuPage.router = {goto: (controller, page) => shown.page = `${controller}/${page}`};
       };
@@ -174,7 +191,41 @@ export class NewPlanetArrivalTest extends DTestSuite {
     const shown = await world.explore();
 
     this.assertEquals(shown.page, 'Fleet/index');
-    this.assertEquals(world.reads, 45);
+    this.assertEquals(world.waits.filter(ms => ms === 1000).length, 14);
+
+    // Nor does the page ask forever.
+    await world.late;
+    this.assertEquals(world.waits.filter(ms => ms === 15000).length, 40);
+    this.assertEquals(world.reads, 3 * (15 + 40));
+  });
+
+  lateCommandShipShowsWithoutAReloadTest = new DTest('lateCommandShipShowsWithoutAReloadTest', async function() {
+    const chain = {fleet: null, structs: []};
+    const world = NewPlanetArrivalTest.given(chain, 0);
+    world.onWait = waits => {
+      if (waits === 14 + 3) {
+        chain.fleet = {id: FLEET_ID, owner: PLAYER_ID, location_id: NEW_PLANET_ID, status: 'onStation', command_struct: COMMAND_SHIP_ID};
+        chain.structs = [COMMAND_SHIP];
+      }
+    };
+    const shown = await world.explore();
+    this.assertEquals(shown.commandShipId, undefined);
+    shown.page = 'where the player went next';
+    await world.late;
+
+    this.assertEquals(shown.commandShipId, COMMAND_SHIP_ID);
+    this.assertEquals(shown.page, 'where the player went next');
+    this.assertEquals(world.keyPlayer.player.fleet_id, FLEET_ID);
+    this.assertEquals(world.waits.length, 14 + 3);
+  });
+
+  lateArrivalIsNotAwaitedOnAnotherPlanetTest = new DTest('lateArrivalIsNotAwaitedOnAnotherPlanetTest', async function() {
+    const world = NewPlanetArrivalTest.given({fleet: null, structs: []}, 0);
+    await world.explore();
+    world.keyPlayer.player.planet_id = '2-772';
+    await world.late;
+
+    this.assertEquals(world.reads, 3 * 15);
   });
 
   signupStartsTheRefreshersOnArrivalTest = new DTest('signupStartsTheRefreshersOnArrivalTest', async function() {

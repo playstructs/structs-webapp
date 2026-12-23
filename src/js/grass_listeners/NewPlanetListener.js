@@ -11,6 +11,10 @@ const RETRY_MS = 1000;
 const MAX_RETRY_MS = 15000;
 /** Complete answers to ask for before going on with what there is. */
 const MAX_READS = 15;
+/** Wait between the reads that go on after that. */
+const LATE_RETRY_MS = 15000;
+/** How many of those to make, which is ten minutes' worth. */
+const MAX_LATE_READS = 40;
 
 export class NewPlanetListener extends AbstractGrassListener {
 
@@ -60,31 +64,47 @@ export class NewPlanetListener extends AbstractGrassListener {
   }
 
   /**
+   * @param {string} planetId
+   * @param {string} playerId
+   * @return {Promise<{planet: Planet, fleet: Fleet, structs: object, arrived: boolean}>}
+   */
+  async read(planetId, playerId) {
+    const [planet, fleet, structs] = await Promise.all([
+      this.guildAPI.getPlanet(planetId),
+      this.guildAPI.getFleetByPlayerId(playerId),
+      this.structManager.readStructs(playerId)
+    ]);
+    return {planet, fleet, structs, arrived: this.hasArrived(planetId, planet, fleet, structs.structs)};
+  }
+
+  /**
+   * @param {string} playerId
+   * @return {boolean}
+   */
+  isSignedIn(playerId) {
+    return this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id === playerId
+      && this.gameState.isSessionCurrent?.() !== false;
+  }
+
+  /**
    * Reads the planet, fleet and structs until they show the fleet's arrival.
    *
    * @param {string} planetId
    * @param {string} playerId
-   * @return {Promise<{planet: Planet, fleet: Fleet, structs: object}|null>} null
-   * once the player has signed out
+   * @return {Promise<{planet: Planet, fleet: Fleet, structs: object, arrived: boolean}|null>}
+   * null once the player has signed out
    */
   async readArrival(planetId, playerId) {
     let reads = 0;
     let retryMs = RETRY_MS;
 
-    while (
-      this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id === playerId
-      && this.gameState.isSessionCurrent?.() !== false
-    ) {
+    while (this.isSignedIn(playerId)) {
       try {
-        const [planet, fleet, structs] = await Promise.all([
-          this.guildAPI.getPlanet(planetId),
-          this.guildAPI.getFleetByPlayerId(playerId),
-          this.structManager.readStructs(playerId)
-        ]);
+        const arrival = await this.read(planetId, playerId);
         reads++;
         retryMs = RETRY_MS;
-        if (this.hasArrived(planetId, planet, fleet, structs.structs) || reads >= MAX_READS) {
-          return {planet, fleet, structs};
+        if (arrival.arrived || reads >= MAX_READS) {
+          return arrival;
         }
       } catch (error) {
         console.debug('[NewPlanet] the arrival could not be read:', error);
@@ -94,6 +114,66 @@ export class NewPlanetListener extends AbstractGrassListener {
     }
 
     return null;
+  }
+
+  /**
+   * Goes on asking, for a player who was let in before their fleet showed up,
+   * until it does or some other message has brought it.
+   *
+   * @param {string} planetId
+   * @param {string} playerId
+   * @return {Promise<void>}
+   */
+  async awaitLateArrival(planetId, playerId) {
+    const keyPlayer = this.gameState.keyPlayers[PLAYER_TYPES.PLAYER];
+    const isStillWaiting = () => this.isSignedIn(playerId)
+      && keyPlayer.player?.planet_id === planetId
+      && !this.hasArrived(planetId, keyPlayer.planet, keyPlayer.fleet, Object.values(keyPlayer.structs));
+
+    for (let reads = 0; reads < MAX_LATE_READS; reads++) {
+      await this.wait(LATE_RETRY_MS);
+      if (!isStillWaiting()) {
+        return;
+      }
+      try {
+        const arrival = await this.read(planetId, playerId);
+        if (arrival.arrived) {
+          if (isStillWaiting()) {
+            this.show(planetId, arrival);
+          }
+          return;
+        }
+      } catch (error) {
+        console.debug('[NewPlanet] the late arrival could not be read:', error);
+      }
+    }
+  }
+
+  /**
+   * @param {string} planetId
+   * @param {{planet: Planet, fleet: Fleet, structs: object}} arrival
+   */
+  show(planetId, {planet, fleet, structs}) {
+    this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setPlanet(planet);
+    this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setPlanetShieldHealth(this.gameState.currentBlockHeight);
+    this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setFleet(fleet);
+    this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].player.planet_id = planetId;
+    this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].player.fleet_id = fleet.id;
+    // Leave out abandoned planetary structs, which would otherwise render as
+    // destroyed on the new planet.
+    this.structManager.setStructs(PLAYER_TYPES.PLAYER, structs, struct =>
+      struct.location_type === 'fleet' || struct.location_id === planetId
+    );
+
+    this.mapManager.configureAlphaBaseMap();
+    this.gameState.alphaBaseMap.render();
+
+    // Any tile selected on the previous planet is no longer valid so clear it
+    window.dispatchEvent(new ClearTileSelectionEvent());
+
+    // Also the signal that a brand-new player has a planet: signup never
+    // dispatches LoginCompleteEvent.
+    window.dispatchEvent(new PlayerPlanetChangedEvent(planetId));
   }
 
   handler(messageData) {
@@ -113,32 +193,15 @@ export class NewPlanetListener extends AbstractGrassListener {
         if (!arrival) {
           return;
         }
-        const {planet, fleet, structs} = arrival;
-
-        this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setPlanet(planet);
-        this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setPlanetShieldHealth(this.gameState.currentBlockHeight);
-        this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setFleet(fleet);
-        this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].player.planet_id = messageData.planet_id;
-        this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].player.fleet_id = fleet.id;
-        // Leave out abandoned planetary structs, which would otherwise render as
-        // destroyed on the new planet.
-        this.structManager.setStructs(PLAYER_TYPES.PLAYER, structs, struct =>
-          struct.location_type === 'fleet' || struct.location_id === messageData.planet_id
-        );
-
-        this.mapManager.configureAlphaBaseMap();
-        this.gameState.alphaBaseMap.render();
-
-        // Any tile selected on the previous planet is no longer valid so clear it
-        window.dispatchEvent(new ClearTileSelectionEvent());
-
-        // Also the signal that a brand-new player has a planet: signup never
-        // dispatches LoginCompleteEvent.
-        window.dispatchEvent(new PlayerPlanetChangedEvent(messageData.planet_id));
+        this.show(messageData.planet_id, arrival);
 
         MenuPage.router.goto(this.redirectControllerName, this.redirectPageName, this.redirectOptions);
 
         this.redirectCallback();
+
+        if (!arrival.arrived) {
+          this.awaitLateArrival(messageData.planet_id, playerId).then();
+        }
       });
     }
   }
