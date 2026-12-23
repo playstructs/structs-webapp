@@ -85,22 +85,47 @@ export class MenuPageRouter {
         this.currentOptions = options;
       }
 
-      localStorage.setItem("lastMenuPage", JSON.stringify({
-        controller: this.lastController,
-        page: this.lastPage,
-        options: this.lastOptions
-      }))
-      localStorage.setItem("currentMenuPage", JSON.stringify({
-        controller: controllerName,
-        page: pageName,
-        options: options
-      }));
+      this.save();
     }
 
     this.onNavigate(controllerName, pageName);
     this.beforeRender();
 
     this.controllers.get(controllerName)[pageName](options);
+  }
+
+  /** Keep the current and last page for a reload. */
+  save() {
+    localStorage.setItem("lastMenuPage", JSON.stringify({
+      controller: this.lastController,
+      page: this.lastPage,
+      options: this.lastOptions
+    }));
+    localStorage.setItem("currentMenuPage", JSON.stringify({
+      controller: this.currentController,
+      page: this.currentPage,
+      options: this.currentOptions
+    }));
+  }
+
+  /**
+   * Forget where the player was and record another page as the current one. Nothing is
+   * rendered and nothing the old page started is stopped.
+   *
+   * @param {string} controllerName
+   * @param {string} pageName
+   * @param {object} options
+   */
+  reset(controllerName, pageName, options = {}) {
+    if (this.mode === MENU_PAGE_ROUTER_MODES.PREVIEW) return;
+
+    this.lastController = null;
+    this.lastPage = null;
+    this.lastOptions = {};
+    this.currentController = controllerName;
+    this.currentPage = pageName;
+    this.currentOptions = options;
+    this.save();
   }
 
   /**
@@ -112,11 +137,7 @@ export class MenuPageRouter {
     if (this.mode === MENU_PAGE_ROUTER_MODES.PREVIEW) return;
 
     this.currentOptions = options;
-    localStorage.setItem("currentMenuPage", JSON.stringify({
-      controller: this.currentController,
-      page: this.currentPage,
-      options: options
-    }));
+    this.save();
   }
 
   back() {
