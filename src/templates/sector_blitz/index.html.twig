@@ -5,7 +5,10 @@
         <meta charset="utf-8">
         <title>Sector Blitz Leaderboard | Structs</title>
         <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
-        <meta name="description" content="Live standings for Sector Blitz, the Structs sector control event.">
+        {{ include('_page_meta.html.twig', {
+            title: 'Sector Blitz Leaderboard | Structs',
+            description: 'Live standings for Sector Blitz, the Structs sector control event.',
+        }, with_context = false) }}
 
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

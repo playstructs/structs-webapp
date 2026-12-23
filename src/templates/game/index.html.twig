@@ -1,6 +1,13 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Structs{% endblock %}
+{% block title %}Play Structs: Free Open Beta of the 5X Space Strategy Game{% endblock %}
+
+{% block meta %}
+{{ include('_page_meta.html.twig', {
+    title: 'Play Structs: Free Open Beta',
+    description: 'Mine Alpha Matter, raid your rivals, and form guilds with friends. No publisher can shut it down. Free open beta.',
+}, with_context = false) }}
+{% endblock %}
 
 {% block body %}
 

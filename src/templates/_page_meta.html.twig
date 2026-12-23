@@ -1,0 +1,20 @@
+{# Search and link preview tags. Expects title and description.
+
+   Each guild serves its own host, so URLs come from the request. The scheme is always https: public
+   sites are, and behind a proxy that isn't in SYMFONY_TRUSTED_PROXIES the request looks like http.
+   og:url keeps the query because shared links need it (/?spectate=...); the canonical URL doesn't. #}
+{% set origin = 'https://' ~ app.request.httpHost %}
+<meta name="description" content="{{ description }}">
+<link rel="canonical" href="{{ origin ~ app.request.pathInfo }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Structs">
+<meta property="og:title" content="{{ title }}">
+<meta property="og:description" content="{{ description }}">
+<meta property="og:url" content="{{ origin ~ app.request.requestUri }}">
+<meta property="og:image" content="{{ origin }}/img/og-image.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
+<meta property="og:image:alt" content="The Structs logo over a pixel-art planet surface in space">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@PlayStructs">

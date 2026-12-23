@@ -1,0 +1,6 @@
+{# Don't disallow /api/: the start screen calls it on load, and Googlebot has to render that page.
+   Always https, for the reason given in _page_meta.html.twig. #}
+User-agent: *
+Allow: /
+
+Sitemap: https://{{ app.request.httpHost }}{{ path('app_sitemap') }}
