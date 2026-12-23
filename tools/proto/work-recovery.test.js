@@ -14,7 +14,7 @@ import {workMessageIdentity, workSubmissionMatches, workSubmissionCommit} from '
 import {TEST_MNEMONIC} from './helpers';
 
 let actor,registry,offline;
-const factory=new TaskStateFactory(),height=3353000;
+const factory=new TaskStateFactory(),height=4796000;
 function state(type='BUILD',anchor=height-10,rules=height) {
   const result=type==='RAID' ? factory.initRaidTask('9-1','2-1',anchor,'2') : factory.initStructTask('5-1',type,anchor,'2');
   result.rules_height=String(rules);result.setBlockCheckpoint(height+20);
@@ -48,6 +48,8 @@ function fixture() {
   const create=()=>{
     const signing={registry,queue:new SigningQueueManager(game,{registry,wsUrl:'ws://proof-fixture',submission})};
     const tasks=new TaskManager(game,{},signing,factory);
+    // Recovery is exercised as if this build could already produce proofs.
+    tasks.canProveWork=()=>true;
     return {signing,tasks};
   };
   return {control,game,create,...create()};

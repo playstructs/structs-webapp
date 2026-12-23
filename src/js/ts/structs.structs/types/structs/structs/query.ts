@@ -7,22 +7,34 @@
 /* eslint-disable */
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import { PageRequest, PageResponse } from "../../cosmos/base/query/v1beta1/pagination";
+import { Coin } from "../../cosmos/base/v1beta1/coin";
 import { InternalAddressAssociation } from "./address";
 import { Agreement } from "./agreement";
 import { Allocation } from "./allocation";
 import { Fleet } from "./fleet";
+import { FleetDepot } from "./fleet_depot";
 import { GridAttributes, GridRecord } from "./grid";
 import { Guild, GuildMembershipApplication } from "./guild";
 import { Infusion } from "./infusion";
+import { ambit, ambitFromJSON, ambitToJSON } from "./keys";
 import { Params } from "./params";
 import { GuildRankPermissionRecord, PermissionRecord } from "./permission";
 import { Planet, PlanetAttributeRecord, PlanetAttributes } from "./planet";
 import { Player, PlayerInventory } from "./player";
-import { Provider } from "./provider";
+import {
+  QueryProductionByPlayerRequest,
+  QueryProductionByPlayerResponse,
+  QueryProductionRequest,
+  QueryProductionResponse,
+  QueryProductionWindowRequest,
+  QueryProductionWindowResponse,
+} from "./production";
+import { Provider, ProviderRecovery } from "./provider";
 import { Reactor } from "./reactor";
 import { OwnerReactorDiversity } from "./reactor_diversity";
 import { Struct, StructAttributeRecord, StructAttributes, StructType } from "./struct";
 import { Substation } from "./substation";
+import { QueryBuildWorkRequest, QueryRaidWorkRequest, WorkView } from "./work";
 
 export const protobufPackage = "structs.structs";
 
@@ -550,6 +562,119 @@ export interface QueryReactorStakeShareResponse {
   slashRevision: string;
   reconciledSlashRevision: string;
   commissionRepairPending: boolean;
+}
+
+export interface QuerySweepPreviewRequest {
+  address: string;
+  priorityDenoms: string[];
+}
+
+export interface QuerySweepPreviewResponse {
+  coins: Coin[];
+  incomplete: boolean;
+  ownerId: string;
+  providerId: string;
+}
+
+export interface QueryProviderRecoveryRequest {
+  providerId: string;
+}
+
+export interface QueryProviderRecoveryResponse {
+  recovery: ProviderRecovery | undefined;
+  collateralAddress: string;
+  earningsAddress: string;
+}
+
+export interface FleetDepotView {
+  depot: FleetDepot | undefined;
+  guildId: string;
+  denom: string;
+  vaultAddress: string;
+  supply: string;
+  draw: string;
+  shortage: string;
+  balance: string;
+  height: string;
+  closing: boolean;
+  fills: FleetDepotFill[];
+}
+
+export interface FleetDepotFill {
+  typeId: string;
+  bidQuantity: string;
+  askQuantity: string;
+}
+
+export interface QueryFleetDepotRequest {
+  depotId: string;
+}
+
+export interface QueryFleetDepotResponse {
+  view: FleetDepotView | undefined;
+}
+
+export interface QueryFleetDepotAllRequest {
+  pagination: PageRequest | undefined;
+}
+
+export interface QueryFleetDepotAllResponse {
+  depots: FleetDepotView[];
+  pagination: PageResponse | undefined;
+  height: string;
+}
+
+export interface QueryFleetDepotsBySubstationRequest {
+  substationId: string;
+  pagination: PageRequest | undefined;
+}
+
+export interface QueryFleetDepotsBySubstationResponse {
+  depots: FleetDepotView[];
+  pagination: PageResponse | undefined;
+  height: string;
+}
+
+export interface QueryFleetDepotSellWorkRequest {
+  structId: string;
+  referenceHeight: string;
+}
+
+export interface QueryFleetDepotSellWorkResponse {
+  structId: string;
+  playerId: string;
+  typeId: string;
+  referenceHeight: string;
+  expiresAt: string;
+  work: string;
+  limit: string;
+  header: string;
+  challenge: string;
+  height: string;
+  blockedReason: string;
+  version: string;
+}
+
+export interface QueryFleetDepotQuoteRequest {
+  depotId: string;
+  typeId: string;
+  playerId: string;
+  structId: string;
+  recipientDepotId: string;
+  quantity: string;
+  operatingAmbit: ambit;
+  slot: string;
+}
+
+export interface QueryFleetDepotQuoteResponse {
+  denom: string;
+  unitPrice: string;
+  total: string;
+  drawAfter: string;
+  supply: string;
+  blockedReason: string;
+  height: string;
+  requiredPower: string;
 }
 
 function createBaseQueryParamsRequest(): QueryParamsRequest {
@@ -8848,10 +8973,1831 @@ export const QueryReactorStakeShareResponse: MessageFns<QueryReactorStakeShareRe
   },
 };
 
+function createBaseQuerySweepPreviewRequest(): QuerySweepPreviewRequest {
+  return { address: "", priorityDenoms: [] };
+}
+
+export const QuerySweepPreviewRequest: MessageFns<QuerySweepPreviewRequest> = {
+  encode(message: QuerySweepPreviewRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.address !== "") {
+      writer.uint32(10).string(message.address);
+    }
+    for (const v of message.priorityDenoms) {
+      writer.uint32(18).string(v!);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QuerySweepPreviewRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQuerySweepPreviewRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.address = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.priorityDenoms.push(reader.string());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QuerySweepPreviewRequest {
+    return {
+      address: isSet(object.address) ? globalThis.String(object.address) : "",
+      priorityDenoms: globalThis.Array.isArray(object?.priorityDenoms)
+        ? object.priorityDenoms.map((e: any) => globalThis.String(e))
+        : [],
+    };
+  },
+
+  toJSON(message: QuerySweepPreviewRequest): unknown {
+    const obj: any = {};
+    if (message.address !== "") {
+      obj.address = message.address;
+    }
+    if (message.priorityDenoms?.length) {
+      obj.priorityDenoms = message.priorityDenoms;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QuerySweepPreviewRequest>, I>>(base?: I): QuerySweepPreviewRequest {
+    return QuerySweepPreviewRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QuerySweepPreviewRequest>, I>>(object: I): QuerySweepPreviewRequest {
+    const message = createBaseQuerySweepPreviewRequest();
+    message.address = object.address ?? "";
+    message.priorityDenoms = object.priorityDenoms?.map((e) => e) || [];
+    return message;
+  },
+};
+
+function createBaseQuerySweepPreviewResponse(): QuerySweepPreviewResponse {
+  return { coins: [], incomplete: false, ownerId: "", providerId: "" };
+}
+
+export const QuerySweepPreviewResponse: MessageFns<QuerySweepPreviewResponse> = {
+  encode(message: QuerySweepPreviewResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    for (const v of message.coins) {
+      Coin.encode(v!, writer.uint32(10).fork()).join();
+    }
+    if (message.incomplete !== false) {
+      writer.uint32(16).bool(message.incomplete);
+    }
+    if (message.ownerId !== "") {
+      writer.uint32(26).string(message.ownerId);
+    }
+    if (message.providerId !== "") {
+      writer.uint32(34).string(message.providerId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QuerySweepPreviewResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQuerySweepPreviewResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.coins.push(Coin.decode(reader, reader.uint32()));
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.incomplete = reader.bool();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.ownerId = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.providerId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QuerySweepPreviewResponse {
+    return {
+      coins: globalThis.Array.isArray(object?.coins) ? object.coins.map((e: any) => Coin.fromJSON(e)) : [],
+      incomplete: isSet(object.incomplete) ? globalThis.Boolean(object.incomplete) : false,
+      ownerId: isSet(object.ownerId) ? globalThis.String(object.ownerId) : "",
+      providerId: isSet(object.providerId) ? globalThis.String(object.providerId) : "",
+    };
+  },
+
+  toJSON(message: QuerySweepPreviewResponse): unknown {
+    const obj: any = {};
+    if (message.coins?.length) {
+      obj.coins = message.coins.map((e) => Coin.toJSON(e));
+    }
+    if (message.incomplete !== false) {
+      obj.incomplete = message.incomplete;
+    }
+    if (message.ownerId !== "") {
+      obj.ownerId = message.ownerId;
+    }
+    if (message.providerId !== "") {
+      obj.providerId = message.providerId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QuerySweepPreviewResponse>, I>>(base?: I): QuerySweepPreviewResponse {
+    return QuerySweepPreviewResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QuerySweepPreviewResponse>, I>>(object: I): QuerySweepPreviewResponse {
+    const message = createBaseQuerySweepPreviewResponse();
+    message.coins = object.coins?.map((e) => Coin.fromPartial(e)) || [];
+    message.incomplete = object.incomplete ?? false;
+    message.ownerId = object.ownerId ?? "";
+    message.providerId = object.providerId ?? "";
+    return message;
+  },
+};
+
+function createBaseQueryProviderRecoveryRequest(): QueryProviderRecoveryRequest {
+  return { providerId: "" };
+}
+
+export const QueryProviderRecoveryRequest: MessageFns<QueryProviderRecoveryRequest> = {
+  encode(message: QueryProviderRecoveryRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.providerId !== "") {
+      writer.uint32(10).string(message.providerId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QueryProviderRecoveryRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQueryProviderRecoveryRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.providerId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QueryProviderRecoveryRequest {
+    return { providerId: isSet(object.providerId) ? globalThis.String(object.providerId) : "" };
+  },
+
+  toJSON(message: QueryProviderRecoveryRequest): unknown {
+    const obj: any = {};
+    if (message.providerId !== "") {
+      obj.providerId = message.providerId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QueryProviderRecoveryRequest>, I>>(base?: I): QueryProviderRecoveryRequest {
+    return QueryProviderRecoveryRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QueryProviderRecoveryRequest>, I>>(object: I): QueryProviderRecoveryRequest {
+    const message = createBaseQueryProviderRecoveryRequest();
+    message.providerId = object.providerId ?? "";
+    return message;
+  },
+};
+
+function createBaseQueryProviderRecoveryResponse(): QueryProviderRecoveryResponse {
+  return { recovery: undefined, collateralAddress: "", earningsAddress: "" };
+}
+
+export const QueryProviderRecoveryResponse: MessageFns<QueryProviderRecoveryResponse> = {
+  encode(message: QueryProviderRecoveryResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.recovery !== undefined) {
+      ProviderRecovery.encode(message.recovery, writer.uint32(10).fork()).join();
+    }
+    if (message.collateralAddress !== "") {
+      writer.uint32(18).string(message.collateralAddress);
+    }
+    if (message.earningsAddress !== "") {
+      writer.uint32(26).string(message.earningsAddress);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QueryProviderRecoveryResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQueryProviderRecoveryResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.recovery = ProviderRecovery.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.collateralAddress = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.earningsAddress = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QueryProviderRecoveryResponse {
+    return {
+      recovery: isSet(object.recovery) ? ProviderRecovery.fromJSON(object.recovery) : undefined,
+      collateralAddress: isSet(object.collateralAddress) ? globalThis.String(object.collateralAddress) : "",
+      earningsAddress: isSet(object.earningsAddress) ? globalThis.String(object.earningsAddress) : "",
+    };
+  },
+
+  toJSON(message: QueryProviderRecoveryResponse): unknown {
+    const obj: any = {};
+    if (message.recovery !== undefined) {
+      obj.recovery = ProviderRecovery.toJSON(message.recovery);
+    }
+    if (message.collateralAddress !== "") {
+      obj.collateralAddress = message.collateralAddress;
+    }
+    if (message.earningsAddress !== "") {
+      obj.earningsAddress = message.earningsAddress;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QueryProviderRecoveryResponse>, I>>(base?: I): QueryProviderRecoveryResponse {
+    return QueryProviderRecoveryResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QueryProviderRecoveryResponse>, I>>(
+    object: I,
+  ): QueryProviderRecoveryResponse {
+    const message = createBaseQueryProviderRecoveryResponse();
+    message.recovery = (object.recovery !== undefined && object.recovery !== null)
+      ? ProviderRecovery.fromPartial(object.recovery)
+      : undefined;
+    message.collateralAddress = object.collateralAddress ?? "";
+    message.earningsAddress = object.earningsAddress ?? "";
+    return message;
+  },
+};
+
+function createBaseFleetDepotView(): FleetDepotView {
+  return {
+    depot: undefined,
+    guildId: "",
+    denom: "",
+    vaultAddress: "",
+    supply: "0",
+    draw: "0",
+    shortage: "0",
+    balance: "0",
+    height: "0",
+    closing: false,
+    fills: [],
+  };
+}
+
+export const FleetDepotView: MessageFns<FleetDepotView> = {
+  encode(message: FleetDepotView, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.depot !== undefined) {
+      FleetDepot.encode(message.depot, writer.uint32(10).fork()).join();
+    }
+    if (message.guildId !== "") {
+      writer.uint32(18).string(message.guildId);
+    }
+    if (message.denom !== "") {
+      writer.uint32(26).string(message.denom);
+    }
+    if (message.vaultAddress !== "") {
+      writer.uint32(34).string(message.vaultAddress);
+    }
+    if (message.supply !== "0") {
+      writer.uint32(40).uint64(message.supply);
+    }
+    if (message.draw !== "0") {
+      writer.uint32(48).uint64(message.draw);
+    }
+    if (message.shortage !== "0") {
+      writer.uint32(56).uint64(message.shortage);
+    }
+    if (message.balance !== "0") {
+      writer.uint32(64).uint64(message.balance);
+    }
+    if (message.height !== "0") {
+      writer.uint32(72).uint64(message.height);
+    }
+    if (message.closing !== false) {
+      writer.uint32(80).bool(message.closing);
+    }
+    for (const v of message.fills) {
+      FleetDepotFill.encode(v!, writer.uint32(90).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): FleetDepotView {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseFleetDepotView();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.depot = FleetDepot.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.guildId = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.denom = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.vaultAddress = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 40) {
+            break;
+          }
+
+          message.supply = reader.uint64().toString();
+          continue;
+        }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.draw = reader.uint64().toString();
+          continue;
+        }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.shortage = reader.uint64().toString();
+          continue;
+        }
+        case 8: {
+          if (tag !== 64) {
+            break;
+          }
+
+          message.balance = reader.uint64().toString();
+          continue;
+        }
+        case 9: {
+          if (tag !== 72) {
+            break;
+          }
+
+          message.height = reader.uint64().toString();
+          continue;
+        }
+        case 10: {
+          if (tag !== 80) {
+            break;
+          }
+
+          message.closing = reader.bool();
+          continue;
+        }
+        case 11: {
+          if (tag !== 90) {
+            break;
+          }
+
+          message.fills.push(FleetDepotFill.decode(reader, reader.uint32()));
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): FleetDepotView {
+    return {
+      depot: isSet(object.depot) ? FleetDepot.fromJSON(object.depot) : undefined,
+      guildId: isSet(object.guildId) ? globalThis.String(object.guildId) : "",
+      denom: isSet(object.denom) ? globalThis.String(object.denom) : "",
+      vaultAddress: isSet(object.vaultAddress) ? globalThis.String(object.vaultAddress) : "",
+      supply: isSet(object.supply) ? globalThis.String(object.supply) : "0",
+      draw: isSet(object.draw) ? globalThis.String(object.draw) : "0",
+      shortage: isSet(object.shortage) ? globalThis.String(object.shortage) : "0",
+      balance: isSet(object.balance) ? globalThis.String(object.balance) : "0",
+      height: isSet(object.height) ? globalThis.String(object.height) : "0",
+      closing: isSet(object.closing) ? globalThis.Boolean(object.closing) : false,
+      fills: globalThis.Array.isArray(object?.fills) ? object.fills.map((e: any) => FleetDepotFill.fromJSON(e)) : [],
+    };
+  },
+
+  toJSON(message: FleetDepotView): unknown {
+    const obj: any = {};
+    if (message.depot !== undefined) {
+      obj.depot = FleetDepot.toJSON(message.depot);
+    }
+    if (message.guildId !== "") {
+      obj.guildId = message.guildId;
+    }
+    if (message.denom !== "") {
+      obj.denom = message.denom;
+    }
+    if (message.vaultAddress !== "") {
+      obj.vaultAddress = message.vaultAddress;
+    }
+    if (message.supply !== "0") {
+      obj.supply = message.supply;
+    }
+    if (message.draw !== "0") {
+      obj.draw = message.draw;
+    }
+    if (message.shortage !== "0") {
+      obj.shortage = message.shortage;
+    }
+    if (message.balance !== "0") {
+      obj.balance = message.balance;
+    }
+    if (message.height !== "0") {
+      obj.height = message.height;
+    }
+    if (message.closing !== false) {
+      obj.closing = message.closing;
+    }
+    if (message.fills?.length) {
+      obj.fills = message.fills.map((e) => FleetDepotFill.toJSON(e));
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<FleetDepotView>, I>>(base?: I): FleetDepotView {
+    return FleetDepotView.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<FleetDepotView>, I>>(object: I): FleetDepotView {
+    const message = createBaseFleetDepotView();
+    message.depot = (object.depot !== undefined && object.depot !== null)
+      ? FleetDepot.fromPartial(object.depot)
+      : undefined;
+    message.guildId = object.guildId ?? "";
+    message.denom = object.denom ?? "";
+    message.vaultAddress = object.vaultAddress ?? "";
+    message.supply = object.supply ?? "0";
+    message.draw = object.draw ?? "0";
+    message.shortage = object.shortage ?? "0";
+    message.balance = object.balance ?? "0";
+    message.height = object.height ?? "0";
+    message.closing = object.closing ?? false;
+    message.fills = object.fills?.map((e) => FleetDepotFill.fromPartial(e)) || [];
+    return message;
+  },
+};
+
+function createBaseFleetDepotFill(): FleetDepotFill {
+  return { typeId: "0", bidQuantity: "0", askQuantity: "0" };
+}
+
+export const FleetDepotFill: MessageFns<FleetDepotFill> = {
+  encode(message: FleetDepotFill, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.typeId !== "0") {
+      writer.uint32(8).uint64(message.typeId);
+    }
+    if (message.bidQuantity !== "0") {
+      writer.uint32(16).uint64(message.bidQuantity);
+    }
+    if (message.askQuantity !== "0") {
+      writer.uint32(24).uint64(message.askQuantity);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): FleetDepotFill {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseFleetDepotFill();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.typeId = reader.uint64().toString();
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.bidQuantity = reader.uint64().toString();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.askQuantity = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): FleetDepotFill {
+    return {
+      typeId: isSet(object.typeId) ? globalThis.String(object.typeId) : "0",
+      bidQuantity: isSet(object.bidQuantity) ? globalThis.String(object.bidQuantity) : "0",
+      askQuantity: isSet(object.askQuantity) ? globalThis.String(object.askQuantity) : "0",
+    };
+  },
+
+  toJSON(message: FleetDepotFill): unknown {
+    const obj: any = {};
+    if (message.typeId !== "0") {
+      obj.typeId = message.typeId;
+    }
+    if (message.bidQuantity !== "0") {
+      obj.bidQuantity = message.bidQuantity;
+    }
+    if (message.askQuantity !== "0") {
+      obj.askQuantity = message.askQuantity;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<FleetDepotFill>, I>>(base?: I): FleetDepotFill {
+    return FleetDepotFill.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<FleetDepotFill>, I>>(object: I): FleetDepotFill {
+    const message = createBaseFleetDepotFill();
+    message.typeId = object.typeId ?? "0";
+    message.bidQuantity = object.bidQuantity ?? "0";
+    message.askQuantity = object.askQuantity ?? "0";
+    return message;
+  },
+};
+
+function createBaseQueryFleetDepotRequest(): QueryFleetDepotRequest {
+  return { depotId: "" };
+}
+
+export const QueryFleetDepotRequest: MessageFns<QueryFleetDepotRequest> = {
+  encode(message: QueryFleetDepotRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.depotId !== "") {
+      writer.uint32(10).string(message.depotId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QueryFleetDepotRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQueryFleetDepotRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.depotId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QueryFleetDepotRequest {
+    return { depotId: isSet(object.depotId) ? globalThis.String(object.depotId) : "" };
+  },
+
+  toJSON(message: QueryFleetDepotRequest): unknown {
+    const obj: any = {};
+    if (message.depotId !== "") {
+      obj.depotId = message.depotId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QueryFleetDepotRequest>, I>>(base?: I): QueryFleetDepotRequest {
+    return QueryFleetDepotRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QueryFleetDepotRequest>, I>>(object: I): QueryFleetDepotRequest {
+    const message = createBaseQueryFleetDepotRequest();
+    message.depotId = object.depotId ?? "";
+    return message;
+  },
+};
+
+function createBaseQueryFleetDepotResponse(): QueryFleetDepotResponse {
+  return { view: undefined };
+}
+
+export const QueryFleetDepotResponse: MessageFns<QueryFleetDepotResponse> = {
+  encode(message: QueryFleetDepotResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.view !== undefined) {
+      FleetDepotView.encode(message.view, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QueryFleetDepotResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQueryFleetDepotResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.view = FleetDepotView.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QueryFleetDepotResponse {
+    return { view: isSet(object.view) ? FleetDepotView.fromJSON(object.view) : undefined };
+  },
+
+  toJSON(message: QueryFleetDepotResponse): unknown {
+    const obj: any = {};
+    if (message.view !== undefined) {
+      obj.view = FleetDepotView.toJSON(message.view);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QueryFleetDepotResponse>, I>>(base?: I): QueryFleetDepotResponse {
+    return QueryFleetDepotResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QueryFleetDepotResponse>, I>>(object: I): QueryFleetDepotResponse {
+    const message = createBaseQueryFleetDepotResponse();
+    message.view = (object.view !== undefined && object.view !== null)
+      ? FleetDepotView.fromPartial(object.view)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseQueryFleetDepotAllRequest(): QueryFleetDepotAllRequest {
+  return { pagination: undefined };
+}
+
+export const QueryFleetDepotAllRequest: MessageFns<QueryFleetDepotAllRequest> = {
+  encode(message: QueryFleetDepotAllRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.pagination !== undefined) {
+      PageRequest.encode(message.pagination, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QueryFleetDepotAllRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQueryFleetDepotAllRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.pagination = PageRequest.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QueryFleetDepotAllRequest {
+    return { pagination: isSet(object.pagination) ? PageRequest.fromJSON(object.pagination) : undefined };
+  },
+
+  toJSON(message: QueryFleetDepotAllRequest): unknown {
+    const obj: any = {};
+    if (message.pagination !== undefined) {
+      obj.pagination = PageRequest.toJSON(message.pagination);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QueryFleetDepotAllRequest>, I>>(base?: I): QueryFleetDepotAllRequest {
+    return QueryFleetDepotAllRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QueryFleetDepotAllRequest>, I>>(object: I): QueryFleetDepotAllRequest {
+    const message = createBaseQueryFleetDepotAllRequest();
+    message.pagination = (object.pagination !== undefined && object.pagination !== null)
+      ? PageRequest.fromPartial(object.pagination)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseQueryFleetDepotAllResponse(): QueryFleetDepotAllResponse {
+  return { depots: [], pagination: undefined, height: "0" };
+}
+
+export const QueryFleetDepotAllResponse: MessageFns<QueryFleetDepotAllResponse> = {
+  encode(message: QueryFleetDepotAllResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    for (const v of message.depots) {
+      FleetDepotView.encode(v!, writer.uint32(10).fork()).join();
+    }
+    if (message.pagination !== undefined) {
+      PageResponse.encode(message.pagination, writer.uint32(18).fork()).join();
+    }
+    if (message.height !== "0") {
+      writer.uint32(24).uint64(message.height);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QueryFleetDepotAllResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQueryFleetDepotAllResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.depots.push(FleetDepotView.decode(reader, reader.uint32()));
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.pagination = PageResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.height = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QueryFleetDepotAllResponse {
+    return {
+      depots: globalThis.Array.isArray(object?.depots) ? object.depots.map((e: any) => FleetDepotView.fromJSON(e)) : [],
+      pagination: isSet(object.pagination) ? PageResponse.fromJSON(object.pagination) : undefined,
+      height: isSet(object.height) ? globalThis.String(object.height) : "0",
+    };
+  },
+
+  toJSON(message: QueryFleetDepotAllResponse): unknown {
+    const obj: any = {};
+    if (message.depots?.length) {
+      obj.depots = message.depots.map((e) => FleetDepotView.toJSON(e));
+    }
+    if (message.pagination !== undefined) {
+      obj.pagination = PageResponse.toJSON(message.pagination);
+    }
+    if (message.height !== "0") {
+      obj.height = message.height;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QueryFleetDepotAllResponse>, I>>(base?: I): QueryFleetDepotAllResponse {
+    return QueryFleetDepotAllResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QueryFleetDepotAllResponse>, I>>(object: I): QueryFleetDepotAllResponse {
+    const message = createBaseQueryFleetDepotAllResponse();
+    message.depots = object.depots?.map((e) => FleetDepotView.fromPartial(e)) || [];
+    message.pagination = (object.pagination !== undefined && object.pagination !== null)
+      ? PageResponse.fromPartial(object.pagination)
+      : undefined;
+    message.height = object.height ?? "0";
+    return message;
+  },
+};
+
+function createBaseQueryFleetDepotsBySubstationRequest(): QueryFleetDepotsBySubstationRequest {
+  return { substationId: "", pagination: undefined };
+}
+
+export const QueryFleetDepotsBySubstationRequest: MessageFns<QueryFleetDepotsBySubstationRequest> = {
+  encode(message: QueryFleetDepotsBySubstationRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.substationId !== "") {
+      writer.uint32(10).string(message.substationId);
+    }
+    if (message.pagination !== undefined) {
+      PageRequest.encode(message.pagination, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QueryFleetDepotsBySubstationRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQueryFleetDepotsBySubstationRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.substationId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.pagination = PageRequest.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QueryFleetDepotsBySubstationRequest {
+    return {
+      substationId: isSet(object.substationId) ? globalThis.String(object.substationId) : "",
+      pagination: isSet(object.pagination) ? PageRequest.fromJSON(object.pagination) : undefined,
+    };
+  },
+
+  toJSON(message: QueryFleetDepotsBySubstationRequest): unknown {
+    const obj: any = {};
+    if (message.substationId !== "") {
+      obj.substationId = message.substationId;
+    }
+    if (message.pagination !== undefined) {
+      obj.pagination = PageRequest.toJSON(message.pagination);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QueryFleetDepotsBySubstationRequest>, I>>(
+    base?: I,
+  ): QueryFleetDepotsBySubstationRequest {
+    return QueryFleetDepotsBySubstationRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QueryFleetDepotsBySubstationRequest>, I>>(
+    object: I,
+  ): QueryFleetDepotsBySubstationRequest {
+    const message = createBaseQueryFleetDepotsBySubstationRequest();
+    message.substationId = object.substationId ?? "";
+    message.pagination = (object.pagination !== undefined && object.pagination !== null)
+      ? PageRequest.fromPartial(object.pagination)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseQueryFleetDepotsBySubstationResponse(): QueryFleetDepotsBySubstationResponse {
+  return { depots: [], pagination: undefined, height: "0" };
+}
+
+export const QueryFleetDepotsBySubstationResponse: MessageFns<QueryFleetDepotsBySubstationResponse> = {
+  encode(message: QueryFleetDepotsBySubstationResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    for (const v of message.depots) {
+      FleetDepotView.encode(v!, writer.uint32(10).fork()).join();
+    }
+    if (message.pagination !== undefined) {
+      PageResponse.encode(message.pagination, writer.uint32(18).fork()).join();
+    }
+    if (message.height !== "0") {
+      writer.uint32(24).uint64(message.height);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QueryFleetDepotsBySubstationResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQueryFleetDepotsBySubstationResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.depots.push(FleetDepotView.decode(reader, reader.uint32()));
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.pagination = PageResponse.decode(reader, reader.uint32());
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.height = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QueryFleetDepotsBySubstationResponse {
+    return {
+      depots: globalThis.Array.isArray(object?.depots) ? object.depots.map((e: any) => FleetDepotView.fromJSON(e)) : [],
+      pagination: isSet(object.pagination) ? PageResponse.fromJSON(object.pagination) : undefined,
+      height: isSet(object.height) ? globalThis.String(object.height) : "0",
+    };
+  },
+
+  toJSON(message: QueryFleetDepotsBySubstationResponse): unknown {
+    const obj: any = {};
+    if (message.depots?.length) {
+      obj.depots = message.depots.map((e) => FleetDepotView.toJSON(e));
+    }
+    if (message.pagination !== undefined) {
+      obj.pagination = PageResponse.toJSON(message.pagination);
+    }
+    if (message.height !== "0") {
+      obj.height = message.height;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QueryFleetDepotsBySubstationResponse>, I>>(
+    base?: I,
+  ): QueryFleetDepotsBySubstationResponse {
+    return QueryFleetDepotsBySubstationResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QueryFleetDepotsBySubstationResponse>, I>>(
+    object: I,
+  ): QueryFleetDepotsBySubstationResponse {
+    const message = createBaseQueryFleetDepotsBySubstationResponse();
+    message.depots = object.depots?.map((e) => FleetDepotView.fromPartial(e)) || [];
+    message.pagination = (object.pagination !== undefined && object.pagination !== null)
+      ? PageResponse.fromPartial(object.pagination)
+      : undefined;
+    message.height = object.height ?? "0";
+    return message;
+  },
+};
+
+function createBaseQueryFleetDepotSellWorkRequest(): QueryFleetDepotSellWorkRequest {
+  return { structId: "", referenceHeight: "0" };
+}
+
+export const QueryFleetDepotSellWorkRequest: MessageFns<QueryFleetDepotSellWorkRequest> = {
+  encode(message: QueryFleetDepotSellWorkRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.structId !== "") {
+      writer.uint32(10).string(message.structId);
+    }
+    if (message.referenceHeight !== "0") {
+      writer.uint32(16).uint64(message.referenceHeight);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QueryFleetDepotSellWorkRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQueryFleetDepotSellWorkRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.structId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.referenceHeight = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QueryFleetDepotSellWorkRequest {
+    return {
+      structId: isSet(object.structId) ? globalThis.String(object.structId) : "",
+      referenceHeight: isSet(object.referenceHeight) ? globalThis.String(object.referenceHeight) : "0",
+    };
+  },
+
+  toJSON(message: QueryFleetDepotSellWorkRequest): unknown {
+    const obj: any = {};
+    if (message.structId !== "") {
+      obj.structId = message.structId;
+    }
+    if (message.referenceHeight !== "0") {
+      obj.referenceHeight = message.referenceHeight;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QueryFleetDepotSellWorkRequest>, I>>(base?: I): QueryFleetDepotSellWorkRequest {
+    return QueryFleetDepotSellWorkRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QueryFleetDepotSellWorkRequest>, I>>(
+    object: I,
+  ): QueryFleetDepotSellWorkRequest {
+    const message = createBaseQueryFleetDepotSellWorkRequest();
+    message.structId = object.structId ?? "";
+    message.referenceHeight = object.referenceHeight ?? "0";
+    return message;
+  },
+};
+
+function createBaseQueryFleetDepotSellWorkResponse(): QueryFleetDepotSellWorkResponse {
+  return {
+    structId: "",
+    playerId: "",
+    typeId: "0",
+    referenceHeight: "0",
+    expiresAt: "0",
+    work: "0",
+    limit: "0",
+    header: "",
+    challenge: "",
+    height: "0",
+    blockedReason: "",
+    version: "",
+  };
+}
+
+export const QueryFleetDepotSellWorkResponse: MessageFns<QueryFleetDepotSellWorkResponse> = {
+  encode(message: QueryFleetDepotSellWorkResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.structId !== "") {
+      writer.uint32(10).string(message.structId);
+    }
+    if (message.playerId !== "") {
+      writer.uint32(18).string(message.playerId);
+    }
+    if (message.typeId !== "0") {
+      writer.uint32(24).uint64(message.typeId);
+    }
+    if (message.referenceHeight !== "0") {
+      writer.uint32(32).uint64(message.referenceHeight);
+    }
+    if (message.expiresAt !== "0") {
+      writer.uint32(40).uint64(message.expiresAt);
+    }
+    if (message.work !== "0") {
+      writer.uint32(48).uint64(message.work);
+    }
+    if (message.limit !== "0") {
+      writer.uint32(56).uint64(message.limit);
+    }
+    if (message.header !== "") {
+      writer.uint32(66).string(message.header);
+    }
+    if (message.challenge !== "") {
+      writer.uint32(74).string(message.challenge);
+    }
+    if (message.height !== "0") {
+      writer.uint32(80).uint64(message.height);
+    }
+    if (message.blockedReason !== "") {
+      writer.uint32(90).string(message.blockedReason);
+    }
+    if (message.version !== "") {
+      writer.uint32(98).string(message.version);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QueryFleetDepotSellWorkResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQueryFleetDepotSellWorkResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.structId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.playerId = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.typeId = reader.uint64().toString();
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.referenceHeight = reader.uint64().toString();
+          continue;
+        }
+        case 5: {
+          if (tag !== 40) {
+            break;
+          }
+
+          message.expiresAt = reader.uint64().toString();
+          continue;
+        }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.work = reader.uint64().toString();
+          continue;
+        }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.limit = reader.uint64().toString();
+          continue;
+        }
+        case 8: {
+          if (tag !== 66) {
+            break;
+          }
+
+          message.header = reader.string();
+          continue;
+        }
+        case 9: {
+          if (tag !== 74) {
+            break;
+          }
+
+          message.challenge = reader.string();
+          continue;
+        }
+        case 10: {
+          if (tag !== 80) {
+            break;
+          }
+
+          message.height = reader.uint64().toString();
+          continue;
+        }
+        case 11: {
+          if (tag !== 90) {
+            break;
+          }
+
+          message.blockedReason = reader.string();
+          continue;
+        }
+        case 12: {
+          if (tag !== 98) {
+            break;
+          }
+
+          message.version = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QueryFleetDepotSellWorkResponse {
+    return {
+      structId: isSet(object.structId) ? globalThis.String(object.structId) : "",
+      playerId: isSet(object.playerId) ? globalThis.String(object.playerId) : "",
+      typeId: isSet(object.typeId) ? globalThis.String(object.typeId) : "0",
+      referenceHeight: isSet(object.referenceHeight) ? globalThis.String(object.referenceHeight) : "0",
+      expiresAt: isSet(object.expiresAt) ? globalThis.String(object.expiresAt) : "0",
+      work: isSet(object.work) ? globalThis.String(object.work) : "0",
+      limit: isSet(object.limit) ? globalThis.String(object.limit) : "0",
+      header: isSet(object.header) ? globalThis.String(object.header) : "",
+      challenge: isSet(object.challenge) ? globalThis.String(object.challenge) : "",
+      height: isSet(object.height) ? globalThis.String(object.height) : "0",
+      blockedReason: isSet(object.blockedReason) ? globalThis.String(object.blockedReason) : "",
+      version: isSet(object.version) ? globalThis.String(object.version) : "",
+    };
+  },
+
+  toJSON(message: QueryFleetDepotSellWorkResponse): unknown {
+    const obj: any = {};
+    if (message.structId !== "") {
+      obj.structId = message.structId;
+    }
+    if (message.playerId !== "") {
+      obj.playerId = message.playerId;
+    }
+    if (message.typeId !== "0") {
+      obj.typeId = message.typeId;
+    }
+    if (message.referenceHeight !== "0") {
+      obj.referenceHeight = message.referenceHeight;
+    }
+    if (message.expiresAt !== "0") {
+      obj.expiresAt = message.expiresAt;
+    }
+    if (message.work !== "0") {
+      obj.work = message.work;
+    }
+    if (message.limit !== "0") {
+      obj.limit = message.limit;
+    }
+    if (message.header !== "") {
+      obj.header = message.header;
+    }
+    if (message.challenge !== "") {
+      obj.challenge = message.challenge;
+    }
+    if (message.height !== "0") {
+      obj.height = message.height;
+    }
+    if (message.blockedReason !== "") {
+      obj.blockedReason = message.blockedReason;
+    }
+    if (message.version !== "") {
+      obj.version = message.version;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QueryFleetDepotSellWorkResponse>, I>>(base?: I): QueryFleetDepotSellWorkResponse {
+    return QueryFleetDepotSellWorkResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QueryFleetDepotSellWorkResponse>, I>>(
+    object: I,
+  ): QueryFleetDepotSellWorkResponse {
+    const message = createBaseQueryFleetDepotSellWorkResponse();
+    message.structId = object.structId ?? "";
+    message.playerId = object.playerId ?? "";
+    message.typeId = object.typeId ?? "0";
+    message.referenceHeight = object.referenceHeight ?? "0";
+    message.expiresAt = object.expiresAt ?? "0";
+    message.work = object.work ?? "0";
+    message.limit = object.limit ?? "0";
+    message.header = object.header ?? "";
+    message.challenge = object.challenge ?? "";
+    message.height = object.height ?? "0";
+    message.blockedReason = object.blockedReason ?? "";
+    message.version = object.version ?? "";
+    return message;
+  },
+};
+
+function createBaseQueryFleetDepotQuoteRequest(): QueryFleetDepotQuoteRequest {
+  return {
+    depotId: "",
+    typeId: "0",
+    playerId: "",
+    structId: "",
+    recipientDepotId: "",
+    quantity: "0",
+    operatingAmbit: 0,
+    slot: "0",
+  };
+}
+
+export const QueryFleetDepotQuoteRequest: MessageFns<QueryFleetDepotQuoteRequest> = {
+  encode(message: QueryFleetDepotQuoteRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.depotId !== "") {
+      writer.uint32(10).string(message.depotId);
+    }
+    if (message.typeId !== "0") {
+      writer.uint32(16).uint64(message.typeId);
+    }
+    if (message.playerId !== "") {
+      writer.uint32(26).string(message.playerId);
+    }
+    if (message.structId !== "") {
+      writer.uint32(34).string(message.structId);
+    }
+    if (message.recipientDepotId !== "") {
+      writer.uint32(42).string(message.recipientDepotId);
+    }
+    if (message.quantity !== "0") {
+      writer.uint32(48).uint64(message.quantity);
+    }
+    if (message.operatingAmbit !== 0) {
+      writer.uint32(56).int32(message.operatingAmbit);
+    }
+    if (message.slot !== "0") {
+      writer.uint32(64).uint64(message.slot);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QueryFleetDepotQuoteRequest {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQueryFleetDepotQuoteRequest();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.depotId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.typeId = reader.uint64().toString();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.playerId = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.structId = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.recipientDepotId = reader.string();
+          continue;
+        }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.quantity = reader.uint64().toString();
+          continue;
+        }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.operatingAmbit = reader.int32() as any;
+          continue;
+        }
+        case 8: {
+          if (tag !== 64) {
+            break;
+          }
+
+          message.slot = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QueryFleetDepotQuoteRequest {
+    return {
+      depotId: isSet(object.depotId) ? globalThis.String(object.depotId) : "",
+      typeId: isSet(object.typeId) ? globalThis.String(object.typeId) : "0",
+      playerId: isSet(object.playerId) ? globalThis.String(object.playerId) : "",
+      structId: isSet(object.structId) ? globalThis.String(object.structId) : "",
+      recipientDepotId: isSet(object.recipientDepotId) ? globalThis.String(object.recipientDepotId) : "",
+      quantity: isSet(object.quantity) ? globalThis.String(object.quantity) : "0",
+      operatingAmbit: isSet(object.operatingAmbit) ? ambitFromJSON(object.operatingAmbit) : 0,
+      slot: isSet(object.slot) ? globalThis.String(object.slot) : "0",
+    };
+  },
+
+  toJSON(message: QueryFleetDepotQuoteRequest): unknown {
+    const obj: any = {};
+    if (message.depotId !== "") {
+      obj.depotId = message.depotId;
+    }
+    if (message.typeId !== "0") {
+      obj.typeId = message.typeId;
+    }
+    if (message.playerId !== "") {
+      obj.playerId = message.playerId;
+    }
+    if (message.structId !== "") {
+      obj.structId = message.structId;
+    }
+    if (message.recipientDepotId !== "") {
+      obj.recipientDepotId = message.recipientDepotId;
+    }
+    if (message.quantity !== "0") {
+      obj.quantity = message.quantity;
+    }
+    if (message.operatingAmbit !== 0) {
+      obj.operatingAmbit = ambitToJSON(message.operatingAmbit);
+    }
+    if (message.slot !== "0") {
+      obj.slot = message.slot;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QueryFleetDepotQuoteRequest>, I>>(base?: I): QueryFleetDepotQuoteRequest {
+    return QueryFleetDepotQuoteRequest.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QueryFleetDepotQuoteRequest>, I>>(object: I): QueryFleetDepotQuoteRequest {
+    const message = createBaseQueryFleetDepotQuoteRequest();
+    message.depotId = object.depotId ?? "";
+    message.typeId = object.typeId ?? "0";
+    message.playerId = object.playerId ?? "";
+    message.structId = object.structId ?? "";
+    message.recipientDepotId = object.recipientDepotId ?? "";
+    message.quantity = object.quantity ?? "0";
+    message.operatingAmbit = object.operatingAmbit ?? 0;
+    message.slot = object.slot ?? "0";
+    return message;
+  },
+};
+
+function createBaseQueryFleetDepotQuoteResponse(): QueryFleetDepotQuoteResponse {
+  return {
+    denom: "",
+    unitPrice: "0",
+    total: "0",
+    drawAfter: "0",
+    supply: "0",
+    blockedReason: "",
+    height: "0",
+    requiredPower: "0",
+  };
+}
+
+export const QueryFleetDepotQuoteResponse: MessageFns<QueryFleetDepotQuoteResponse> = {
+  encode(message: QueryFleetDepotQuoteResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.denom !== "") {
+      writer.uint32(10).string(message.denom);
+    }
+    if (message.unitPrice !== "0") {
+      writer.uint32(16).uint64(message.unitPrice);
+    }
+    if (message.total !== "0") {
+      writer.uint32(24).uint64(message.total);
+    }
+    if (message.drawAfter !== "0") {
+      writer.uint32(32).uint64(message.drawAfter);
+    }
+    if (message.supply !== "0") {
+      writer.uint32(40).uint64(message.supply);
+    }
+    if (message.blockedReason !== "") {
+      writer.uint32(50).string(message.blockedReason);
+    }
+    if (message.height !== "0") {
+      writer.uint32(56).uint64(message.height);
+    }
+    if (message.requiredPower !== "0") {
+      writer.uint32(64).uint64(message.requiredPower);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): QueryFleetDepotQuoteResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseQueryFleetDepotQuoteResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.denom = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.unitPrice = reader.uint64().toString();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.total = reader.uint64().toString();
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.drawAfter = reader.uint64().toString();
+          continue;
+        }
+        case 5: {
+          if (tag !== 40) {
+            break;
+          }
+
+          message.supply = reader.uint64().toString();
+          continue;
+        }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.blockedReason = reader.string();
+          continue;
+        }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.height = reader.uint64().toString();
+          continue;
+        }
+        case 8: {
+          if (tag !== 64) {
+            break;
+          }
+
+          message.requiredPower = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): QueryFleetDepotQuoteResponse {
+    return {
+      denom: isSet(object.denom) ? globalThis.String(object.denom) : "",
+      unitPrice: isSet(object.unitPrice) ? globalThis.String(object.unitPrice) : "0",
+      total: isSet(object.total) ? globalThis.String(object.total) : "0",
+      drawAfter: isSet(object.drawAfter) ? globalThis.String(object.drawAfter) : "0",
+      supply: isSet(object.supply) ? globalThis.String(object.supply) : "0",
+      blockedReason: isSet(object.blockedReason) ? globalThis.String(object.blockedReason) : "",
+      height: isSet(object.height) ? globalThis.String(object.height) : "0",
+      requiredPower: isSet(object.requiredPower) ? globalThis.String(object.requiredPower) : "0",
+    };
+  },
+
+  toJSON(message: QueryFleetDepotQuoteResponse): unknown {
+    const obj: any = {};
+    if (message.denom !== "") {
+      obj.denom = message.denom;
+    }
+    if (message.unitPrice !== "0") {
+      obj.unitPrice = message.unitPrice;
+    }
+    if (message.total !== "0") {
+      obj.total = message.total;
+    }
+    if (message.drawAfter !== "0") {
+      obj.drawAfter = message.drawAfter;
+    }
+    if (message.supply !== "0") {
+      obj.supply = message.supply;
+    }
+    if (message.blockedReason !== "") {
+      obj.blockedReason = message.blockedReason;
+    }
+    if (message.height !== "0") {
+      obj.height = message.height;
+    }
+    if (message.requiredPower !== "0") {
+      obj.requiredPower = message.requiredPower;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<QueryFleetDepotQuoteResponse>, I>>(base?: I): QueryFleetDepotQuoteResponse {
+    return QueryFleetDepotQuoteResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<QueryFleetDepotQuoteResponse>, I>>(object: I): QueryFleetDepotQuoteResponse {
+    const message = createBaseQueryFleetDepotQuoteResponse();
+    message.denom = object.denom ?? "";
+    message.unitPrice = object.unitPrice ?? "0";
+    message.total = object.total ?? "0";
+    message.drawAfter = object.drawAfter ?? "0";
+    message.supply = object.supply ?? "0";
+    message.blockedReason = object.blockedReason ?? "";
+    message.height = object.height ?? "0";
+    message.requiredPower = object.requiredPower ?? "0";
+    return message;
+  },
+};
+
 export interface Query {
+  FleetDepotQuote(request: QueryFleetDepotQuoteRequest): Promise<QueryFleetDepotQuoteResponse>;
+  FleetDepotSellWork(request: QueryFleetDepotSellWorkRequest): Promise<QueryFleetDepotSellWorkResponse>;
+  FleetDepotsBySubstation(request: QueryFleetDepotsBySubstationRequest): Promise<QueryFleetDepotsBySubstationResponse>;
+  FleetDepotAll(request: QueryFleetDepotAllRequest): Promise<QueryFleetDepotAllResponse>;
+  FleetDepot(request: QueryFleetDepotRequest): Promise<QueryFleetDepotResponse>;
   OwnerReactorDiversity(request: QueryOwnerReactorDiversityRequest): Promise<QueryOwnerReactorDiversityResponse>;
   ReactorStakeShare(request: QueryReactorStakeShareRequest): Promise<QueryReactorStakeShareResponse>;
+  SweepPreview(request: QuerySweepPreviewRequest): Promise<QuerySweepPreviewResponse>;
+  ProviderRecovery(request: QueryProviderRecoveryRequest): Promise<QueryProviderRecoveryResponse>;
   Vault(request: QueryVaultRequest): Promise<QueryVaultResponse>;
+  BuildWork(request: QueryBuildWorkRequest): Promise<WorkView>;
+  RaidWork(request: QueryRaidWorkRequest): Promise<WorkView>;
+  Production(request: QueryProductionRequest): Promise<QueryProductionResponse>;
+  ProductionByPlayer(request: QueryProductionByPlayerRequest): Promise<QueryProductionByPlayerResponse>;
+  ProductionWindow(request: QueryProductionWindowRequest): Promise<QueryProductionWindowResponse>;
   GetBlockHeight(request: QueryBlockHeight): Promise<QueryBlockHeightResponse>;
   GuildCharter(request: QueryGuildCharter): Promise<QueryGuildCharterResponse>;
   Params(request: QueryParamsRequest): Promise<QueryParamsResponse>;
@@ -8938,9 +10884,21 @@ export class QueryClientImpl implements Query {
   constructor(rpc: Rpc, opts?: { service?: string }) {
     this.service = opts?.service || QueryServiceName;
     this.rpc = rpc;
+    this.FleetDepotQuote = this.FleetDepotQuote.bind(this);
+    this.FleetDepotSellWork = this.FleetDepotSellWork.bind(this);
+    this.FleetDepotsBySubstation = this.FleetDepotsBySubstation.bind(this);
+    this.FleetDepotAll = this.FleetDepotAll.bind(this);
+    this.FleetDepot = this.FleetDepot.bind(this);
     this.OwnerReactorDiversity = this.OwnerReactorDiversity.bind(this);
     this.ReactorStakeShare = this.ReactorStakeShare.bind(this);
+    this.SweepPreview = this.SweepPreview.bind(this);
+    this.ProviderRecovery = this.ProviderRecovery.bind(this);
     this.Vault = this.Vault.bind(this);
+    this.BuildWork = this.BuildWork.bind(this);
+    this.RaidWork = this.RaidWork.bind(this);
+    this.Production = this.Production.bind(this);
+    this.ProductionByPlayer = this.ProductionByPlayer.bind(this);
+    this.ProductionWindow = this.ProductionWindow.bind(this);
     this.GetBlockHeight = this.GetBlockHeight.bind(this);
     this.GuildCharter = this.GuildCharter.bind(this);
     this.Params = this.Params.bind(this);
@@ -8999,6 +10957,36 @@ export class QueryClientImpl implements Query {
     this.SubstationAll = this.SubstationAll.bind(this);
     this.ValidateSignature = this.ValidateSignature.bind(this);
   }
+  FleetDepotQuote(request: QueryFleetDepotQuoteRequest): Promise<QueryFleetDepotQuoteResponse> {
+    const data = QueryFleetDepotQuoteRequest.encode(request).finish();
+    const promise = this.rpc.request(this.service, "FleetDepotQuote", data);
+    return promise.then((data) => QueryFleetDepotQuoteResponse.decode(new BinaryReader(data)));
+  }
+
+  FleetDepotSellWork(request: QueryFleetDepotSellWorkRequest): Promise<QueryFleetDepotSellWorkResponse> {
+    const data = QueryFleetDepotSellWorkRequest.encode(request).finish();
+    const promise = this.rpc.request(this.service, "FleetDepotSellWork", data);
+    return promise.then((data) => QueryFleetDepotSellWorkResponse.decode(new BinaryReader(data)));
+  }
+
+  FleetDepotsBySubstation(request: QueryFleetDepotsBySubstationRequest): Promise<QueryFleetDepotsBySubstationResponse> {
+    const data = QueryFleetDepotsBySubstationRequest.encode(request).finish();
+    const promise = this.rpc.request(this.service, "FleetDepotsBySubstation", data);
+    return promise.then((data) => QueryFleetDepotsBySubstationResponse.decode(new BinaryReader(data)));
+  }
+
+  FleetDepotAll(request: QueryFleetDepotAllRequest): Promise<QueryFleetDepotAllResponse> {
+    const data = QueryFleetDepotAllRequest.encode(request).finish();
+    const promise = this.rpc.request(this.service, "FleetDepotAll", data);
+    return promise.then((data) => QueryFleetDepotAllResponse.decode(new BinaryReader(data)));
+  }
+
+  FleetDepot(request: QueryFleetDepotRequest): Promise<QueryFleetDepotResponse> {
+    const data = QueryFleetDepotRequest.encode(request).finish();
+    const promise = this.rpc.request(this.service, "FleetDepot", data);
+    return promise.then((data) => QueryFleetDepotResponse.decode(new BinaryReader(data)));
+  }
+
   OwnerReactorDiversity(request: QueryOwnerReactorDiversityRequest): Promise<QueryOwnerReactorDiversityResponse> {
     const data = QueryOwnerReactorDiversityRequest.encode(request).finish();
     const promise = this.rpc.request(this.service, "OwnerReactorDiversity", data);
@@ -9011,10 +10999,52 @@ export class QueryClientImpl implements Query {
     return promise.then((data) => QueryReactorStakeShareResponse.decode(new BinaryReader(data)));
   }
 
+  SweepPreview(request: QuerySweepPreviewRequest): Promise<QuerySweepPreviewResponse> {
+    const data = QuerySweepPreviewRequest.encode(request).finish();
+    const promise = this.rpc.request(this.service, "SweepPreview", data);
+    return promise.then((data) => QuerySweepPreviewResponse.decode(new BinaryReader(data)));
+  }
+
+  ProviderRecovery(request: QueryProviderRecoveryRequest): Promise<QueryProviderRecoveryResponse> {
+    const data = QueryProviderRecoveryRequest.encode(request).finish();
+    const promise = this.rpc.request(this.service, "ProviderRecovery", data);
+    return promise.then((data) => QueryProviderRecoveryResponse.decode(new BinaryReader(data)));
+  }
+
   Vault(request: QueryVaultRequest): Promise<QueryVaultResponse> {
     const data = QueryVaultRequest.encode(request).finish();
     const promise = this.rpc.request(this.service, "Vault", data);
     return promise.then((data) => QueryVaultResponse.decode(new BinaryReader(data)));
+  }
+
+  BuildWork(request: QueryBuildWorkRequest): Promise<WorkView> {
+    const data = QueryBuildWorkRequest.encode(request).finish();
+    const promise = this.rpc.request(this.service, "BuildWork", data);
+    return promise.then((data) => WorkView.decode(new BinaryReader(data)));
+  }
+
+  RaidWork(request: QueryRaidWorkRequest): Promise<WorkView> {
+    const data = QueryRaidWorkRequest.encode(request).finish();
+    const promise = this.rpc.request(this.service, "RaidWork", data);
+    return promise.then((data) => WorkView.decode(new BinaryReader(data)));
+  }
+
+  Production(request: QueryProductionRequest): Promise<QueryProductionResponse> {
+    const data = QueryProductionRequest.encode(request).finish();
+    const promise = this.rpc.request(this.service, "Production", data);
+    return promise.then((data) => QueryProductionResponse.decode(new BinaryReader(data)));
+  }
+
+  ProductionByPlayer(request: QueryProductionByPlayerRequest): Promise<QueryProductionByPlayerResponse> {
+    const data = QueryProductionByPlayerRequest.encode(request).finish();
+    const promise = this.rpc.request(this.service, "ProductionByPlayer", data);
+    return promise.then((data) => QueryProductionByPlayerResponse.decode(new BinaryReader(data)));
+  }
+
+  ProductionWindow(request: QueryProductionWindowRequest): Promise<QueryProductionWindowResponse> {
+    const data = QueryProductionWindowRequest.encode(request).finish();
+    const promise = this.rpc.request(this.service, "ProductionWindow", data);
+    return promise.then((data) => QueryProductionWindowResponse.decode(new BinaryReader(data)));
   }
 
   GetBlockHeight(request: QueryBlockHeight): Promise<QueryBlockHeightResponse> {

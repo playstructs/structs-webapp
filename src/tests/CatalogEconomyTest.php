@@ -108,12 +108,12 @@ class CatalogEconomyTest extends ApiManagerTestCase
             ->willReturn(1);
         $db->expects($this->once())
             ->method('fetchAssociative')
-            ->willReturn(['height' => 3353000]);
+            ->willReturn(['height' => 4796000]);
         $manager = (new TableReadManager($this->entityManager($db), $this->validator()))
             ->applyListQuery(new Request(['include_meta' => '1', 'include_total' => '1']));
         $body = json_decode($manager->providerByDenom('ualpha', 1)->getContent(), true);
         $this->assertSame(1, $body['total']);
-        $this->assertSame(3353000, $body['meta']['height']);
+        $this->assertSame(4796000, $body['meta']['height']);
         $this->assertSame([['id' => '9-1']], $body['data']);
     }
 

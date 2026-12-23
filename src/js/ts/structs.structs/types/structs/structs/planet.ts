@@ -7,6 +7,7 @@
 /* eslint-disable */
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import { planetStatus, planetStatusFromJSON, planetStatusToJSON } from "./keys";
+import { WorkOpening } from "./work";
 
 export const protobufPackage = "structs.structs";
 
@@ -29,6 +30,8 @@ export interface Planet {
   name: string;
   locationListExtra: string;
   locationListCount: string;
+  sector: string;
+  raidOpening: WorkOpening | undefined;
 }
 
 export interface PlanetAttributeRecord {
@@ -75,6 +78,8 @@ function createBasePlanet(): Planet {
     name: "",
     locationListExtra: "0",
     locationListCount: "0",
+    sector: "0",
+    raidOpening: undefined,
   };
 }
 
@@ -133,6 +138,12 @@ export const Planet: MessageFns<Planet> = {
     }
     if (message.locationListCount !== "0") {
       writer.uint32(144).uint64(message.locationListCount);
+    }
+    if (message.sector !== "0") {
+      writer.uint32(152).uint64(message.sector);
+    }
+    if (message.raidOpening !== undefined) {
+      WorkOpening.encode(message.raidOpening, writer.uint32(162).fork()).join();
     }
     return writer;
   },
@@ -288,6 +299,22 @@ export const Planet: MessageFns<Planet> = {
           message.locationListCount = reader.uint64().toString();
           continue;
         }
+        case 19: {
+          if (tag !== 152) {
+            break;
+          }
+
+          message.sector = reader.uint64().toString();
+          continue;
+        }
+        case 20: {
+          if (tag !== 162) {
+            break;
+          }
+
+          message.raidOpening = WorkOpening.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -317,6 +344,8 @@ export const Planet: MessageFns<Planet> = {
       name: isSet(object.name) ? globalThis.String(object.name) : "",
       locationListExtra: isSet(object.locationListExtra) ? globalThis.String(object.locationListExtra) : "0",
       locationListCount: isSet(object.locationListCount) ? globalThis.String(object.locationListCount) : "0",
+      sector: isSet(object.sector) ? globalThis.String(object.sector) : "0",
+      raidOpening: isSet(object.raidOpening) ? WorkOpening.fromJSON(object.raidOpening) : undefined,
     };
   },
 
@@ -376,6 +405,12 @@ export const Planet: MessageFns<Planet> = {
     if (message.locationListCount !== "0") {
       obj.locationListCount = message.locationListCount;
     }
+    if (message.sector !== "0") {
+      obj.sector = message.sector;
+    }
+    if (message.raidOpening !== undefined) {
+      obj.raidOpening = WorkOpening.toJSON(message.raidOpening);
+    }
     return obj;
   },
 
@@ -402,6 +437,10 @@ export const Planet: MessageFns<Planet> = {
     message.name = object.name ?? "";
     message.locationListExtra = object.locationListExtra ?? "0";
     message.locationListCount = object.locationListCount ?? "0";
+    message.sector = object.sector ?? "0";
+    message.raidOpening = (object.raidOpening !== undefined && object.raidOpening !== null)
+      ? WorkOpening.fromPartial(object.raidOpening)
+      : undefined;
     return message;
   },
 };

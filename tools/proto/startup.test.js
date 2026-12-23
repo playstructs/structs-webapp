@@ -68,7 +68,7 @@ async function loginTests() {
   const counters={login:0,connect:0,metadata:0,catalog:0,explore:0};
   const owner={id:'1-1',player:null,setId(id){this.id=id;},setPlayer(player){this.player=player;},
     setLastActionBlockHeight(){},setFleet(){},setStructs(){},setPlanet(){},setPlanetShieldInfo(){}};
-  const state={signingAccount:{address:'fixture-address'},thisGuild:{id:'0-1'},currentBlockHeight:3353001,
+  const state={signingAccount:{address:'fixture-address'},thisGuild:{id:'0-1'},currentBlockHeight:4796001,
     isSessionCurrent:()=>true,keyPlayers:{[PLAYER_TYPES.PLAYER]:owner},signupRequest:{},
     alphaRefresh:{stop(){},start(){}},setStructTypes(){},setPlanetPlanetRaidInfo(){},setRaidPlanetRaidInfo(){},
     alphaBaseMap:{render(){}},raidMap:{render(){}}};

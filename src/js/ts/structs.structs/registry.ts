@@ -22,6 +22,21 @@ import { EventAttackDetail } from "./types/structs/structs/events";
 import { EventAttackShotDetail } from "./types/structs/structs/events";
 import { EventDelete } from "./types/structs/structs/events";
 import { EventFleet } from "./types/structs/structs/events";
+import { EventFleetDepot } from "./types/structs/structs/events";
+import { EventFleetDepotConnection } from "./types/structs/structs/events";
+import { EventFleetDepotConnectionDetail } from "./types/structs/structs/events";
+import { EventFleetDepotImport } from "./types/structs/structs/events";
+import { EventFleetDepotImportDetail } from "./types/structs/structs/events";
+import { EventFleetDepotListing } from "./types/structs/structs/events";
+import { EventFleetDepotListingDetail } from "./types/structs/structs/events";
+import { EventFleetDepotSabotage } from "./types/structs/structs/events";
+import { EventFleetDepotSabotageDetail } from "./types/structs/structs/events";
+import { EventFleetDepotShipIn } from "./types/structs/structs/events";
+import { EventFleetDepotShipInDetail } from "./types/structs/structs/events";
+import { EventFleetDepotShipOut } from "./types/structs/structs/events";
+import { EventFleetDepotShipOutDetail } from "./types/structs/structs/events";
+import { EventFleetDepotTreasury } from "./types/structs/structs/events";
+import { EventFleetDepotTreasuryDetail } from "./types/structs/structs/events";
 import { EventGrid } from "./types/structs/structs/events";
 import { EventGuild } from "./types/structs/structs/events";
 import { EventGuildBankAddress } from "./types/structs/structs/events";
@@ -56,11 +71,16 @@ import { EventPlanetAttribute } from "./types/structs/structs/events";
 import { EventPlayer } from "./types/structs/structs/events";
 import { EventPlayerHalted } from "./types/structs/structs/events";
 import { EventPlayerResumed } from "./types/structs/structs/events";
+import { EventProduction } from "./types/structs/structs/events";
+import { EventProductionDay } from "./types/structs/structs/events";
+import { EventProductionOwner } from "./types/structs/structs/events";
+import { EventProductionRepair } from "./types/structs/structs/events";
 import { EventProvider } from "./types/structs/structs/events";
 import { EventProviderAddress } from "./types/structs/structs/events";
 import { EventProviderAddressDetail } from "./types/structs/structs/events";
 import { EventProviderGrantGuild } from "./types/structs/structs/events";
 import { EventProviderGrantGuildDetail } from "./types/structs/structs/events";
+import { EventProviderLedger } from "./types/structs/structs/events";
 import { EventProviderRevenueShortfall } from "./types/structs/structs/events";
 import { EventProviderRevenueShortfallDetail } from "./types/structs/structs/events";
 import { EventProviderRevokeGuild } from "./types/structs/structs/events";
@@ -76,8 +96,11 @@ import { EventStructAttribute } from "./types/structs/structs/events";
 import { EventStructDefender } from "./types/structs/structs/events";
 import { EventStructDefenderClear } from "./types/structs/structs/events";
 import { EventStructDefenderClearDetail } from "./types/structs/structs/events";
+import { EventStructDestroyed } from "./types/structs/structs/events";
+import { EventStructDestroyedDetail } from "./types/structs/structs/events";
 import { EventStructType } from "./types/structs/structs/events";
 import { EventSubstation } from "./types/structs/structs/events";
+import { EventSweepIncomplete } from "./types/structs/structs/events";
 import { EventTime } from "./types/structs/structs/events";
 import { EventTimeDetail } from "./types/structs/structs/events";
 import { EventVaultAddress } from "./types/structs/structs/events";
@@ -86,14 +109,22 @@ import { EventVaultDelegationMigration } from "./types/structs/structs/events";
 import { EventVaultRedelegationMigration } from "./types/structs/structs/events";
 import { EventVaultUnbondingMigration } from "./types/structs/structs/events";
 import { EventVaultVestingMigration } from "./types/structs/structs/events";
+import { EventWork } from "./types/structs/structs/events";
 import { Fleet } from "./types/structs/structs/fleet";
 import { FleetAttributeRecord } from "./types/structs/structs/fleet";
+import { FleetDepot } from "./types/structs/structs/fleet_depot";
+import { FleetDepotFill } from "./types/structs/structs/query";
+import { FleetDepotListing } from "./types/structs/structs/fleet_depot";
+import { FleetDepotPayment } from "./types/structs/structs/fleet_depot";
+import { FleetDepotStock } from "./types/structs/structs/fleet_depot";
+import { FleetDepotView } from "./types/structs/structs/query";
 import { GenesisState } from "./types/structs/structs/genesis";
 import { GridAttributes } from "./types/structs/structs/grid";
 import { GridRecord } from "./types/structs/structs/grid";
 import { Guild } from "./types/structs/structs/guild";
 import { GuildMembershipApplication } from "./types/structs/structs/guild";
 import { GuildRankPermissionRecord } from "./types/structs/structs/permission";
+import { IbcAlphaWindow } from "./types/structs/structs/genesis";
 import { Infusion } from "./types/structs/structs/infusion";
 import { InternalAddressAssociation } from "./types/structs/structs/address";
 import { Module } from "./types/structs/structs/module/module";
@@ -115,6 +146,14 @@ import { MsgAllocationTransfer } from "./types/structs/structs/tx";
 import { MsgAllocationTransferResponse } from "./types/structs/structs/tx";
 import { MsgAllocationUpdate } from "./types/structs/structs/tx";
 import { MsgAllocationUpdateResponse } from "./types/structs/structs/tx";
+import { MsgFleetDepotBuy } from "./types/structs/structs/tx";
+import { MsgFleetDepotBuyResponse } from "./types/structs/structs/tx";
+import { MsgFleetDepotSabotage } from "./types/structs/structs/tx";
+import { MsgFleetDepotSabotageResponse } from "./types/structs/structs/tx";
+import { MsgFleetDepotSell } from "./types/structs/structs/tx";
+import { MsgFleetDepotSellResponse } from "./types/structs/structs/tx";
+import { MsgFleetDepotUpdateListing } from "./types/structs/structs/tx";
+import { MsgFleetDepotUpdateListingResponse } from "./types/structs/structs/tx";
 import { MsgFleetMove } from "./types/structs/structs/tx";
 import { MsgFleetMoveResponse } from "./types/structs/structs/tx";
 import { MsgGuildBankConfiscateAndBurn } from "./types/structs/structs/tx";
@@ -187,6 +226,8 @@ import { MsgPlayerUpdatePrimaryAddressResponse } from "./types/structs/structs/t
 import { MsgPlayerUpdateResponse } from "./types/structs/structs/tx";
 import { MsgProviderCreate } from "./types/structs/structs/tx";
 import { MsgProviderDelete } from "./types/structs/structs/tx";
+import { MsgProviderRecoverBalance } from "./types/structs/structs/tx";
+import { MsgProviderRecoverBalanceResponse } from "./types/structs/structs/tx";
 import { MsgProviderResponse } from "./types/structs/structs/tx";
 import { MsgProviderUpdateAccessPolicy } from "./types/structs/structs/tx";
 import { MsgProviderUpdateCapacityMaximum } from "./types/structs/structs/tx";
@@ -237,17 +278,24 @@ import { MsgSubstationCreate } from "./types/structs/structs/tx";
 import { MsgSubstationCreateResponse } from "./types/structs/structs/tx";
 import { MsgSubstationDelete } from "./types/structs/structs/tx";
 import { MsgSubstationDeleteResponse } from "./types/structs/structs/tx";
+import { MsgSubstationFleetDepotConnect } from "./types/structs/structs/tx";
+import { MsgSubstationFleetDepotConnectResponse } from "./types/structs/structs/tx";
+import { MsgSubstationFleetDepotDisconnect } from "./types/structs/structs/tx";
+import { MsgSubstationFleetDepotDisconnectResponse } from "./types/structs/structs/tx";
 import { MsgSubstationPlayerConnect } from "./types/structs/structs/tx";
 import { MsgSubstationPlayerConnectResponse } from "./types/structs/structs/tx";
 import { MsgSubstationPlayerDisconnect } from "./types/structs/structs/tx";
 import { MsgSubstationPlayerDisconnectResponse } from "./types/structs/structs/tx";
 import { MsgSubstationPlayerMigrate } from "./types/structs/structs/tx";
 import { MsgSubstationPlayerMigrateResponse } from "./types/structs/structs/tx";
+import { MsgSubstationUpdateConnectionCapacityMaximum } from "./types/structs/structs/tx";
 import { MsgSubstationUpdateName } from "./types/structs/structs/tx";
 import { MsgSubstationUpdatePfp } from "./types/structs/structs/tx";
 import { MsgSubstationUpdateResponse } from "./types/structs/structs/tx";
 import { MsgUpdateParams } from "./types/structs/structs/tx";
 import { MsgUpdateParamsResponse } from "./types/structs/structs/tx";
+import { MsgVaultIBCTransfer } from "./types/structs/structs/tx";
+import { MsgVaultIBCTransferResponse } from "./types/structs/structs/tx";
 import { MsgVaultSend } from "./types/structs/structs/tx";
 import { MsgVaultSendResponse } from "./types/structs/structs/tx";
 import { NoData } from "./types/structs/structs/packet";
@@ -259,8 +307,18 @@ import { PlanetAttributeRecord } from "./types/structs/structs/planet";
 import { PlanetAttributes } from "./types/structs/structs/planet";
 import { Player } from "./types/structs/structs/player";
 import { PlayerInventory } from "./types/structs/structs/player";
+import { ProductionClock } from "./types/structs/structs/production";
+import { ProductionJob } from "./types/structs/structs/production";
+import { ProductionOwner } from "./types/structs/structs/production";
+import { ProductionResult } from "./types/structs/structs/production";
+import { ProductionRules } from "./types/structs/structs/production";
+import { ProductionSlot } from "./types/structs/structs/production";
+import { ProductionSnapshot } from "./types/structs/structs/production";
+import { ProductionView } from "./types/structs/structs/production";
+import { ProductionWindow } from "./types/structs/structs/production";
 import { Provider } from "./types/structs/structs/provider";
 import { ProviderGuildAccessRecord } from "./types/structs/structs/provider";
+import { ProviderRecovery } from "./types/structs/structs/provider";
 import { QueryAddressResponse } from "./types/structs/structs/query";
 import { QueryAllAddressByPlayerRequest } from "./types/structs/structs/query";
 import { QueryAllAddressRequest } from "./types/structs/structs/query";
@@ -314,6 +372,17 @@ import { QueryAllSubstationRequest } from "./types/structs/structs/query";
 import { QueryAllSubstationResponse } from "./types/structs/structs/query";
 import { QueryBlockHeight } from "./types/structs/structs/query";
 import { QueryBlockHeightResponse } from "./types/structs/structs/query";
+import { QueryBuildWorkRequest } from "./types/structs/structs/work";
+import { QueryFleetDepotAllRequest } from "./types/structs/structs/query";
+import { QueryFleetDepotAllResponse } from "./types/structs/structs/query";
+import { QueryFleetDepotQuoteRequest } from "./types/structs/structs/query";
+import { QueryFleetDepotQuoteResponse } from "./types/structs/structs/query";
+import { QueryFleetDepotRequest } from "./types/structs/structs/query";
+import { QueryFleetDepotResponse } from "./types/structs/structs/query";
+import { QueryFleetDepotSellWorkRequest } from "./types/structs/structs/query";
+import { QueryFleetDepotSellWorkResponse } from "./types/structs/structs/query";
+import { QueryFleetDepotsBySubstationRequest } from "./types/structs/structs/query";
+import { QueryFleetDepotsBySubstationResponse } from "./types/structs/structs/query";
 import { QueryGetAddressRequest } from "./types/structs/structs/query";
 import { QueryGetAgreementRequest } from "./types/structs/structs/query";
 import { QueryGetAgreementResponse } from "./types/structs/structs/query";
@@ -366,8 +435,19 @@ import { QueryOwnerReactorDiversityRequest } from "./types/structs/structs/query
 import { QueryOwnerReactorDiversityResponse } from "./types/structs/structs/query";
 import { QueryParamsRequest } from "./types/structs/structs/query";
 import { QueryParamsResponse } from "./types/structs/structs/query";
+import { QueryProductionByPlayerRequest } from "./types/structs/structs/production";
+import { QueryProductionByPlayerResponse } from "./types/structs/structs/production";
+import { QueryProductionRequest } from "./types/structs/structs/production";
+import { QueryProductionResponse } from "./types/structs/structs/production";
+import { QueryProductionWindowRequest } from "./types/structs/structs/production";
+import { QueryProductionWindowResponse } from "./types/structs/structs/production";
+import { QueryProviderRecoveryRequest } from "./types/structs/structs/query";
+import { QueryProviderRecoveryResponse } from "./types/structs/structs/query";
+import { QueryRaidWorkRequest } from "./types/structs/structs/work";
 import { QueryReactorStakeShareRequest } from "./types/structs/structs/query";
 import { QueryReactorStakeShareResponse } from "./types/structs/structs/query";
+import { QuerySweepPreviewRequest } from "./types/structs/structs/query";
+import { QuerySweepPreviewResponse } from "./types/structs/structs/query";
 import { QueryValidateSignatureRequest } from "./types/structs/structs/query";
 import { QueryValidateSignatureResponse } from "./types/structs/structs/query";
 import { QueryVaultRequest } from "./types/structs/structs/query";
@@ -385,6 +465,8 @@ import { StructsPacketData } from "./types/structs/structs/packet";
 import { Substation } from "./types/structs/structs/substation";
 import { VaultVestingAccount } from "./types/structs/structs/vault_vesting";
 import { VaultVestingSchedule } from "./types/structs/structs/vault_vesting";
+import { WorkOpening } from "./types/structs/structs/work";
+import { WorkView } from "./types/structs/structs/work";
 
 export const msgTypes: Array<[string, GeneratedType]> = [
   ["/structs.structs.AddressActivity", AddressActivity],
@@ -409,6 +491,21 @@ export const msgTypes: Array<[string, GeneratedType]> = [
   ["/structs.structs.EventAttackShotDetail", EventAttackShotDetail],
   ["/structs.structs.EventDelete", EventDelete],
   ["/structs.structs.EventFleet", EventFleet],
+  ["/structs.structs.EventFleetDepot", EventFleetDepot],
+  ["/structs.structs.EventFleetDepotConnection", EventFleetDepotConnection],
+  ["/structs.structs.EventFleetDepotConnectionDetail", EventFleetDepotConnectionDetail],
+  ["/structs.structs.EventFleetDepotImport", EventFleetDepotImport],
+  ["/structs.structs.EventFleetDepotImportDetail", EventFleetDepotImportDetail],
+  ["/structs.structs.EventFleetDepotListing", EventFleetDepotListing],
+  ["/structs.structs.EventFleetDepotListingDetail", EventFleetDepotListingDetail],
+  ["/structs.structs.EventFleetDepotSabotage", EventFleetDepotSabotage],
+  ["/structs.structs.EventFleetDepotSabotageDetail", EventFleetDepotSabotageDetail],
+  ["/structs.structs.EventFleetDepotShipIn", EventFleetDepotShipIn],
+  ["/structs.structs.EventFleetDepotShipInDetail", EventFleetDepotShipInDetail],
+  ["/structs.structs.EventFleetDepotShipOut", EventFleetDepotShipOut],
+  ["/structs.structs.EventFleetDepotShipOutDetail", EventFleetDepotShipOutDetail],
+  ["/structs.structs.EventFleetDepotTreasury", EventFleetDepotTreasury],
+  ["/structs.structs.EventFleetDepotTreasuryDetail", EventFleetDepotTreasuryDetail],
   ["/structs.structs.EventGrid", EventGrid],
   ["/structs.structs.EventGuild", EventGuild],
   ["/structs.structs.EventGuildBankAddress", EventGuildBankAddress],
@@ -443,11 +540,16 @@ export const msgTypes: Array<[string, GeneratedType]> = [
   ["/structs.structs.EventPlayer", EventPlayer],
   ["/structs.structs.EventPlayerHalted", EventPlayerHalted],
   ["/structs.structs.EventPlayerResumed", EventPlayerResumed],
+  ["/structs.structs.EventProduction", EventProduction],
+  ["/structs.structs.EventProductionDay", EventProductionDay],
+  ["/structs.structs.EventProductionOwner", EventProductionOwner],
+  ["/structs.structs.EventProductionRepair", EventProductionRepair],
   ["/structs.structs.EventProvider", EventProvider],
   ["/structs.structs.EventProviderAddress", EventProviderAddress],
   ["/structs.structs.EventProviderAddressDetail", EventProviderAddressDetail],
   ["/structs.structs.EventProviderGrantGuild", EventProviderGrantGuild],
   ["/structs.structs.EventProviderGrantGuildDetail", EventProviderGrantGuildDetail],
+  ["/structs.structs.EventProviderLedger", EventProviderLedger],
   ["/structs.structs.EventProviderRevenueShortfall", EventProviderRevenueShortfall],
   ["/structs.structs.EventProviderRevenueShortfallDetail", EventProviderRevenueShortfallDetail],
   ["/structs.structs.EventProviderRevokeGuild", EventProviderRevokeGuild],
@@ -463,8 +565,11 @@ export const msgTypes: Array<[string, GeneratedType]> = [
   ["/structs.structs.EventStructDefender", EventStructDefender],
   ["/structs.structs.EventStructDefenderClear", EventStructDefenderClear],
   ["/structs.structs.EventStructDefenderClearDetail", EventStructDefenderClearDetail],
+  ["/structs.structs.EventStructDestroyed", EventStructDestroyed],
+  ["/structs.structs.EventStructDestroyedDetail", EventStructDestroyedDetail],
   ["/structs.structs.EventStructType", EventStructType],
   ["/structs.structs.EventSubstation", EventSubstation],
+  ["/structs.structs.EventSweepIncomplete", EventSweepIncomplete],
   ["/structs.structs.EventTime", EventTime],
   ["/structs.structs.EventTimeDetail", EventTimeDetail],
   ["/structs.structs.EventVaultAddress", EventVaultAddress],
@@ -473,14 +578,22 @@ export const msgTypes: Array<[string, GeneratedType]> = [
   ["/structs.structs.EventVaultRedelegationMigration", EventVaultRedelegationMigration],
   ["/structs.structs.EventVaultUnbondingMigration", EventVaultUnbondingMigration],
   ["/structs.structs.EventVaultVestingMigration", EventVaultVestingMigration],
+  ["/structs.structs.EventWork", EventWork],
   ["/structs.structs.Fleet", Fleet],
   ["/structs.structs.FleetAttributeRecord", FleetAttributeRecord],
+  ["/structs.structs.FleetDepot", FleetDepot],
+  ["/structs.structs.FleetDepotFill", FleetDepotFill],
+  ["/structs.structs.FleetDepotListing", FleetDepotListing],
+  ["/structs.structs.FleetDepotPayment", FleetDepotPayment],
+  ["/structs.structs.FleetDepotStock", FleetDepotStock],
+  ["/structs.structs.FleetDepotView", FleetDepotView],
   ["/structs.structs.GenesisState", GenesisState],
   ["/structs.structs.GridAttributes", GridAttributes],
   ["/structs.structs.GridRecord", GridRecord],
   ["/structs.structs.Guild", Guild],
   ["/structs.structs.GuildMembershipApplication", GuildMembershipApplication],
   ["/structs.structs.GuildRankPermissionRecord", GuildRankPermissionRecord],
+  ["/structs.structs.IbcAlphaWindow", IbcAlphaWindow],
   ["/structs.structs.Infusion", Infusion],
   ["/structs.structs.InternalAddressAssociation", InternalAddressAssociation],
   ["/structs.structs.MsgAddressRegister", MsgAddressRegister],
@@ -501,6 +614,14 @@ export const msgTypes: Array<[string, GeneratedType]> = [
   ["/structs.structs.MsgAllocationTransferResponse", MsgAllocationTransferResponse],
   ["/structs.structs.MsgAllocationUpdate", MsgAllocationUpdate],
   ["/structs.structs.MsgAllocationUpdateResponse", MsgAllocationUpdateResponse],
+  ["/structs.structs.MsgFleetDepotBuy", MsgFleetDepotBuy],
+  ["/structs.structs.MsgFleetDepotBuyResponse", MsgFleetDepotBuyResponse],
+  ["/structs.structs.MsgFleetDepotSabotage", MsgFleetDepotSabotage],
+  ["/structs.structs.MsgFleetDepotSabotageResponse", MsgFleetDepotSabotageResponse],
+  ["/structs.structs.MsgFleetDepotSell", MsgFleetDepotSell],
+  ["/structs.structs.MsgFleetDepotSellResponse", MsgFleetDepotSellResponse],
+  ["/structs.structs.MsgFleetDepotUpdateListing", MsgFleetDepotUpdateListing],
+  ["/structs.structs.MsgFleetDepotUpdateListingResponse", MsgFleetDepotUpdateListingResponse],
   ["/structs.structs.MsgFleetMove", MsgFleetMove],
   ["/structs.structs.MsgFleetMoveResponse", MsgFleetMoveResponse],
   ["/structs.structs.MsgGuildBankConfiscateAndBurn", MsgGuildBankConfiscateAndBurn],
@@ -573,6 +694,8 @@ export const msgTypes: Array<[string, GeneratedType]> = [
   ["/structs.structs.MsgPlayerUpdateResponse", MsgPlayerUpdateResponse],
   ["/structs.structs.MsgProviderCreate", MsgProviderCreate],
   ["/structs.structs.MsgProviderDelete", MsgProviderDelete],
+  ["/structs.structs.MsgProviderRecoverBalance", MsgProviderRecoverBalance],
+  ["/structs.structs.MsgProviderRecoverBalanceResponse", MsgProviderRecoverBalanceResponse],
   ["/structs.structs.MsgProviderResponse", MsgProviderResponse],
   ["/structs.structs.MsgProviderUpdateAccessPolicy", MsgProviderUpdateAccessPolicy],
   ["/structs.structs.MsgProviderUpdateCapacityMaximum", MsgProviderUpdateCapacityMaximum],
@@ -623,17 +746,24 @@ export const msgTypes: Array<[string, GeneratedType]> = [
   ["/structs.structs.MsgSubstationCreateResponse", MsgSubstationCreateResponse],
   ["/structs.structs.MsgSubstationDelete", MsgSubstationDelete],
   ["/structs.structs.MsgSubstationDeleteResponse", MsgSubstationDeleteResponse],
+  ["/structs.structs.MsgSubstationFleetDepotConnect", MsgSubstationFleetDepotConnect],
+  ["/structs.structs.MsgSubstationFleetDepotConnectResponse", MsgSubstationFleetDepotConnectResponse],
+  ["/structs.structs.MsgSubstationFleetDepotDisconnect", MsgSubstationFleetDepotDisconnect],
+  ["/structs.structs.MsgSubstationFleetDepotDisconnectResponse", MsgSubstationFleetDepotDisconnectResponse],
   ["/structs.structs.MsgSubstationPlayerConnect", MsgSubstationPlayerConnect],
   ["/structs.structs.MsgSubstationPlayerConnectResponse", MsgSubstationPlayerConnectResponse],
   ["/structs.structs.MsgSubstationPlayerDisconnect", MsgSubstationPlayerDisconnect],
   ["/structs.structs.MsgSubstationPlayerDisconnectResponse", MsgSubstationPlayerDisconnectResponse],
   ["/structs.structs.MsgSubstationPlayerMigrate", MsgSubstationPlayerMigrate],
   ["/structs.structs.MsgSubstationPlayerMigrateResponse", MsgSubstationPlayerMigrateResponse],
+  ["/structs.structs.MsgSubstationUpdateConnectionCapacityMaximum", MsgSubstationUpdateConnectionCapacityMaximum],
   ["/structs.structs.MsgSubstationUpdateName", MsgSubstationUpdateName],
   ["/structs.structs.MsgSubstationUpdatePfp", MsgSubstationUpdatePfp],
   ["/structs.structs.MsgSubstationUpdateResponse", MsgSubstationUpdateResponse],
   ["/structs.structs.MsgUpdateParams", MsgUpdateParams],
   ["/structs.structs.MsgUpdateParamsResponse", MsgUpdateParamsResponse],
+  ["/structs.structs.MsgVaultIBCTransfer", MsgVaultIBCTransfer],
+  ["/structs.structs.MsgVaultIBCTransferResponse", MsgVaultIBCTransferResponse],
   ["/structs.structs.MsgVaultSend", MsgVaultSend],
   ["/structs.structs.MsgVaultSendResponse", MsgVaultSendResponse],
   ["/structs.structs.NoData", NoData],
@@ -645,8 +775,18 @@ export const msgTypes: Array<[string, GeneratedType]> = [
   ["/structs.structs.PlanetAttributes", PlanetAttributes],
   ["/structs.structs.Player", Player],
   ["/structs.structs.PlayerInventory", PlayerInventory],
+  ["/structs.structs.ProductionClock", ProductionClock],
+  ["/structs.structs.ProductionJob", ProductionJob],
+  ["/structs.structs.ProductionOwner", ProductionOwner],
+  ["/structs.structs.ProductionResult", ProductionResult],
+  ["/structs.structs.ProductionRules", ProductionRules],
+  ["/structs.structs.ProductionSlot", ProductionSlot],
+  ["/structs.structs.ProductionSnapshot", ProductionSnapshot],
+  ["/structs.structs.ProductionView", ProductionView],
+  ["/structs.structs.ProductionWindow", ProductionWindow],
   ["/structs.structs.Provider", Provider],
   ["/structs.structs.ProviderGuildAccessRecord", ProviderGuildAccessRecord],
+  ["/structs.structs.ProviderRecovery", ProviderRecovery],
   ["/structs.structs.QueryAddressResponse", QueryAddressResponse],
   ["/structs.structs.QueryAllAddressByPlayerRequest", QueryAllAddressByPlayerRequest],
   ["/structs.structs.QueryAllAddressRequest", QueryAllAddressRequest],
@@ -700,6 +840,17 @@ export const msgTypes: Array<[string, GeneratedType]> = [
   ["/structs.structs.QueryAllSubstationResponse", QueryAllSubstationResponse],
   ["/structs.structs.QueryBlockHeight", QueryBlockHeight],
   ["/structs.structs.QueryBlockHeightResponse", QueryBlockHeightResponse],
+  ["/structs.structs.QueryBuildWorkRequest", QueryBuildWorkRequest],
+  ["/structs.structs.QueryFleetDepotAllRequest", QueryFleetDepotAllRequest],
+  ["/structs.structs.QueryFleetDepotAllResponse", QueryFleetDepotAllResponse],
+  ["/structs.structs.QueryFleetDepotQuoteRequest", QueryFleetDepotQuoteRequest],
+  ["/structs.structs.QueryFleetDepotQuoteResponse", QueryFleetDepotQuoteResponse],
+  ["/structs.structs.QueryFleetDepotRequest", QueryFleetDepotRequest],
+  ["/structs.structs.QueryFleetDepotResponse", QueryFleetDepotResponse],
+  ["/structs.structs.QueryFleetDepotSellWorkRequest", QueryFleetDepotSellWorkRequest],
+  ["/structs.structs.QueryFleetDepotSellWorkResponse", QueryFleetDepotSellWorkResponse],
+  ["/structs.structs.QueryFleetDepotsBySubstationRequest", QueryFleetDepotsBySubstationRequest],
+  ["/structs.structs.QueryFleetDepotsBySubstationResponse", QueryFleetDepotsBySubstationResponse],
   ["/structs.structs.QueryGetAddressRequest", QueryGetAddressRequest],
   ["/structs.structs.QueryGetAgreementRequest", QueryGetAgreementRequest],
   ["/structs.structs.QueryGetAgreementResponse", QueryGetAgreementResponse],
@@ -752,8 +903,19 @@ export const msgTypes: Array<[string, GeneratedType]> = [
   ["/structs.structs.QueryOwnerReactorDiversityResponse", QueryOwnerReactorDiversityResponse],
   ["/structs.structs.QueryParamsRequest", QueryParamsRequest],
   ["/structs.structs.QueryParamsResponse", QueryParamsResponse],
+  ["/structs.structs.QueryProductionByPlayerRequest", QueryProductionByPlayerRequest],
+  ["/structs.structs.QueryProductionByPlayerResponse", QueryProductionByPlayerResponse],
+  ["/structs.structs.QueryProductionRequest", QueryProductionRequest],
+  ["/structs.structs.QueryProductionResponse", QueryProductionResponse],
+  ["/structs.structs.QueryProductionWindowRequest", QueryProductionWindowRequest],
+  ["/structs.structs.QueryProductionWindowResponse", QueryProductionWindowResponse],
+  ["/structs.structs.QueryProviderRecoveryRequest", QueryProviderRecoveryRequest],
+  ["/structs.structs.QueryProviderRecoveryResponse", QueryProviderRecoveryResponse],
+  ["/structs.structs.QueryRaidWorkRequest", QueryRaidWorkRequest],
   ["/structs.structs.QueryReactorStakeShareRequest", QueryReactorStakeShareRequest],
   ["/structs.structs.QueryReactorStakeShareResponse", QueryReactorStakeShareResponse],
+  ["/structs.structs.QuerySweepPreviewRequest", QuerySweepPreviewRequest],
+  ["/structs.structs.QuerySweepPreviewResponse", QuerySweepPreviewResponse],
   ["/structs.structs.QueryValidateSignatureRequest", QueryValidateSignatureRequest],
   ["/structs.structs.QueryValidateSignatureResponse", QueryValidateSignatureResponse],
   ["/structs.structs.QueryVaultRequest", QueryVaultRequest],
@@ -771,5 +933,7 @@ export const msgTypes: Array<[string, GeneratedType]> = [
   ["/structs.structs.Substation", Substation],
   ["/structs.structs.VaultVestingAccount", VaultVestingAccount],
   ["/structs.structs.VaultVestingSchedule", VaultVestingSchedule],
+  ["/structs.structs.WorkOpening", WorkOpening],
+  ["/structs.structs.WorkView", WorkView],
   ["/structs.structs.module.Module", Module],
 ];

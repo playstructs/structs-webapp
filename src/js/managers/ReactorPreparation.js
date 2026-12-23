@@ -1,13 +1,10 @@
 import {fromBech32, toBech32, toBase64} from "@cosmjs/encoding";
 import {QueryClientImpl as StructsQuery} from "../ts/structs.structs/types/structs/structs/query";
 import {QueryClientImpl as StakingQuery} from "cosmjs-types/cosmos/staking/v1beta1/query";
-import {QueryClientImpl as BankQuery} from "cosmjs-types/cosmos/bank/v1beta1/query";
-import {CHAIN} from "../constants/ChainConstants";
 import {PERMISSIONS} from "../constants/Permissions";
 import {REACTOR_TRANSACTION} from "../constants/ReactorTransactions";
 import {reactorIntent, exactAlphaAmount} from "../util/ReactorIntent";
 import {transferAddress} from "../util/TransferIntent";
-import {protocolAtHeight} from "../util/ChainProtocol";
 import {readVaultFunding, collectVaultFunding} from "./VaultFunding";
 import {legacyDecimalFromWire} from "../util/MessagePayload";
 import {isUint64} from "../util/ExactInteger";
@@ -111,39 +108,27 @@ export async function prepareReactor(rpc, tx, indexed) {
     throw new Error('The selected guild reactor changed');
   }
   const validator = reactorValidatorAddress(reactor.validator);
-  const protocol = protocolAtHeight(rpc.chainId,rpc.height);
   const staking = new StakingQuery(rpc);
   const params = (await staking.Params({})).params;
   if (params?.bondDenom !== 'ualpha' || !Number.isInteger(params.maxEntries) || params.maxEntries < 1) {
     throw new Error('Staking admission parameters are unavailable');
   }
-  let source = transferAddress(player.primaryAddress);
-  if (protocol === CHAIN.PROTOCOL) {
-    const vault = await query.Vault({ownerId:intent.ownerId});
-    if (vault.ownerId !== intent.ownerId || typeof vault.provisioned !== 'boolean') throw new Error('Invalid reactor vault');
-    source = transferAddress(vault.address);
-  }
+  const vault = await query.Vault({ownerId:intent.ownerId});
+  if (vault.ownerId !== intent.ownerId || typeof vault.provisioned !== 'boolean') throw new Error('Invalid reactor vault');
+  const source = transferAddress(vault.address);
   const requested = exactAlphaAmount(intent.amount);
   const legs = [];
   let collection = null;
   if (intent.direction === 'infuse') {
-    if (indexed.id !== intent.ownerId || (protocol === CHAIN.PROTOCOL && (indexed.vault_address !== source
-        || indexed.funds_meta?.ready !== true || indexed.funds_meta.height !== rpc.height))) {
+    if (indexed.id !== intent.ownerId || indexed.vault_address !== source
+        || indexed.funds_meta?.ready !== true || indexed.funds_meta.height !== rpc.height) {
       throw new Error('Indexed reactor funding is unavailable');
     }
-    if (protocol === CHAIN.PROTOCOL) {
-      const funds = await readVaultFunding(rpc, intent.ownerId, source, actor, indexed, requested);
-      collection = collectVaultFunding(funds, source, requested);
-    } else {
-      const balance = (await new BankQuery(rpc).SpendableBalanceByDenom({address:source,denom:'ualpha'})).balance;
-      if (balance?.denom !== 'ualpha' || exactAlphaAmount(balance.amount) < requested) {
-        throw new Error('Insufficient spendable Alpha');
-      }
-    }
-    legs.push({address:source,isVault:protocol === CHAIN.PROTOCOL,amount:intent.amount});
+    const funds = await readVaultFunding(rpc, intent.ownerId, source, actor, indexed, requested);
+    collection = collectVaultFunding(funds, source, requested);
+    legs.push({address:source,isVault:true,amount:intent.amount});
   } else {
-    const positions = protocol === CHAIN.PROTOCOL
-      ? indexedPositions(indexed,intent,source,validator,rpc.height) : [{address:source,isVault:false}];
+    const positions = indexedPositions(indexed,intent,source,validator,rpc.height);
     let remaining = requested;
     let inspected = 0;
     for (const position of positions) {
@@ -164,7 +149,7 @@ export async function prepareReactor(rpc, tx, indexed) {
     if (remaining) throw new Error('Eligible reactor positions cannot cover the complete withdrawal');
   }
   const typeUrl = intent.direction === 'infuse' ? '/structs.structs.MsgReactorInfuse' : '/structs.structs.MsgReactorDefuse';
-  return {protocol, messages:[...(collection?.messages ?? []), ...legs.map(leg => ({typeUrl,payload:{
+  return {messages:[...(collection?.messages ?? []), ...legs.map(leg => ({typeUrl,payload:{
     ownerId:leg.isVault ? intent.ownerId : '',delegatorAddress:leg.isVault ? '' : leg.address,
     validatorAddress:validator,amount:{denom:'ualpha',amount:leg.amount}
   }}))], fee:{amount:[{denom:'ualpha',amount:'0'}],gas:REACTOR_TRANSACTION.GAS},

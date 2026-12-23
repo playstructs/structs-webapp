@@ -33,6 +33,10 @@
     },
     "address": {
       "type": "string"
+    },
+    "priorityDenoms": {
+      "type": "string",
+      "repeated": true
     }
   },
   "/structs.structs.MsgAgreementCapacityDecrease": {
@@ -137,6 +141,95 @@
       "type": "string"
     },
     "power": {
+      "type": "uint64"
+    }
+  },
+  "/structs.structs.MsgFleetDepotBuy": {
+    "creator": {
+      "type": "string"
+    },
+    "depotId": {
+      "type": "string"
+    },
+    "typeId": {
+      "type": "uint64"
+    },
+    "denom": {
+      "type": "string"
+    },
+    "maximumTotal": {
+      "type": "uint64"
+    },
+    "deliveryMode": {
+      "type": "string"
+    },
+    "operatingAmbit": {
+      "type": "enum"
+    },
+    "slot": {
+      "type": "uint64"
+    },
+    "recipientDepotId": {
+      "type": "string"
+    },
+    "quantity": {
+      "type": "uint64"
+    }
+  },
+  "/structs.structs.MsgFleetDepotSabotage": {
+    "creator": {
+      "type": "string"
+    },
+    "depotId": {
+      "type": "string"
+    },
+    "typeId": {
+      "type": "uint64"
+    }
+  },
+  "/structs.structs.MsgFleetDepotSell": {
+    "creator": {
+      "type": "string"
+    },
+    "depotId": {
+      "type": "string"
+    },
+    "structId": {
+      "type": "string"
+    },
+    "denom": {
+      "type": "string"
+    },
+    "minimumTotal": {
+      "type": "uint64"
+    },
+    "referenceHeight": {
+      "type": "uint64"
+    },
+    "proof": {
+      "type": "string"
+    },
+    "nonce": {
+      "type": "string"
+    }
+  },
+  "/structs.structs.MsgFleetDepotUpdateListing": {
+    "creator": {
+      "type": "string"
+    },
+    "depotId": {
+      "type": "string"
+    },
+    "typeId": {
+      "type": "uint64"
+    },
+    "bid": {
+      "type": "uint64"
+    },
+    "ask": {
+      "type": "uint64"
+    },
+    "maximum": {
       "type": "uint64"
     }
   },
@@ -751,6 +844,9 @@
       "type": "message",
       "repeated": true,
       "message": "/cosmos.base.v1beta1.Coin"
+    },
+    "fromOwnerId": {
+      "type": "string"
     }
   },
   "/structs.structs.MsgPlayerUpdateGuildRank": {
@@ -844,9 +940,23 @@
     },
     "ownerId": {
       "type": "string"
+    },
+    "rateCapacity": {
+      "type": "uint64"
     }
   },
   "/structs.structs.MsgProviderDelete": {
+    "creator": {
+      "type": "string"
+    },
+    "providerId": {
+      "type": "string"
+    },
+    "batchSize": {
+      "type": "uint32"
+    }
+  },
+  "/structs.structs.MsgProviderRecoverBalance": {
     "creator": {
       "type": "string"
     },
@@ -1225,6 +1335,28 @@
       "type": "string"
     }
   },
+  "/structs.structs.MsgSubstationFleetDepotConnect": {
+    "creator": {
+      "type": "string"
+    },
+    "depotId": {
+      "type": "string"
+    },
+    "substationId": {
+      "type": "string"
+    }
+  },
+  "/structs.structs.MsgSubstationFleetDepotDisconnect": {
+    "creator": {
+      "type": "string"
+    },
+    "depotId": {
+      "type": "string"
+    },
+    "substationId": {
+      "type": "string"
+    }
+  },
   "/structs.structs.MsgSubstationPlayerConnect": {
     "creator": {
       "type": "string"
@@ -1256,6 +1388,17 @@
       "repeated": true
     }
   },
+  "/structs.structs.MsgSubstationUpdateConnectionCapacityMaximum": {
+    "creator": {
+      "type": "string"
+    },
+    "substationId": {
+      "type": "string"
+    },
+    "connectionCapacityMaximum": {
+      "type": "uint64"
+    }
+  },
   "/structs.structs.MsgSubstationUpdateName": {
     "creator": {
       "type": "string"
@@ -1285,6 +1428,36 @@
     "params": {
       "type": "message",
       "message": "/structs.structs.Params"
+    }
+  },
+  "/structs.structs.MsgVaultIBCTransfer": {
+    "creator": {
+      "type": "string"
+    },
+    "ownerId": {
+      "type": "string"
+    },
+    "sourceChannel": {
+      "type": "string"
+    },
+    "receiver": {
+      "type": "string"
+    },
+    "amount": {
+      "type": "message",
+      "message": "/cosmos.base.v1beta1.Coin"
+    },
+    "timeoutHeight": {
+      "type": "uint64"
+    },
+    "timeoutRevision": {
+      "type": "uint64"
+    },
+    "timeoutTimestamp": {
+      "type": "uint64"
+    },
+    "packetMemo": {
+      "type": "string"
     }
   },
   "/structs.structs.MsgVaultSend": {
@@ -1321,6 +1494,24 @@
     },
     "diversityTargetExtraReactors": {
       "type": "uint64"
+    },
+    "production": {
+      "type": "message",
+      "message": "/structs.structs.ProductionRules"
+    }
+  },
+  "/structs.structs.ProductionRules": {
+    "work": {
+      "type": "uint64"
+    },
+    "windowSeconds": {
+      "type": "uint32"
+    },
+    "mineSteps": {
+      "type": "uint32"
+    },
+    "refineSteps": {
+      "type": "uint32"
     }
   }
 }

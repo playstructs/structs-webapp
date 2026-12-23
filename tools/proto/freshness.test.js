@@ -6,6 +6,7 @@ import {TaskManager} from '../../src/js/managers/TaskManager';
 import {WorkRefreshManager} from '../../src/js/managers/WorkRefreshManager';
 import {TaskStateFactory} from '../../src/js/factories/TaskStateFactory';
 import {StructTypeFactory} from '../../src/js/factories/StructTypeFactory';
+import {SimulatedTaskManager} from '../../src/js/tutorial/SimulatedTaskManager';
 import {SimulatedGuildAPI} from '../../src/js/tutorial/SimulatedGuildAPI';
 import {SimulatedSigningClientManager} from '../../src/js/tutorial/SimulatedSigningClientManager';
 import {TUTORIAL_STRUCT_TYPES} from '../../src/js/tutorial/TutorialStructTypes';
@@ -25,20 +26,20 @@ function globals(){
   globalThis.setInterval=(callback,ms)=>{const id=nextTimer++;intervals.set(id,{callback,ms});return id;};
   globalThis.clearInterval=id=>intervals.delete(id);
 }
-function meta(height='3353000',models=[]){
-  const protocol=BigInt(height)<3353000n?CHAIN.LEGACY_PROTOCOL:CHAIN.PROTOCOL;
+function meta(height='4796000',models=[]){
+  const protocol=CHAIN.PROTOCOL;
   return {height,indexed_height:height,observed_tip:height,chain_id:CHAIN.ID,activation_height:CHAIN.UPGRADE_HEIGHT,
     protocol,observed_protocol:protocol,api_contract:CHAIN.API_CONTRACT,cache_epoch:`${CHAIN.API_CONTRACT}:${protocol}`,
     inventory_authority:'current-claims-v1',data_ready:true,transaction_ready:true,required_models:models,
     models:Object.fromEntries(models.map(name=>[name,{height,ready:true}]))};
 }
-const row=(id='5-1',category='MINE')=>({object_id:id,player_id:'1-1',category,target_id:id,block_start:'3352900',difficulty_target:'10'});
+const row=(id='5-1',category='MINE')=>({object_id:id,player_id:'1-1',category,target_id:id,block_start:'4795900',difficulty_target:'10'});
 function fixture(){
   globals();
   const state=Object.assign(Object.create(GameState.prototype),{persistenceEnabled:true,sessionBoundary:null,
-    signingAccount:{address:'fixture'},currentBlockHeight:3353000,structTypes:new StructTypeCollection(),
+    signingAccount:{address:'fixture'},currentBlockHeight:4796000,structTypes:new StructTypeCollection(),
     keyPlayers:{player:{id:'1-1',planetRaidInfo:{isRaidActive:()=>false}}}});
-  const api=new GuildAPI(),control={rows:[row()],workMeta:meta('3353000',['work']),catalogMeta:meta(),
+  const api=new GuildAPI(),control={rows:[row()],workMeta:meta('4796000',['work']),catalogMeta:meta(),
     types:structuredClone(TUTORIAL_STRUCT_TYPES),workReads:0,catalogReads:0};
   api.ajax={get:async url=>{
     if(url.endsWith('/struct/type')){control.catalogReads++;if(control.catalogGate)return control.catalogGate.promise;
@@ -55,22 +56,22 @@ function fixture(){
 async function catalogTests(){
   const f=fixture();localStorage.setItem('getStructTypes',JSON.stringify({timestamp:Date.now(),value:[{build_charge:99}]}));
   const [types,shared]=await Promise.all([f.api.getStructTypes(),f.api.getStructTypes()]);
-  assert.equal(f.control.catalogReads,1);assert.equal(types,shared);assert.equal(types.snapshot_meta.height,'3353000');
+  assert.equal(f.control.catalogReads,1);assert.equal(types,shared);assert.equal(types.snapshot_meta.height,'4796000');
   assert.equal(f.state.setStructTypes(types),true);const existing=f.state.structTypes.getStructTypeById(1);
-  f.control.types[0].build_charge=1;f.control.catalogMeta=meta('3353001');
+  f.control.types[0].build_charge=1;f.control.catalogMeta=meta('4796001');
   assert.equal(f.state.setStructTypes(await f.api.getStructTypes()),true);assert.equal(f.control.catalogReads,2);
   assert.equal(f.state.structTypes.getStructTypeById(1),existing,'Open cards keep a current type object');assert.equal(existing.build_charge,1);
   f.control.catalogMeta=meta();f.control.types[0].build_charge=99;
   assert.equal(f.state.setStructTypes(await f.api.getStructTypes()),false);assert.equal(existing.build_charge,1);
-  f.control.catalogMeta=meta('3353001');assert.equal(f.state.setStructTypes(await f.api.getStructTypes()),false,'Same-height conflict cannot replace current types');
-  f.control.catalogMeta=meta('3353002');f.control.types[1].build_difficulty=null;
+  f.control.catalogMeta=meta('4796001');assert.equal(f.state.setStructTypes(await f.api.getStructTypes()),false,'Same-height conflict cannot replace current types');
+  f.control.catalogMeta=meta('4796002');f.control.types[1].build_difficulty=null;
   assert.throws(()=>f.state.setStructTypes(new StructTypeFactory().parseList(f.control.types))); // Missing metadata is also refused.
   const malformed=await f.api.getStructTypes();assert.throws(()=>f.state.setStructTypes(malformed),/exact uint64/);
   assert.equal(existing.build_charge,1,'Whole catalog validates before updating retained objects');
   const unavailable=fixture();unavailable.control.catalogMeta.data_ready=false;
   await assert.rejects(()=>unavailable.api.getStructTypes());
-  const crossed=fixture();crossed.control.catalogMeta=meta('3352999');
-  await assert.rejects(async()=>crossed.state.setStructTypes(await crossed.api.getStructTypes()));
+  const other=fixture();Object.assign(other.control.catalogMeta,{protocol:'v0.22.0',observed_protocol:'v0.22.0'});
+  await assert.rejects(async()=>other.state.setStructTypes(await other.api.getStructTypes()));
   const catchingUp=fixture();catchingUp.control.catalogMeta.transaction_ready=false;
   assert.equal(catchingUp.state.setStructTypes(await catchingUp.api.getStructTypes()),true,'Complete read data need not claim signing readiness');
   console.log('Catalog snapshot identity, legacy cache bypass, coalesced reads, atomic replacement and retained references passed.');
@@ -80,11 +81,11 @@ async function workTests(){
   f.tasks.processes['5-1']={state:{task_type:'MINE'}};
   f.control.rows=[];f.control.workMeta.data_ready=false;
   assert.equal(await f.tasks.spawnOutstandingWork(),false);assert.deepEqual(f.tasks.stopped,[],'Unknown empty list cannot stop active work');
-  f.control.workMeta=meta('3352999',['work']);assert.equal(await f.tasks.spawnOutstandingWork(),false);
-  f.control.workMeta=meta('3353001',['work']);assert.equal(await f.tasks.spawnOutstandingWork(),true);assert.deepEqual(f.tasks.stopped,['5-1']);
-  f.control.rows=[row()];f.control.workMeta=meta('3353000',['work']);assert.equal(await f.tasks.spawnOutstandingWork(),false);
-  f.control.workMeta=meta('3353001',['work']);assert.equal(await f.tasks.spawnOutstandingWork(),false,'Same-height inconsistent work cannot return');
-  f.control.workMeta=meta('3353002',['work']);assert.equal(await f.tasks.spawnOutstandingWork(),true);
+  f.control.workMeta=meta('4795999',['work']);assert.equal(await f.tasks.spawnOutstandingWork(),false);
+  f.control.workMeta=meta('4796001',['work']);assert.equal(await f.tasks.spawnOutstandingWork(),true);assert.deepEqual(f.tasks.stopped,['5-1']);
+  f.control.rows=[row()];f.control.workMeta=meta('4796000',['work']);assert.equal(await f.tasks.spawnOutstandingWork(),false);
+  f.control.workMeta=meta('4796001',['work']);assert.equal(await f.tasks.spawnOutstandingWork(),false,'Same-height inconsistent work cannot return');
+  f.control.workMeta=meta('4796002',['work']);assert.equal(await f.tasks.spawnOutstandingWork(),true);
   const noModel=fixture();noModel.control.workMeta.models.work.ready=false;await assert.rejects(()=>noModel.api.getWorkByPlayerId('1-1'));
   for(const rows of [[{...row(),player_id:'1-9'}],[row(),row()],[{...row(),block_start:9007199254740992}],[{...row(),category:'UNKNOWN'}]]){
     const bad=fixture();bad.control.rows=rows;await assert.rejects(()=>bad.api.getWorkByPlayerId('1-1'));
@@ -94,15 +95,15 @@ async function workTests(){
     if(change==='owner')late.state.keyPlayers.player.id='1-2';
     else if(change==='account')late.state.signingAccount.address='changed';
     else late.tasks.closeSession();
-    late.control.workGate.resolve({success:true,errors:[],data:[row()],meta:meta('3353000',['work'])});
+    late.control.workGate.resolve({success:true,errors:[],data:[row()],meta:meta('4796000',['work'])});
     assert.equal(await read,false);assert.deepEqual(late.tasks.spawned,[]);
   }
-  const hint=fixture();hint.tasks.processes['5-1']={state:{task_type:'MINE'}};hint.state.currentBlockHeight=3353002;
-  await hint.tasks.refreshOreTasks('MINE','3353002');assert.deepEqual(hint.tasks.stopped,[]);assert.deepEqual(hint.tasks.spawned,[]);
-  hint.control.workMeta=meta('3353002',['work']);hint.control.rows[0].block_start='3353002';
-  await hint.tasks.spawnOutstandingWork();assert.equal(hint.tasks.spawned[0].block_start,'3353002');
+  const hint=fixture();hint.tasks.processes['5-1']={state:{task_type:'MINE'}};hint.state.currentBlockHeight=4796002;
+  await hint.tasks.refreshOreTasks('MINE','4796002');assert.deepEqual(hint.tasks.stopped,[]);assert.deepEqual(hint.tasks.spawned,[]);
+  hint.control.workMeta=meta('4796002',['work']);hint.control.rows[0].block_start='4796002';
+  await hint.tasks.spawnOutstandingWork();assert.equal(hint.tasks.spawned[0].block_start,'4796002');
   await hint.tasks.refreshOreTasks('MINE','0');assert.deepEqual(hint.tasks.stopped,[],'A delayed zero hint cannot clear a newer native work clock');
-  hint.control.workMeta=meta('3353003',['work']);hint.control.rows[0].block_start='0';
+  hint.control.workMeta=meta('4796003',['work']);hint.control.rows[0].block_start='0';
   await hint.tasks.refreshOreTasks('MINE','0');assert.deepEqual(hint.tasks.stopped,['5-1'],'An authoritative exact-zero clock stops work');
   const ordered=fixture();ordered.control.rows=[row('5-1'),row('5-2')];await ordered.tasks.fetchWork();
   ordered.control.rows.reverse();await ordered.tasks.fetchWork(); // SQL ties can change list order without changing state.
@@ -118,15 +119,17 @@ async function refreshTests(){
   await manager.request();assert.equal(timers.get(manager.session.timer).ms,10);
   f.control.workMeta.data_ready=true;await manager.request();assert.equal(manager.session.retry,5);
   f.control.catalogGate=deferred();const read=manager.request();manager.stop();
-  f.control.catalogGate.resolve({success:true,errors:[],data:f.control.types,meta:meta('3353009')});await read;
-  assert.equal(f.state.structTypes.snapshot_meta.height,'3353000');
+  f.control.catalogGate.resolve({success:true,errors:[],data:f.control.types,meta:meta('4796009')});await read;
+  assert.equal(f.state.structTypes.snapshot_meta.height,'4796000');
   assert.equal(timers.size,0);assert.equal([...intervals.values()].filter(item=>item.ms===100).length,0);
-  const boundary=fixture();boundary.state.currentBlockHeight=3352999;boundary.control.catalogMeta=meta('3352999');boundary.control.workMeta=meta('3352999',['work']);
-  const monitor=new WorkRefreshManager(boundary.state,boundary.api,boundary.tasks);monitor.start();await monitor.request();
-  boundary.state.currentBlockHeight=3353000;boundary.control.catalogMeta=meta();boundary.control.workMeta=meta('3353000',['work']);
+  const recovering=fixture();recovering.control.catalogMeta.data_ready=false;
+  const monitor=new WorkRefreshManager(recovering.state,recovering.api,recovering.tasks);monitor.start();await monitor.request();
+  assert.equal(recovering.state.structTypes.snapshot_meta,null);
+  recovering.control.catalogMeta=meta();const before=recovering.control.catalogReads;
   window.dispatchEvent(new Event(EVENTS.BLOCK_HEIGHT_CHANGED));await monitor.request();
-  assert.equal(boundary.state.structTypes.snapshot_meta.protocol,CHAIN.PROTOCOL);monitor.stop();
-  console.log('Visible polling, reconnect, activation boundary, bounded retry and cancellation of late refresh passed.');
+  assert.ok(recovering.control.catalogReads>before);
+  assert.equal(recovering.state.structTypes.snapshot_meta.protocol,CHAIN.PROTOCOL);monitor.stop();
+  console.log('Visible polling, reconnect, retry on a new block until the catalog is known, bounded retry and cancellation of late refresh passed.');
 }
 async function tutorialTests(){
   globals();const api=new SimulatedGuildAPI({structTypes:new StructTypeFactory().parseList(TUTORIAL_STRUCT_TYPES)});
@@ -146,6 +149,21 @@ async function tutorialTests(){
   assert.equal(signing.queue.immediateQueue.length+signing.queue.actionQueue.length,0);
   console.log('Unimplemented tutorial gameplay paths remain local and cannot enqueue real transactions.');
 }
+async function pausedWorkTests(){
+  globals();const started=[],originalWorker=globalThis.Worker;
+  globalThis.Worker=class {constructor(){started.push(this);} postMessage(){} terminate(){}};
+  const state=()=>({persistenceEnabled:false,currentBlockHeight:4796100,keyPlayers:{player:{id:'1-1'}},signingAccount:{address:'player'}});
+  const factory=new TaskStateFactory(),work=()=>factory.initStructTask('5-1','BUILD',4796000,'1000');
+  try {
+    const real=new TaskManager(state(),new GuildAPI(),{},factory);
+    assert.equal(real.spawn(work()),work().getPID());
+    assert.deepEqual(real.processes,{});assert.equal(started.length,0,'The chain refuses these proofs, so no hashing starts');
+    const tutorial=new SimulatedTaskManager(state(),new GuildAPI(),{},factory);
+    tutorial.spawn(work());
+    assert.deepEqual(Object.keys(tutorial.processes),[work().getPID()],'The tutorial still works');
+  } finally {globalThis.Worker=originalWorker;}
+  console.log('Real work stays paused until the new proofs are supported; the tutorial is unaffected.');
+}
 async function timeoutTests(){
   globals();const api=new GuildAPI(),originalFetch=globalThis.fetch;
   globalThis.fetch=(url,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
@@ -161,4 +179,4 @@ async function timeoutTests(){
   } finally {globalThis.fetch=originalFetch;}
   console.log('Hung catalog/work requests abort and release subsequent refreshes.');
 }
-(async()=>{await catalogTests();await workTests();await refreshTests();await tutorialTests();await timeoutTests();})().then(()=>{process.exitCode=0;},error=>{console.error(error);process.exitCode=1;});
+(async()=>{await catalogTests();await workTests();await refreshTests();await tutorialTests();await pausedWorkTests();await timeoutTests();})().then(()=>{process.exitCode=0;},error=>{console.error(error);process.exitCode=1;});

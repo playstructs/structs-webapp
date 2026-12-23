@@ -10,6 +10,7 @@ import { AddressNonceRecord, AddressRecord } from "./address";
 import { Agreement } from "./agreement";
 import { Allocation } from "./allocation";
 import { Fleet } from "./fleet";
+import { FleetDepot } from "./fleet_depot";
 import { GridRecord } from "./grid";
 import { Guild, GuildMembershipApplication } from "./guild";
 import { Infusion } from "./infusion";
@@ -17,7 +18,8 @@ import { Params } from "./params";
 import { GuildRankPermissionRecord, PermissionRecord } from "./permission";
 import { Planet, PlanetAttributeRecord } from "./planet";
 import { Player } from "./player";
-import { Provider, ProviderGuildAccessRecord } from "./provider";
+import { ProductionClock, ProductionOwner } from "./production";
+import { Provider, ProviderGuildAccessRecord, ProviderRecovery } from "./provider";
 import { Reactor } from "./reactor";
 import { Struct, StructAttributeRecord, StructDefender, StructDestructionQueueRecord } from "./struct";
 import { Substation } from "./substation";
@@ -61,11 +63,24 @@ export interface GenesisState {
   generatorPowerQueue: string[];
   stakingUnbondingId: string;
   reactorStakeCapActive: boolean;
+  productionClock: ProductionClock | undefined;
+  productionOwners: ProductionOwner[];
+  productionVersion: number;
+  providerRecoveries: ProviderRecovery[];
+  ibcAlphaWindows: IbcAlphaWindow[];
+  fleetDepotList: FleetDepot[];
+  skippedFleetDepotGuilds: string[];
   gridList: GridRecord[];
   gridCascadeQueue: string[];
   addressList: AddressRecord[];
   addressNonceList: AddressNonceRecord[];
   fleetList: Fleet[];
+}
+
+export interface IbcAlphaWindow {
+  channelId: string;
+  latestHour: string;
+  amounts: string[];
 }
 
 function createBaseGenesisState(): GenesisState {
@@ -106,6 +121,13 @@ function createBaseGenesisState(): GenesisState {
     generatorPowerQueue: [],
     stakingUnbondingId: "0",
     reactorStakeCapActive: false,
+    productionClock: undefined,
+    productionOwners: [],
+    productionVersion: 0,
+    providerRecoveries: [],
+    ibcAlphaWindows: [],
+    fleetDepotList: [],
+    skippedFleetDepotGuilds: [],
     gridList: [],
     gridCascadeQueue: [],
     addressList: [],
@@ -223,6 +245,27 @@ export const GenesisState: MessageFns<GenesisState> = {
     }
     if (message.reactorStakeCapActive !== false) {
       writer.uint32(368).bool(message.reactorStakeCapActive);
+    }
+    if (message.productionClock !== undefined) {
+      ProductionClock.encode(message.productionClock, writer.uint32(378).fork()).join();
+    }
+    for (const v of message.productionOwners) {
+      ProductionOwner.encode(v!, writer.uint32(386).fork()).join();
+    }
+    if (message.productionVersion !== 0) {
+      writer.uint32(392).uint32(message.productionVersion);
+    }
+    for (const v of message.providerRecoveries) {
+      ProviderRecovery.encode(v!, writer.uint32(402).fork()).join();
+    }
+    for (const v of message.ibcAlphaWindows) {
+      IbcAlphaWindow.encode(v!, writer.uint32(410).fork()).join();
+    }
+    for (const v of message.fleetDepotList) {
+      FleetDepot.encode(v!, writer.uint32(418).fork()).join();
+    }
+    for (const v of message.skippedFleetDepotGuilds) {
+      writer.uint32(426).string(v!);
     }
     for (const v of message.gridList) {
       GridRecord.encode(v!, writer.uint32(170).fork()).join();
@@ -537,6 +580,62 @@ export const GenesisState: MessageFns<GenesisState> = {
           message.reactorStakeCapActive = reader.bool();
           continue;
         }
+        case 47: {
+          if (tag !== 378) {
+            break;
+          }
+
+          message.productionClock = ProductionClock.decode(reader, reader.uint32());
+          continue;
+        }
+        case 48: {
+          if (tag !== 386) {
+            break;
+          }
+
+          message.productionOwners.push(ProductionOwner.decode(reader, reader.uint32()));
+          continue;
+        }
+        case 49: {
+          if (tag !== 392) {
+            break;
+          }
+
+          message.productionVersion = reader.uint32();
+          continue;
+        }
+        case 50: {
+          if (tag !== 402) {
+            break;
+          }
+
+          message.providerRecoveries.push(ProviderRecovery.decode(reader, reader.uint32()));
+          continue;
+        }
+        case 51: {
+          if (tag !== 410) {
+            break;
+          }
+
+          message.ibcAlphaWindows.push(IbcAlphaWindow.decode(reader, reader.uint32()));
+          continue;
+        }
+        case 52: {
+          if (tag !== 418) {
+            break;
+          }
+
+          message.fleetDepotList.push(FleetDepot.decode(reader, reader.uint32()));
+          continue;
+        }
+        case 53: {
+          if (tag !== 426) {
+            break;
+          }
+
+          message.skippedFleetDepotGuilds.push(reader.string());
+          continue;
+        }
         case 21: {
           if (tag !== 170) {
             break;
@@ -672,6 +771,23 @@ export const GenesisState: MessageFns<GenesisState> = {
       reactorStakeCapActive: isSet(object.reactorStakeCapActive)
         ? globalThis.Boolean(object.reactorStakeCapActive)
         : false,
+      productionClock: isSet(object.productionClock) ? ProductionClock.fromJSON(object.productionClock) : undefined,
+      productionOwners: globalThis.Array.isArray(object?.productionOwners)
+        ? object.productionOwners.map((e: any) => ProductionOwner.fromJSON(e))
+        : [],
+      productionVersion: isSet(object.productionVersion) ? globalThis.Number(object.productionVersion) : 0,
+      providerRecoveries: globalThis.Array.isArray(object?.providerRecoveries)
+        ? object.providerRecoveries.map((e: any) => ProviderRecovery.fromJSON(e))
+        : [],
+      ibcAlphaWindows: globalThis.Array.isArray(object?.ibcAlphaWindows)
+        ? object.ibcAlphaWindows.map((e: any) => IbcAlphaWindow.fromJSON(e))
+        : [],
+      fleetDepotList: globalThis.Array.isArray(object?.fleetDepotList)
+        ? object.fleetDepotList.map((e: any) => FleetDepot.fromJSON(e))
+        : [],
+      skippedFleetDepotGuilds: globalThis.Array.isArray(object?.skippedFleetDepotGuilds)
+        ? object.skippedFleetDepotGuilds.map((e: any) => globalThis.String(e))
+        : [],
       gridList: globalThis.Array.isArray(object?.gridList)
         ? object.gridList.map((e: any) => GridRecord.fromJSON(e))
         : [],
@@ -802,6 +918,27 @@ export const GenesisState: MessageFns<GenesisState> = {
     if (message.reactorStakeCapActive !== false) {
       obj.reactorStakeCapActive = message.reactorStakeCapActive;
     }
+    if (message.productionClock !== undefined) {
+      obj.productionClock = ProductionClock.toJSON(message.productionClock);
+    }
+    if (message.productionOwners?.length) {
+      obj.productionOwners = message.productionOwners.map((e) => ProductionOwner.toJSON(e));
+    }
+    if (message.productionVersion !== 0) {
+      obj.productionVersion = Math.round(message.productionVersion);
+    }
+    if (message.providerRecoveries?.length) {
+      obj.providerRecoveries = message.providerRecoveries.map((e) => ProviderRecovery.toJSON(e));
+    }
+    if (message.ibcAlphaWindows?.length) {
+      obj.ibcAlphaWindows = message.ibcAlphaWindows.map((e) => IbcAlphaWindow.toJSON(e));
+    }
+    if (message.fleetDepotList?.length) {
+      obj.fleetDepotList = message.fleetDepotList.map((e) => FleetDepot.toJSON(e));
+    }
+    if (message.skippedFleetDepotGuilds?.length) {
+      obj.skippedFleetDepotGuilds = message.skippedFleetDepotGuilds;
+    }
     if (message.gridList?.length) {
       obj.gridList = message.gridList.map((e) => GridRecord.toJSON(e));
     }
@@ -867,11 +1004,124 @@ export const GenesisState: MessageFns<GenesisState> = {
     message.generatorPowerQueue = object.generatorPowerQueue?.map((e) => e) || [];
     message.stakingUnbondingId = object.stakingUnbondingId ?? "0";
     message.reactorStakeCapActive = object.reactorStakeCapActive ?? false;
+    message.productionClock = (object.productionClock !== undefined && object.productionClock !== null)
+      ? ProductionClock.fromPartial(object.productionClock)
+      : undefined;
+    message.productionOwners = object.productionOwners?.map((e) => ProductionOwner.fromPartial(e)) || [];
+    message.productionVersion = object.productionVersion ?? 0;
+    message.providerRecoveries = object.providerRecoveries?.map((e) => ProviderRecovery.fromPartial(e)) || [];
+    message.ibcAlphaWindows = object.ibcAlphaWindows?.map((e) => IbcAlphaWindow.fromPartial(e)) || [];
+    message.fleetDepotList = object.fleetDepotList?.map((e) => FleetDepot.fromPartial(e)) || [];
+    message.skippedFleetDepotGuilds = object.skippedFleetDepotGuilds?.map((e) => e) || [];
     message.gridList = object.gridList?.map((e) => GridRecord.fromPartial(e)) || [];
     message.gridCascadeQueue = object.gridCascadeQueue?.map((e) => e) || [];
     message.addressList = object.addressList?.map((e) => AddressRecord.fromPartial(e)) || [];
     message.addressNonceList = object.addressNonceList?.map((e) => AddressNonceRecord.fromPartial(e)) || [];
     message.fleetList = object.fleetList?.map((e) => Fleet.fromPartial(e)) || [];
+    return message;
+  },
+};
+
+function createBaseIbcAlphaWindow(): IbcAlphaWindow {
+  return { channelId: "", latestHour: "0", amounts: [] };
+}
+
+export const IbcAlphaWindow: MessageFns<IbcAlphaWindow> = {
+  encode(message: IbcAlphaWindow, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.channelId !== "") {
+      writer.uint32(10).string(message.channelId);
+    }
+    if (message.latestHour !== "0") {
+      writer.uint32(16).int64(message.latestHour);
+    }
+    writer.uint32(26).fork();
+    for (const v of message.amounts) {
+      writer.uint64(v);
+    }
+    writer.join();
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): IbcAlphaWindow {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseIbcAlphaWindow();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.channelId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.latestHour = reader.int64().toString();
+          continue;
+        }
+        case 3: {
+          if (tag === 24) {
+            message.amounts.push(reader.uint64().toString());
+
+            continue;
+          }
+
+          if (tag === 26) {
+            const end2 = reader.uint32() + reader.pos;
+            while (reader.pos < end2) {
+              message.amounts.push(reader.uint64().toString());
+            }
+
+            continue;
+          }
+
+          break;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): IbcAlphaWindow {
+    return {
+      channelId: isSet(object.channelId) ? globalThis.String(object.channelId) : "",
+      latestHour: isSet(object.latestHour) ? globalThis.String(object.latestHour) : "0",
+      amounts: globalThis.Array.isArray(object?.amounts) ? object.amounts.map((e: any) => globalThis.String(e)) : [],
+    };
+  },
+
+  toJSON(message: IbcAlphaWindow): unknown {
+    const obj: any = {};
+    if (message.channelId !== "") {
+      obj.channelId = message.channelId;
+    }
+    if (message.latestHour !== "0") {
+      obj.latestHour = message.latestHour;
+    }
+    if (message.amounts?.length) {
+      obj.amounts = message.amounts;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<IbcAlphaWindow>, I>>(base?: I): IbcAlphaWindow {
+    return IbcAlphaWindow.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<IbcAlphaWindow>, I>>(object: I): IbcAlphaWindow {
+    const message = createBaseIbcAlphaWindow();
+    message.channelId = object.channelId ?? "";
+    message.latestHour = object.latestHour ?? "0";
+    message.amounts = object.amounts?.map((e) => e) || [];
     return message;
   },
 };

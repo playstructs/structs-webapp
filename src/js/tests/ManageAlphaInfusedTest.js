@@ -43,13 +43,13 @@ export class ManageAlphaInfusedTest extends DTestSuite {
     };
 
     const gameState = {
-      currentBlockHeight: 3353000,
-      thisGuild: {join_infusion_minimum: 0, reactor_ratio: 1, default_commission: 0},
+      currentBlockHeight: 4796000,
+      thisGuild: {join_infusion_minimum: 0, default_commission: 0},
       keyPlayers: {[PLAYER_TYPES.PLAYER]: {player: {alpha: walletAlpha}}}
     };
     const viewModel = new ManageAlphaViewModel(gameState, null, null, {fuel: infusedAlpha});
     const whole = BigInt(infusedAlpha);
-    viewModel.state = {protocol:'v0.22.0',height:'3353000',initialAlpha:whole,maxAlpha:whole+BigInt(walletAlpha),
+    viewModel.state = {height:'4796000',initialAlpha:whole,maxAlpha:whole+BigInt(walletAlpha),
       fuel:whole*1000000n,funds:BigInt(walletAlpha)*1000000n,ownerPower:whole*1000000n,
       minimum:0n,ratio:1n,commission:'0',source:'vault',
       positions:[{address:'vault',fuel:whole*1000000n,available:whole*1000000n,ownerPower:whole*1000000n}]};

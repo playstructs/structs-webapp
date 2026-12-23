@@ -49,7 +49,7 @@ async function main() {
   const memory = new Map();
   globalThis.localStorage = {getItem:key=>memory.get(key)??null,setItem:(key,value)=>memory.set(key,value),removeItem:key=>memory.delete(key)};
   globalThis.window = new EventTarget();
-  const state = {signingAccount:{address:'creator-fixture'},currentBlockHeight:3353000};
+  const state = {signingAccount:{address:'creator-fixture'},currentBlockHeight:4796000};
   const queue = new SigningQueueManager(state,{registry,wsUrl:'ws://fixture'});
   const id = queue.enqueueImmediate(rankType,{playerId:'1-1',guildRank:max});
   const saved = JSON.parse(memory.get(queue.getStorageKey()));
@@ -109,7 +109,7 @@ async function main() {
   assert.equal(signed.signatures[0].length,64);
   assert.equal(TxBody.decode(signed.bodyBytes).messages.length,messages.length);
   if (process.env.STRUCTS_WIRE_FIXTURE) fs.writeFileSync(process.env.STRUCTS_WIRE_FIXTURE,JSON.stringify({
-    release:'96cea3a322c406b46ca1feb880dc4497ebd9353f',
+    release:'0cc3a0b9ec0974dcfd668ab862f9ab562ec0575d',
     signed_tx:Buffer.from(TxRaw.encode(signed).finish()).toString('base64'),
     messages:messages.map(message=>{
       const expected = registry.lookupType(message.typeUrl).toJSON(message.value);

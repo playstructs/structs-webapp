@@ -20,8 +20,7 @@ import {DateFormatter} from "../util/DateFormatter";
 import {RenderPlayerPfpEvent} from "../events/RenderPlayerPfpEvent";
 import {FleetChangedEvent} from "../events/FleetChangedEvent";
 import {playerFunds} from "../util/PlayerFunds";
-import {exactQueryHeight, maxQueryHeight, protocolAtHeight} from "../util/ChainProtocol";
-import {CHAIN} from "../constants/ChainConstants";
+import {exactQueryHeight} from "../util/ChainProtocol";
 
 const FUNDS_FIELDS = [
   'alpha',
@@ -47,7 +46,6 @@ function fundsKey(snapshot) {
     ...Object.fromEntries(FUNDS_FIELDS.map(field => [field, snapshot[field]])),
     funds_meta: withoutHeight(snapshot.funds_meta),
     retained_funds_meta: withoutHeight(snapshot.retained_funds_meta),
-    protocol: snapshot.protocol,
     data_ready: snapshot.snapshot_meta?.data_ready,
     transaction_ready: snapshot.snapshot_meta?.transaction_ready
   });
@@ -82,8 +80,6 @@ export class KeyPlayer {
     this.player = null;
     /** @type {object|null} The newest validated funds snapshot. */
     this.alphaSnapshot = null;
-    /** @type {string|null} The highest chain height seen, used to expire old-protocol funds. */
-    this.fundsObservedHeight = null;
 
     /** @type {number} UI/display value; may be optimistically drained on enqueue. */
     this.lastActionBlockHeight = 0;
@@ -135,29 +131,9 @@ export class KeyPlayer {
    */
   setFunds(player, observedHeight = null) {
     if (!this.player || this.player.id !== this.id || player?.id !== this.id) return false;
-    // Clearing an expired balance may mutate this.player. Stage the incoming
-    // fields first, including when setPlayer just installed the same object.
-    player = {...player};
-    const meta = player.snapshot_meta;
-    try {
-      // A known activation boundary invalidates legacy funds even while the
-      // new inventory projection or individual vault evidence is unavailable.
-      if (
-        meta?.chain_id === CHAIN.ID
-        && meta.api_contract === CHAIN.API_CONTRACT
-        && meta.observed_protocol === protocolAtHeight(CHAIN.ID, meta.observed_tip)
-      ) {
-        this.expireFunds(meta.observed_tip);
-      }
-    } catch {
-      return false;
-    }
     let snapshot;
     try {
-      const observed = this.fundsObservedHeight && observedHeight
-        ? maxQueryHeight(this.fundsObservedHeight, observedHeight)
-        : this.fundsObservedHeight || observedHeight;
-      snapshot = playerFunds(player, observed);
+      snapshot = playerFunds(player, observedHeight);
     } catch {
       return false;
     }
@@ -165,7 +141,7 @@ export class KeyPlayer {
     if (
       this.alphaSnapshot?.height === snapshot.height
       && (
-        ['alpha', 'vault_address', 'spendable_alpha_p', 'protocol'].some(field =>
+        ['alpha', 'vault_address', 'spendable_alpha_p'].some(field =>
           this.alphaSnapshot[field] !== snapshot[field]
         )
         || this.alphaSnapshot.funds_meta?.provisioned !== snapshot.funds_meta?.provisioned
@@ -173,10 +149,6 @@ export class KeyPlayer {
     ) {
       return false;
     }
-    this.expireFunds(maxQueryHeight(
-      snapshot.snapshot_meta.observed_tip,
-      observedHeight || snapshot.snapshot_meta.observed_tip
-    ));
     // A newer height with the same funds is not a change; listeners rebuild
     // their own state on this event.
     const changed = !this.alphaSnapshot || fundsKey(this.alphaSnapshot) !== fundsKey(snapshot);
@@ -210,24 +182,6 @@ export class KeyPlayer {
   }
 
   /**
-   * Record a chain height, clearing funds read under a protocol that height has left.
-   *
-   * @param {string} height
-   */
-  expireFunds(height) {
-    try {
-      this.fundsObservedHeight = this.fundsObservedHeight
-        ? maxQueryHeight(this.fundsObservedHeight, height)
-        : exactQueryHeight(height);
-    } catch {
-      return;
-    }
-    if (this.alphaSnapshot && protocolAtHeight(CHAIN.ID, this.fundsObservedHeight) !== this.alphaSnapshot.protocol) {
-      this.clearFunds();
-    }
-  }
-
-  /**
    * @param {number} connectionCapacity
    */
   setConnectionCapacity(connectionCapacity) {
@@ -256,7 +210,6 @@ export class KeyPlayer {
     if (changed) {
       this.player = null;
       this.alphaSnapshot = null;
-      this.fundsObservedHeight = null;
     }
     this.id = id;
     if (changed) window.dispatchEvent(new AlphaCountChangedEvent(this.playerType));
@@ -393,7 +346,6 @@ export class KeyPlayer {
         return false;
       }
     }
-    if (observedHeight) this.expireFunds(observedHeight);
     this.player = player;
     let fundsApplied = false;
     if (!simulated || player.snapshot_meta || this.alphaSnapshot) {

@@ -7,11 +7,9 @@ import {Struct} from "../../../models/Struct";
 import {StructType} from "../../../models/StructType";
 import {STRUCT_ACTIONS} from "../../../constants/StructConstants";
 import {EVENTS} from "../../../constants/Events";
-import {CHAIN} from "../../../constants/ChainConstants";
 import {TX_STATUS} from "../../../models/SigningTransaction";
 import {generatorPreview} from "../../../util/GeneratorState";
 import {waitForGeneratorRefresh} from "../../../util/GeneratorCompletion";
-import {maxQueryHeight, protocolAtHeight} from "../../../util/ChainProtocol";
 
 export class ConsumeAlphaOffcanvas extends AbstractViewModelComponent {
 
@@ -96,13 +94,7 @@ export class ConsumeAlphaOffcanvas extends AbstractViewModelComponent {
       window.addEventListener(name, () => this.invalidate(), options);
     }
     window.addEventListener(EVENTS.BLOCK_HEIGHT_CHANGED, () => {
-      if (!this.isSessionCurrent()) return retire();
-      if (
-        this.state
-        && protocolAtHeight(CHAIN.ID, maxQueryHeight(this.state.height, this.gameState.currentBlockHeight)) !== this.state.protocol
-      ) {
-        this.invalidate(true);
-      }
+      if (!this.isSessionCurrent()) retire();
     }, options);
     this.updateControls();
     if (this.sessionSignal.aborted) {
@@ -165,16 +157,10 @@ export class ConsumeAlphaOffcanvas extends AbstractViewModelComponent {
   /**
    * Re-reads the generator state. The current state stays usable meanwhile so
    * routine refreshes do not disable the input; submit always re-reads first.
-   *
-   * @param {boolean} discard true when the current state can no longer be used
    */
-  invalidate(discard = false) {
+  invalidate() {
     if (!this.isCurrent()) return;
     this.refreshVersion++;
-    if (discard) {
-      this.state = null;
-      this.updateControls();
-    }
     clearTimeout(this.timer);
     if (!this.busy && !this.refreshPromise) {
       this.timer = setTimeout(() => this.refresh(), 100);

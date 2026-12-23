@@ -53,7 +53,6 @@ class AddressRegistrationProofManager
 
         $deadline = hrtime(true) / 1e9 + 15.0;
         $head = $this->chain->head(ChainProtocol::CHAIN_ID, $deadline);
-        $protocol = ChainProtocol::atHeight($head['chain_id'], $head['height']);
         $row = $this->chain->get(
             '/structs/address/' . rawurlencode($address),
             $head['height'],
@@ -66,39 +65,19 @@ class AddressRegistrationProofManager
 
         $owner = $row['playerId'];
 
-        // The legacy query formats the absent index zero as a non-existent player.
-        if ($protocol === ChainProtocol::LEGACY && $owner === '1-0') {
-            $owner = '';
-        }
-
         if ($owner !== '') {
             self::validateIdentity($owner, $address);
         }
 
-        $nonce = $protocol === ChainProtocol::CURRENT
-            ? ExactAmount::unsigned($row['proofNonce'] ?? null, '18446744073709551615')
-            : null;
-
-        $latest = $this->chain->head(ChainProtocol::CHAIN_ID, $deadline);
-
-        if (
-            (int) $latest['height'] < (int) $head['height']
-            || ChainProtocol::atHeight($latest['chain_id'], $latest['height']) !== $protocol
-        ) {
-            throw new UnexpectedValueException('Registration proof protocol changed during query');
-        }
-
         return [
             'chain_id' => $head['chain_id'],
-            'protocol' => $protocol,
+            'protocol' => ChainProtocol::CURRENT,
             'source_height' => $head['height'],
             'player_id' => $playerId,
             'address' => $address,
-            'proof_nonce' => $nonce,
+            'proof_nonce' => ExactAmount::unsigned($row['proofNonce'] ?? null, '18446744073709551615'),
             'registered_player_id' => $owner,
-            'timeout_height' => $protocol === ChainProtocol::LEGACY
-                ? ChainProtocol::legacyTimeoutHeight()
-                : '0'
+            'timeout_height' => '0'
         ] + ($withPermissions
             ? ['permissions' => ExactAmount::unsigned($row['permissions'] ?? null, '18446744073709551615')]
             : []);
@@ -118,27 +97,13 @@ class AddressRegistrationProofManager
 
         self::validateIdentity($playerId, $address);
 
-        $protocol = ChainProtocol::atHeight(
-            $context['chain_id'] ?? '',
-            $context['source_height'] ?? ''
-        );
-
         if (
-            ($context['protocol'] ?? null) !== $protocol
+            ($context['chain_id'] ?? null) !== ChainProtocol::CHAIN_ID
+            || ($context['protocol'] ?? null) !== ChainProtocol::CURRENT
+            || ExactAmount::unsigned($context['source_height'] ?? null, '9007199254740991') === '0'
             || ($context['registered_player_id'] ?? null) !== ''
         ) {
             throw new UnexpectedValueException('Registration proof context is stale or already associated');
-        }
-
-        if ($protocol === ChainProtocol::LEGACY) {
-            if (
-                ($context['proof_nonce'] ?? null) !== null
-                || ($context['timeout_height'] ?? null) !== ChainProtocol::legacyTimeoutHeight()
-            ) {
-                throw new UnexpectedValueException('Legacy registration requires pre-upgrade expiry');
-            }
-
-            return "PLAYER{$playerId}ADDRESS{$address}";
         }
 
         $nonce = ExactAmount::unsigned($context['proof_nonce'] ?? null, '18446744073709551615');

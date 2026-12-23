@@ -7,9 +7,6 @@ import {MenuWaitingOptions} from "../../options/MenuWaitingOptions";
 import {MenuWaitingViewModel} from "../generic/MenuWaitingViewModel";
 import {PLAYER_TYPES} from "../../constants/PlayerTypes";
 import {TX_STATUS} from "../../models/SigningTransaction";
-import {CHAIN} from "../../constants/ChainConstants";
-import {EVENTS} from "../../constants/Events";
-import {protocolAtHeight, maxQueryHeight} from "../../util/ChainProtocol";
 import {reactorPreview, alphaDecimal} from "../../util/ReactorState";
 import {waitForReactorRefresh} from "../../util/ReactorCompletion";
 import {pollUntil} from "../../util/PollUntil";
@@ -80,8 +77,7 @@ export class ManageAlphaViewModel extends AbstractViewModel {
   }
 
   /**
-   * Whether the reactor can be moved to the target, given the loaded state
-   * and the protocol at the current block.
+   * Whether the reactor can be moved to the target, given the loaded state.
    *
    * @param {bigint} target in Alpha
    * @return {boolean}
@@ -92,10 +88,6 @@ export class ManageAlphaViewModel extends AbstractViewModel {
         !this.ready
         || this.transferring
         || this.signal?.aborted
-        || this.state.protocol !== protocolAtHeight(
-          CHAIN.ID,
-          maxQueryHeight(this.state.height, this.gameState.currentBlockHeight || this.state.height)
-        )
         || target > this.state.maxAlpha
       ) {
         return false;
@@ -315,20 +307,6 @@ export class ManageAlphaViewModel extends AbstractViewModel {
     const refresh = () => this.loadState().catch(error => {
       if (!this.signal.aborted) console.debug('[ManageAlpha] refresh unavailable:', error);
     });
-    window.addEventListener(EVENTS.BLOCK_HEIGHT_CHANGED, () => {
-      if (
-        this.ready
-        && this.state.protocol !== protocolAtHeight(
-          CHAIN.ID,
-          maxQueryHeight(this.state.height, this.gameState.currentBlockHeight || this.state.height)
-        )
-      ) {
-        this.ready = false;
-        this.systemModal.hide();
-        this.postToggleRender();
-        refresh();
-      }
-    }, {signal: this.signal});
     refresh();
   }
 

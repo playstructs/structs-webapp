@@ -87,8 +87,8 @@ class DeviceActivationDatabaseTest extends ApiManagerTestCase
             ];
             $context = [
                 'chain_id' => 'structstestnet-111',
-                'protocol' => 'v0.22.0',
-                'source_height' => '3353010',
+                'protocol' => 'v0.24.0',
+                'source_height' => '4796010',
                 'player_id' => $values['player_id'],
                 'address' => self::ADDRESS,
                 'proof_nonce' => '9007199254740993',
@@ -158,7 +158,7 @@ class DeviceActivationDatabaseTest extends ApiManagerTestCase
             $this->assertSame($activationId, $pending['activation_id']);
             $this->assertNull($pending['permissions'], 'Legacy permission selection does not survive new consent');
             $this->assertSame('9007199254740993', $pending['proof_nonce']);
-            $this->assertSame('3353010', $pending['proof_height']);
+            $this->assertSame('4796010', $pending['proof_height']);
             $this->assertSame('0', $pending['proof_timeout_height']);
             $this->assertNull(json_decode(
                 $manager->getPendingAddressByCode($code, $activationId, $other)->getContent(),

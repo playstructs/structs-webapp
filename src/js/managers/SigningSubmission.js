@@ -13,7 +13,7 @@ import {prepareGenerator} from "./GeneratorPreparation";
 import {prepareGameplay} from "./GameplayPreparation";
 import {CHAIN} from "../constants/ChainConstants";
 import {FEE} from "../constants/Fee";
-import {exactQueryHeight, protocolAtHeight, validateSigningSnapshot} from "../util/ChainProtocol";
+import {exactQueryHeight, validateSigningSnapshot} from "../util/ChainProtocol";
 import {signedSubmission, submissionBytes, transactionHash} from "../util/SignedSubmission";
 import {generatorReceipt} from "../util/GeneratorReceipt";
 import {RpcResponseError} from "../api/OwnedRpcClient";
@@ -92,10 +92,10 @@ export class SigningSubmission {
         } catch (error) {
           throw new SigningDeferredError(error.message);
         }
-        if (response.meta.protocol === CHAIN.PROTOCOL && !isWithdrawal && data.funds_meta?.ready !== true) {
+        if (!isWithdrawal && data.funds_meta?.ready !== true) {
           throw new SigningDeferredError('Indexed vault spendability is not ready');
         }
-        if (response.meta.protocol === CHAIN.PROTOCOL && isWithdrawal && data.positions_meta?.complete !== true) {
+        if (isWithdrawal && data.positions_meta?.complete !== true) {
           throw new SigningDeferredError('Indexed reactor positions are not ready');
         }
       }
@@ -129,19 +129,13 @@ export class SigningSubmission {
     } catch (error) {
       throw new SigningDeferredError(error.message);
     }
-    // Post-H actions must be rebuilt/revalidated by their protocol-aware caller.
-    // An old primary-address payload is not made vault-aware by new codecs.
+    // An intent is rebuilt from current state. Any other saved message must
+    // have been made for this protocol: new codecs do not update an old payload.
     if (tx.intent) {
-      if (accountSnapshot.data.prepared.protocol !== context.protocol) {
-        throw new SigningDeferredError('Protocol changed while preparing intent');
-      }
       tx.message = accountSnapshot.data.prepared.message ?? null;
       tx.messages = accountSnapshot.data.prepared.messages ?? null;
       tx.intentProtocol = context.protocol;
-    } else if (
-      (tx.intentProtocol && tx.intentProtocol !== context.protocol)
-      || (context.protocol === CHAIN.PROTOCOL && tx.intentProtocol !== CHAIN.PROTOCOL)
-    ) {
+    } else if (tx.intentProtocol !== context.protocol) {
       // Final, not deferred: a deferred refusal returns to the head of its lane
       // and would block every later transaction there until it expires.
       throw new Error('Queued intent requires current-protocol preparation');
@@ -186,10 +180,9 @@ export class SigningSubmission {
     }
     const current = await query.status();
     check();
-    if (protocolAtHeight(current.chainId, current.height) !== context.protocol) {
-      throw new SigningDeferredError('Protocol changed while signing');
-    }
-    if (BigInt(current.height) > BigInt(context.timeoutHeight)) {
+    // The next block is the earliest that can include this, and nodes refuse a
+    // transaction once its timeout height has been committed.
+    if (BigInt(current.height) >= BigInt(context.timeoutHeight)) {
       throw new SigningDeferredError('Transaction expired during preparation');
     }
     return {
@@ -311,7 +304,7 @@ export class SigningSubmission {
       rawLog: result.result.log ?? '',
       stage: 'committed',
       ...(tx.intent?.kind === 'generator_fund' && result.result.code === 0
-        ? {generatorReceipt: generatorReceipt(result.result.events, protocolAtHeight(CHAIN.ID, height))}
+        ? {generatorReceipt: generatorReceipt(result.result.events)}
         : {}),
       msgResponses: TxMsgData.decode(result.result.data ?? new Uint8Array()).msgResponses,
     };

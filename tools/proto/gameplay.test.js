@@ -41,12 +41,12 @@ const cases=[
   ['StructStealthDeactivate',['5-1',3],true,3],
 ];
 let actor, registry, offline;
-function fixture(height='3353000') {
+function fixture(height='4796000') {
   globalThis.localStorage=memoryStorage();globalThis.window=new EventTarget();
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:{locks:{request:async(name,options,read)=>read({name})}}});
   const control={height,owner:'1-1',mask:String(PERMISSIONS.ALL),signed:0,simulated:0,sends:0,gas:1000n,ready:true};
   const meta=()=>{
-    const protocol=BigInt(control.height)<3353000n?CHAIN.LEGACY_PROTOCOL:CHAIN.PROTOCOL;
+    const protocol=CHAIN.PROTOCOL;
     return {chain_id:CHAIN.ID,height:control.height,indexed_height:control.height,observed_tip:control.height,
       activation_height:CHAIN.UPGRADE_HEIGHT,api_contract:CHAIN.API_CONTRACT,cache_epoch:`${CHAIN.API_CONTRACT}:${protocol}`,
       protocol,observed_protocol:protocol,data_ready:control.ready,transaction_ready:control.ready,
@@ -92,7 +92,8 @@ async function build(f,scenario) {
 }
 async function builders() {
   assert.deepEqual(cases.map(([name])=>prefix+name).sort(),Object.keys(GAMEPLAY_PERMISSIONS).sort());
-  for(const height of ['3352999','3353000'])for(const scenario of cases){
+  const height='4796000';
+  for(const scenario of cases){
     const f=fixture(height),tx=await build(f,scenario);
     assert.equal(tx.intent.kind,'gameplay');assert.equal(tx.intent.typeUrl,prefix+scenario[0]);
     assert.equal(tx.isAction,scenario[2]);assert.equal(tx.chargeCost,scenario[3]);
@@ -101,7 +102,7 @@ async function builders() {
     assert.deepEqual(restored.intent,tx.intent);
     const result=await f.submission.prepare(restored),raw=TxRaw.decode(submissionBytes(result)),body=TxBody.decode(raw.bodyBytes);
     assert.equal(body.messages.length,1);assert.equal(body.messages[0].typeUrl,tx.intent.typeUrl);
-    assert.equal(body.timeoutHeight,height==='3352999'?3352999n:BigInt(height)+60n);
+    assert.equal(body.timeoutHeight,4796060n);
     assert.equal(AuthInfo.decode(raw.authInfoBytes).fee.gasLimit,BigInt(STRUCTS_FREE_GAS));
     assert.equal(result.gameplay.ownerId,'1-1');assert.equal(result.transfer,undefined);
     assert.equal(f.control.signed,1);assert.equal(f.control.simulated,1);assert.equal(f.control.sends,0);
@@ -109,13 +110,13 @@ async function builders() {
     const decoded=registry.decode(body.messages[0]);assert.equal(decoded.creator,actor.address);
     if(scenario[0]==='StructBuildInitiate'){
       assert.equal(decoded.structTypeId,max);assert.equal(decoded.slot,max);
-      if(height==='3353000' && process.env.STRUCTS_GAMEPLAY_FIXTURE)fs.writeFileSync(process.env.STRUCTS_GAMEPLAY_FIXTURE,JSON.stringify({
-        release:'96cea3a322c406b46ca1feb880dc4497ebd9353f',signed_tx:result.bytes,account_number:result.accountNumber,
+      if(process.env.STRUCTS_GAMEPLAY_FIXTURE)fs.writeFileSync(process.env.STRUCTS_GAMEPLAY_FIXTURE,JSON.stringify({
+        release:'0cc3a0b9ec0974dcfd668ab862f9ab562ec0575d',signed_tx:result.bytes,account_number:result.accountNumber,
         timeout_height:result.timeoutHeight,messages:[{type_url:tx.intent.typeUrl,expected:registry.lookupType(tx.intent.typeUrl).toJSON(decoded)}],
       },null,2)+'\n');
     }
   }
-  console.log('All 17 existing gameplay builders preserve lanes/charge, exact payloads, pre-H timeout and post-H signed simulation.');
+  console.log('All 17 existing gameplay builders preserve lanes/charge, exact payloads, a bounded timeout and signed simulation.');
 }
 async function refusals() {
   for(const scenario of cases.filter(([name])=>GAMEPLAY_PERMISSIONS[prefix+name]!==null)){
@@ -138,12 +139,12 @@ async function refusals() {
   await assert.rejects(()=>unready.submission.prepare(tx),SigningDeferredError);assert.equal(unready.control.signed,0);
   const gas=fixture(),gasTx=await build(gas,cases[0]);gas.control.gas=BigInt(STRUCTS_FREE_GAS)+1n;
   await assert.rejects(()=>gas.submission.prepare(gasTx),/gas limit/);
-  const crossed=fixture('3352999'),crossedTx=await build(crossed,cases[0]);
-  crossed.manager.gameState.signingClient.sign=async(...args)=>{
-    crossed.control.signed++;const raw=await offline.sign(...args);crossed.control.height='3353000';return raw;
+  const late=fixture(),lateTx=await build(late,cases[0]);
+  late.manager.gameState.signingClient.sign=async(...args)=>{
+    late.control.signed++;const raw=await offline.sign(...args);late.control.height='4796060';return raw;
   };
-  await assert.rejects(()=>crossed.submission.prepare(crossedTx),/Protocol changed while signing/);
-  assert.equal(crossed.control.sends,0);
+  await assert.rejects(()=>late.submission.prepare(lateTx),/expired during preparation/,'No later block can include it');
+  assert.equal(late.control.sends,0);
   const switched=fixture(),switchedTx=await build(switched,cases[0]);
   switched.manager.gameState.signingClient.sign=async(...args)=>{
     const raw=await offline.sign(...args);switched.manager.gameState.signingAccount={address:'other'};return raw;

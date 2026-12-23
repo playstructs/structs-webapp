@@ -24,14 +24,14 @@ const address = n => toBech32('structs',new Uint8Array(20).fill(n));
 const validator = toBech32('structsvaloper',new Uint8Array(20).fill(8));
 const baseIntent = () => ({kind:'reactor_change',version:1,ownerId:'1-1',guildId:'0-1',reactorId:'3-1',direction:'defuse',amount:'3000000'});
 let signer, registry, offline;
-function fixture(height=3353000) {
+function fixture(height=4796000) {
   const control = {height,permissions:'128',guild:'0-1',reactor:'3-1',gas:4000000n,signed:0,simulated:0,
     funds:'5000000',complete:true,fundsReady:true,provisioned:true,maxEntries:7,requests:[],reassigned:new Set(),
     candidates:[address(3),address(1),address(2)],balances:new Map([[address(1),'1000000'],[address(2),'1500000'],[address(3),'2000000']]),
     pending:new Map(),pagination:null,repeatCursor:false,endlessPages:false,lateHeight:null,
     shares:'2000000000000000000000000',queryError:null,mutateDelegations:rows=>rows,mutateIndexed:data=>data};
   const meta = () => {
-    const h=String(control.height),protocol=control.height<3353000?CHAIN.LEGACY_PROTOCOL:CHAIN.PROTOCOL;
+    const h=String(control.height),protocol=CHAIN.PROTOCOL;
     return {chain_id:CHAIN.ID,height:h,indexed_height:h,observed_tip:h,api_contract:CHAIN.API_CONTRACT,
       activation_height:CHAIN.UPGRADE_HEIGHT,cache_epoch:`${CHAIN.API_CONTRACT}:${protocol}`,protocol,observed_protocol:protocol,
       data_ready:true,transaction_ready:true,required_models:['inventory'],models:{inventory:{ready:true,height:h}},inventory_authority:'current-claims-v1'};
@@ -124,7 +124,7 @@ async function main() {
   assert.deepEqual(signed.reactor.legs.slice(1).map(p=>p.address),[address(2),address(3)].sort());
   assert.equal(signed.reactor.legs.reduce((n,p)=>n+BigInt(p.amount),0n),3000000n);
   const body=TxBody.decode(TxRaw.decode(submissionBytes(signed)).bodyBytes);
-  assert.equal(body.messages.length,signed.reactor.legs.length);assert.equal(body.timeoutHeight,3353060n);
+  assert.equal(body.messages.length,signed.reactor.legs.length);assert.equal(body.timeoutHeight,4796060n);
   for(let i=0;i<body.messages.length;i++) {
     const message=registry.decode(body.messages[i]);
     assert.equal(message.creator,signer.address);assert.equal(message.validatorAddress,validator);
@@ -132,7 +132,7 @@ async function main() {
     assert.equal(message.amount.amount,signed.reactor.legs[i].amount);
   }
   if (process.env.STRUCTS_REACTOR_FIXTURE) fs.writeFileSync(process.env.STRUCTS_REACTOR_FIXTURE,JSON.stringify({
-    release:'96cea3a322c406b46ca1feb880dc4497ebd9353f',signed_tx:signed.bytes,account_number:signed.accountNumber,
+    release:'0cc3a0b9ec0974dcfd668ab862f9ab562ec0575d',signed_tx:signed.bytes,account_number:signed.accountNumber,
     messages:body.messages.map((wire,i)=>({type_url:wire.typeUrl,expected:{creator:signer.address,
       validatorAddress:validator,ownerId:i===0?'1-1':'',delegatorAddress:i===0?'':signed.reactor.legs[i].address,
       amount:{denom:'ualpha',amount:signed.reactor.legs[i].amount}}}))
@@ -141,13 +141,6 @@ async function main() {
   const restored=SigningTransaction.fromJSON(JSON.parse(JSON.stringify(f.tx.toJSON())));
   assert.deepEqual(restored.toCosmosMsgs(registry),f.tx.toCosmosMsgs(registry));
 
-  for(const direction of ['infuse','defuse']) {
-    const old=fixture(3352999);old.tx.intent=reactorIntent({...baseIntent(),direction,amount:'1000000'});
-    old.control.permissions=direction==='infuse'?'32':'128';
-    const before=await old.submission.prepare(old.tx);
-    assert.equal(before.protocol,CHAIN.LEGACY_PROTOCOL);assert.equal(before.reactor.legs[0].address,address(2));
-    assert.equal(old.tx.messages[0].payload.ownerId,'');assert.equal(old.tx.messages.length,1);
-  }
   const deposit=fixture();deposit.control.permissions='32';deposit.control.provisioned=false;
   deposit.tx.intent=reactorIntent({...baseIntent(),direction:'infuse'});
   const infused=await deposit.submission.prepare(deposit.tx);
@@ -195,7 +188,7 @@ async function main() {
     await assert.rejects(()=>invalid.submission.prepare(invalid.tx),/identity/);assert.equal(invalid.control.signed,0);
   }
   for (const mutateIndexed of [data=>({...data,destination_id:'3-9'}),data=>({...data,vault_address:address(9)}),
-      data=>({...data,positions_meta:{...data.positions_meta,height:'3353001'}}),
+      data=>({...data,positions_meta:{...data.positions_meta,height:'4796001'}}),
       data=>({...data,positions:data.positions.map(row=>({...row,is_vault:true}))}),
       data=>({...data,positions:data.positions.filter(row=>!row.is_vault)})]) {
     const invalid=fixture();invalid.control.mutateIndexed=mutateIndexed;
@@ -210,7 +203,7 @@ async function main() {
   const oversized=fixture();oversized.control.candidates=Array.from({length:18},(_,i)=>address(i+1));oversized.control.balances.clear();
   oversized.control.balances.set(oversized.control.candidates.filter(a=>a!==address(1)).sort().at(-1),'9000000');
   await assert.rejects(()=>oversized.submission.prepare(oversized.tx),/bounded position/);assert.equal(oversized.control.signed,0);
-  const crossing=fixture(3352999);crossing.tx.intent=reactorIntent({...baseIntent(),amount:'1000000'});crossing.control.lateHeight=3353000;
+  const crossing=fixture();crossing.tx.intent=reactorIntent({...baseIntent(),amount:'1000000'});crossing.control.lateHeight=4796060;
   await assert.rejects(()=>crossing.submission.prepare(crossing.tx),SigningDeferredError);
   crossing.control.lateHeight=null;crossing.control.signed=0;crossing.control.simulated=0;
   assert.equal((await crossing.submission.prepare(crossing.tx)).protocol,CHAIN.PROTOCOL);
@@ -219,7 +212,7 @@ async function main() {
   globalThis.window=new EventTarget();Object.defineProperty(globalThis.navigator,'locks',{configurable:true,value:{request:async(n,o,run)=>run({})}});
   const durable=fixture();let sends=0;
   const submit={prepare:tx=>durable.submission.prepare(tx),assertSendable:()=>{},send:async tx=>{sends++;return {stage:'check_tx',code:0,transactionHash:tx.submission.hash};},find:async()=>null};
-  const state={...durable.manager.gameState,currentBlockHeight:3353000};
+  const state={...durable.manager.gameState,currentBlockHeight:4796000};
   const queue=new SigningQueueManager(state,{registry,wsUrl:'reactor-fixture',submission:submit});
   const id=queue.enqueueReactor(baseIntent());await queue.transactOnBlock();assert.equal(sends,1);
   assert.equal(queue.unresolved.get(id).messages.length,3);
@@ -227,6 +220,6 @@ async function main() {
   assert.equal(reload.unresolved.get(id).messages.length,3);
   await reload.reconcilePending();assert.equal(sends,1,'An unknown atomic group is never repartitioned or resent');
   assert.throws(()=>reload.enqueueReactor(baseIntent()),/existing submission/);
-  console.log('Reactor intent suite passed: actual generated queries/offline atomic signing, vault-first/deterministic retained legs, own-key permissions, native queue eligibility, complete pages, exact amounts, gas bound, pre-H routes and unknown group recovery. No chain broadcast.');
+  console.log('Reactor intent suite passed: actual generated queries/offline atomic signing, vault-first/deterministic retained legs, own-key permissions, native queue eligibility, complete pages, exact amounts, gas bound, expiry while signing and unknown group recovery. No chain broadcast.');
 }
 main().then(()=>{process.exitCode=0;},error=>{console.error(error);process.exitCode=1;});

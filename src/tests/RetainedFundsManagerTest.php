@@ -18,7 +18,7 @@ class RetainedFundsManagerTest extends TestCase
         $chain->expects($this->once())->method('verifyChain')->with('structstestnet-111', $this->isType('float'));
         $chain->expects($this->exactly($owner === '1-1' ? 2 : 1))->method('get')
             ->willReturnCallback(function (string $path, string $height, float $deadline) use ($owner, $amount) {
-                $this->assertSame('3353010', $height);
+                $this->assertSame('4796010', $height);
                 $this->assertGreaterThan(hrtime(true) / 1e9, $deadline);
                 if ($path === '/structs/address/' . self::SOURCE) {
                     return ['address' => self::SOURCE, 'playerId' => $owner];
@@ -90,7 +90,7 @@ class RetainedFundsManagerTest extends TestCase
         $rows = [['address' => self::SOURCE]];
         $manager->apply($player, $this->meta(), $rows);
         $manager->apply($player, $this->meta(), $rows);
-        $player['funds_meta']['height'] = '3353011';
+        $player['funds_meta']['height'] = '4796011';
         $manager->apply($player, $this->meta(), $rows);
         $player['id'] = '1-2';
         $manager->apply($player, $this->meta(), $rows);
@@ -121,11 +121,11 @@ class RetainedFundsManagerTest extends TestCase
     private function player(): array
     {
         return ['id' => '1-1', 'vault_address' => self::VAULT, 'spendable_alpha_p' => '2000000', 'alpha' => '2',
-            'funds_meta' => ['ready' => true, 'height' => '3353010']];
+            'funds_meta' => ['ready' => true, 'height' => '4796010']];
     }
 
     private function meta(): array
     {
-        return ['chain_id' => 'structstestnet-111', 'protocol' => 'v0.22.0'];
+        return ['chain_id' => 'structstestnet-111', 'protocol' => 'v0.24.0'];
     }
 }

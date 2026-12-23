@@ -1,11 +1,21 @@
-# Structs v0.22 generated client
+# Structs v0.24 generated client
 
 Source: `playstructs/structsd` release commit
-`96cea3a322c406b46ca1feb880dc4497ebd9353f`. The source checkout's current branch
+`0cc3a0b9ec0974dcfd668ab862f9ab562ec0575d` (v0.24.0). The source checkout's current branch
 and uncommitted files are not used. Buf resolves imports from that commit's
 `proto/buf.lock`; it does not update dependencies. Tools are isolated here and
 locked: Buf 1.53.0, ts-proto 2.6.1 and TypeScript 5.8.2. The application's
 dependency lock and CosmJS versions remain unchanged.
+
+This client supports v0.24.0 only. It has no branch for an earlier release:
+metadata, saved intents and device consents from one are refused, so it must be
+deployed together with the chain upgrade (block 4,796,000) and the matching
+`structs-pg` migrations.
+
+Mining, refining, building and raiding are paused. v0.24.0 replaced the proof
+of work these actions need, and `TaskManager.canProveWork()` returns false until
+the new proofs are supported, so no browser hashes for a proof the chain would
+refuse. The tutorial is unaffected.
 
 From the repository root:
 
@@ -55,14 +65,14 @@ scaled integer to exact human decimal text. Do not apply it to LCD JSON decimal
 strings, ordinary Coin amounts, or all string fields indiscriminately.
 
 The existing reactor, provider-create and agreement-open builders accept the
-optional v0.22 `options.ownerId` without changing their prior positional
+optional `options.ownerId` without changing their prior positional
 arguments. Empty leaves the protocol's default/retained selector; explicit owner
 selects its vault. `queueMsgVaultSend(ownerId, recipientOwnerId, amount, options)`
 is registered. These builders do not independently establish protocol activation,
 current permission/spendability, atomic withdrawal eligibility or broadcast
 recovery. Those existing flow adapters must be completed before rollout. No new
-UI is added. Legacy guild-create consent/work fields remain decodable; post-H
-callers must leave them empty under the activation-aware adapter.
+UI is added. Legacy guild-create consent/work
+fields remain decodable; callers must leave them empty.
 
 ## Query snapshots and connection ownership
 
@@ -101,12 +111,12 @@ GRASS subscriptions remain separate. No dependency version changed.
 
 `getSigningContext(meta, requiredModels)` checks the metadata from the exact API
 response used by an action against fresh node identity/height. It refuses
-missing, mixed-protocol or unready required models and returns an exact H-1
-timeout height for the legacy era. `SigningSubmission` now applies the same
+missing, other-protocol or unready required models and returns a timeout 60
+blocks after the observed height. `SigningSubmission` now applies the same
 validation to fresh block metadata and obtains the signing account at a verified
-query height. It signs with explicit chain/account/sequence and H-1 expiry, then
+query height. It signs with explicit chain/account/sequence and that expiry, then
 checks the wallet's body, fee, public key and signature before saving any send.
-It checks the protocol again after signing. Post-H intents without the current
+It checks the chain height again after signing. Intents without the current
 `intentProtocol` are refused unsent; the refusal is final, so it cannot hold the
 lane. That marker is a compatibility gate, not evidence
 of live permissions, spendability or proof freshness: protocol-aware action
@@ -130,8 +140,8 @@ events fire. `whenSettled` can resolve a saved result after reload and callers
 must check its status. `cancelQueueItem` now returns `Promise<boolean>` and
 cancels only known unsent work.
 
-Post-upgrade transactions carry a signed 60-block validity window from their
-verified signing context; pre-upgrade transactions retain the H−1 deadline.
+Transactions carry a signed 60-block validity window from their verified
+signing context.
 Preparation that runs past its deadline must revalidate before any send.
 After a missing transaction lookup, recovery can settle a finite transaction as
 expired only when a height-pinned native query after its deadline shows the same
@@ -168,24 +178,22 @@ or generated production asset changed.
 `recipientId` is a selected player ID or NULL for an explicit literal address;
 `amount` is exact ualpha for the existing whole-Alpha 1–99 control. This intent
 remains independent of the resolved wire message and survives queue reload.
-Only known unsent work may be re-resolved when the protocol changes.
+Only known unsent work may be re-resolved after its deadline passes.
 
 Preparation obtains fresh player/inventory metadata and one height-pinned
 native auth/player/address/vault/spendable snapshot. It checks the signing
-key's own transfer bit and live owner, preserving the ordinary signer. Before H
-it retains primary-source/address-recipient semantics and verifies the selected
-address still belongs to that player. After H, selected players resolve through
+key's own transfer bit and live owner, preserving the ordinary signer. Selected players resolve through
 VaultSend (including unprovisioned/prefunded vaults), while literal destinations
 use PlayerSend from a provisioned source vault. Self-transfers remain valid.
 Requested amounts are never reduced or replaced with retained-address funds.
 
 The signed result is simulated at that same height before journaling a send.
 Failed simulation, missing gas evidence or gas above the existing 500,000 limit
-cannot broadcast; the protocol is rechecked afterwards. Indexed readiness gaps
+cannot broadcast; the deadline is rechecked afterwards. Indexed readiness gaps
 defer known unsent work. Resolved source/destination/amount and query height are
 saved with the signed submission for later ledger correlation. The tests use
 real generated query codecs/offline signing with response fixtures; actual
-browser acceptance and a full post-H execution rehearsal remain open.
+browser acceptance and a full execution rehearsal remain open.
 
 `AlphaManager.transferAlpha(address, wholeAlpha, recipientId, signal)` preserves
 the selected player ID (NULL for a literal) and returns the settled transaction.
@@ -203,7 +211,7 @@ ambiguous or delayed rows cannot return the user to a resend screen. Navigation
 aborts lookups/timers/waiters without altering the journal. Recovery remains
 available after reload even when the non-restorable waiting screen is gone.
 
-The amount control loads a fresh ready player snapshot. Post-H it floors exact
+The amount control loads a fresh ready player snapshot. It floors exact
 `spendable_alpha_p` and caps at the existing 99 Alpha before Number conversion;
 retained wealth and stale cached `alpha` cannot set the spending limit. Missing
 readiness disables the existing controls while bounded reads retry. Signing
@@ -223,8 +231,7 @@ Preparation uses fresh indexed inventory metadata and pins native reads to that
 same indexed height. This makes candidate ownership and staking eligibility a
 single snapshot. It checks the actor's own infuse/defuse bit, actual owner,
 guild/reactor relationship, canonical validator, bond denomination and native
-unbonding entry limit. Pre-H keeps the primary-address route and signed H−1
-expiry. Post-H deposits use the player's vault and native spendable balance.
+unbonding entry limit. Deposits use the player's vault and native spendable balance.
 Withdrawals require a provisioned indexed vault plus complete positions; they
 try the vault first, then retained addresses in bytewise address order, checking
 each address's ownership at the selected height. Chain admission remains final
@@ -265,8 +272,8 @@ point to its absolute `node_modules` directory; nothing is installed or changed 
 npm ci --prefix src
 npm ci --prefix tools/proto --ignore-scripts
 npm --prefix src run test:proto
-STRUCTS_WIRE_FIXTURE=/tmp/structs-v022-wire.json npm --prefix src run test:proto
-node tools/proto/verify-release.cjs /path/to/structsd /tmp/structs-v022-wire.json
+STRUCTS_WIRE_FIXTURE=/tmp/structs-v024-wire.json npm --prefix src run test:proto
+node tools/proto/verify-release.cjs /path/to/structsd /tmp/structs-v024-wire.json
 ```
 
 The first command type-checks generated bindings and targeted request types,
@@ -290,7 +297,8 @@ STRUCTS_QUERY_RPC=ws://127.0.0.1:26657 npm --prefix src run test:proto
 ```
 
 To export the actual queue's offline signed transaction and run the release
-SDK decoder, signature check and timeout-height ante decorator at H-1 and H:
+SDK decoder, signature check and timeout-height ante decorator at its last valid
+block and the next one:
 
 ```sh
 STRUCTS_SUBMISSION_FIXTURE=/tmp/structs-queued-tx.json npm --prefix src run test:proto
@@ -330,19 +338,17 @@ It does not modify the chain checkout or broadcast on the running testnet.
 
 The client suite also exercises reactor control/completion and shared Alpha
 refresh through the real managers, queue and view handlers with controlled API
-and submission responses. Alpha refresh tests cover exact vault funds, legacy
-units, per-field snapshot heights, duplicate/retained notifications, owner and
-session changes, H activation, index lag, native NATS reconnect status, hidden
+and submission responses. Alpha refresh tests cover exact vault funds, per-field snapshot heights, duplicate/retained notifications, owner and
+session changes, index lag, native NATS reconnect status, hidden
 page/resume behavior and logout cancellation. This is not a rendered-browser,
-live notification delivery or full post-H rollout test. Run the existing browser
+live notification delivery or full rollout test. Run the existing browser
 entries/tests as well when changing shared models or HUD consumers.
 
 Generator preparation and exact preview inputs are included in `test:proto`.
 `SigningClientManager.queueGenerator` accepts
 `{kind:"generator_fund",version:1,ownerId,structId,amount}` with a positive
 whole-Alpha ualpha string within uint64. Preparation checks the signing key's
-own TokenInfuse bit, target state/type/planet and primary (pre-H) or vault
-(post-H) spendability. It encodes the release's existing generator message
+own TokenInfuse bit, target state/type/planet and vault spendability. It encodes the release's existing generator message
 without invented source/owner fields, signs with zero ualpha fee/20M gas, and
 simulates those exact signed bytes. An unprovisioned prefunded vault is valid;
 retained liquid funds never cover a vault shortfall. Unknown signed burns stay
@@ -411,7 +417,7 @@ their exact durable bytes and are never recreated automatically.
 
 The explicit allowlist in `GameplayIntent` covers these unchanged controls,
 not every generated message or unused low-level builder. Old generic queued
-payloads are not silently stamped v0.22. Clients should use the migrated
+payloads are not silently stamped with the current release. Clients should use the migrated
 economic/device adapters and reviewed gameplay methods; adding another method
 requires reviewing its funding, authority and state semantics first.
 
@@ -422,11 +428,13 @@ node tools/proto/verify-gameplay-release.cjs /path/to/structsd
 ```
 
 The gameplay suite drives all 17 real builders and exact signing/simulation,
-including reload, authority changes, protocol crossing, charge ordering and
+including reload, authority changes, expiry while signing, charge ordering and
 uncertain outcomes. The release check uses real signed app transactions and
 native simulation on disposable in-memory chains: build proofs, refinement to
 the vault, stale anchors, destroyed state, charge and dynamic name permissions.
-No running testnet state is changed. Rendered-browser acceptance remains a
+No running testnet state is changed. Against v0.24.0, `TestClientGameplaySimulation`
+fails for build and refine because it still sends the old proofs; it has to be
+updated together with the new ones. Rendered-browser acceptance remains a
 separate release gate.
 
 ### Catalog/work freshness and proof recovery
@@ -434,7 +442,7 @@ separate release gate.
 The catalog API stamps its data from one consistent SQL snapshot. The client
 discards the old metadata-free day-long cache, validates protocol/read readiness,
 and preserves existing type-object references when a complete newer catalog
-arrives. Visible polling, reconnect and activation-boundary refresh also reconcile
+arrives. Visible polling, reconnect and new blocks also reconcile
 the player's work. Reads time out after 15 seconds; stale, conflicting, malformed
 or incomplete work cannot replace or remove accepted tasks. Notifications request
 a fresh read instead of supplying an unversioned proof anchor.

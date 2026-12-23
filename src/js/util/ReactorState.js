@@ -1,4 +1,3 @@
-import {CHAIN} from "../constants/ChainConstants";
 import {REACTOR_TRANSACTION} from "../constants/ReactorTransactions";
 import {exactAlphaAmount} from "./ReactorIntent";
 import {transferAddress} from "./TransferIntent";
@@ -68,85 +67,66 @@ export function reactorState(indexed, context) {
     fuel: 0n,
     ownerPower: 0n,
   };
-  if (context.protocol === CHAIN.PROTOCOL) {
+  if (
+    indexed.owner_id !== context.ownerId
+    || indexed.player_id !== context.ownerId
+    || indexed.destination_id !== context.reactorId
+    || indexed.validator !== context.validator
+    || indexed.vault_address !== context.source
+    || indexed.positions_meta?.height !== context.height
+    || indexed.positions_meta.complete !== true
+    || indexed.positions_meta.power_ready !== true
+    || !Array.isArray(indexed.positions)
+    || indexed.positions.length > 1024
+  ) {
+    throw new Error('Reactor position coverage unavailable');
+  }
+  const seen = new Set();
+  for (const row of indexed.positions) {
+    const address = transferAddress(row.address);
     if (
-      indexed.owner_id !== context.ownerId
-      || indexed.player_id !== context.ownerId
-      || indexed.destination_id !== context.reactorId
-      || indexed.validator !== context.validator
-      || indexed.vault_address !== context.source
-      || indexed.positions_meta?.height !== context.height
-      || indexed.positions_meta.complete !== true
-      || indexed.positions_meta.power_ready !== true
-      || !Array.isArray(indexed.positions)
-      || indexed.positions.length > 1024
+      seen.has(address)
+      || row.owner_id !== context.ownerId
+      || row.validator !== context.validator
+      || row.native_ready !== true
+      || row.power_ready !== true
+      || typeof row.is_vault !== 'boolean'
+      || row.is_vault !== (address === context.source)
+      || !Number.isSafeInteger(row.unbonding_entries)
+      || row.unbonding_entries < 0
     ) {
-      throw new Error('Reactor position coverage unavailable');
+      throw new Error('Invalid reactor position');
     }
-    const seen = new Set();
-    for (const row of indexed.positions) {
-      const address = transferAddress(row.address);
-      if (
-        seen.has(address)
-        || row.owner_id !== context.ownerId
-        || row.validator !== context.validator
-        || row.native_ready !== true
-        || row.power_ready !== true
-        || typeof row.is_vault !== 'boolean'
-        || row.is_vault !== (address === context.source)
-        || !Number.isSafeInteger(row.unbonding_entries)
-        || row.unbonding_entries < 0
-      ) {
-        throw new Error('Invalid reactor position');
-      }
-      seen.add(address);
-      const fuel = exactAlphaAmount(row.fuel_p);
-      const power = exactAlphaAmount(row.power_p);
-      const ownerPower = exactAlphaAmount(row.owner_power_p);
-      const absent = row.recorded_owner_id === null && row.stored_fuel_p === null && row.commission === null;
-      if (absent ? power !== 0n || ownerPower !== 0n : ownerPower !== reactorOwnerPower(power, row.commission)) {
-        throw new Error('Reactor power distribution mismatch');
-      }
-      state.positions.push({
-        address,
-        isVault: row.is_vault,
-        fuel,
-        ownerPower,
-        available: row.unbonding_entries < context.maxEntries ? fuel : 0n,
-      });
+    seen.add(address);
+    const fuel = exactAlphaAmount(row.fuel_p);
+    const power = exactAlphaAmount(row.power_p);
+    const ownerPower = exactAlphaAmount(row.owner_power_p);
+    const absent = row.recorded_owner_id === null && row.stored_fuel_p === null && row.commission === null;
+    if (absent ? power !== 0n || ownerPower !== 0n : ownerPower !== reactorOwnerPower(power, row.commission)) {
+      throw new Error('Reactor power distribution mismatch');
     }
-    if (!seen.has(context.source)) {
-      throw new Error('Reactor source is missing');
-    }
-    state.positions.sort((a, b) =>
-      Number(b.isVault) - Number(a.isVault)
-      || (a.address < b.address ? -1 : a.address > b.address ? 1 : 0)
-    );
-    state.fuel = exactAlphaAmount(indexed.fuel_p);
-    state.ownerPower = exactAlphaAmount(indexed.owner_power_p);
-    if (
-      state.fuel !== state.positions.reduce((total, p) => total + p.fuel, 0n)
-      || state.ownerPower !== state.positions.reduce((total, p) => total + p.ownerPower, 0n)
-    ) {
-      throw new Error('Reactor aggregate mismatch');
-    }
-  } else {
-    if (
-      indexed.player_id !== context.ownerId
-      || indexed.address !== context.source
-      || indexed.destination_id !== context.reactorId
-    ) {
-      throw new Error('Legacy reactor source changed');
-    }
-    state.fuel = exactAlphaAmount(indexed.fuel_p);
-    state.ownerPower = reactorOwnerPower(exactAlphaAmount(indexed.power_p), indexed.position_commission);
-    state.positions = [{
-      address: context.source,
-      isVault: false,
-      fuel: state.fuel,
-      ownerPower: state.ownerPower,
-      available: exactAlphaAmount(context.legacyAvailable),
-    }];
+    state.positions.push({
+      address,
+      isVault: row.is_vault,
+      fuel,
+      ownerPower,
+      available: row.unbonding_entries < context.maxEntries ? fuel : 0n,
+    });
+  }
+  if (!seen.has(context.source)) {
+    throw new Error('Reactor source is missing');
+  }
+  state.positions.sort((a, b) =>
+    Number(b.isVault) - Number(a.isVault)
+    || (a.address < b.address ? -1 : a.address > b.address ? 1 : 0)
+  );
+  state.fuel = exactAlphaAmount(indexed.fuel_p);
+  state.ownerPower = exactAlphaAmount(indexed.owner_power_p);
+  if (
+    state.fuel !== state.positions.reduce((total, p) => total + p.fuel, 0n)
+    || state.ownerPower !== state.positions.reduce((total, p) => total + p.ownerPower, 0n)
+  ) {
+    throw new Error('Reactor aggregate mismatch');
   }
   state.initialAlpha = state.fuel / ALPHA;
   state.maxAlpha = state.initialAlpha + state.funds / ALPHA;

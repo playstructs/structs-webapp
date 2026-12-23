@@ -4,7 +4,7 @@
 
 Both runners read from one labelled, disposable structs-pg container and never
 write to it. Create it from a structs-pg image whose pinned Sqitch target
-includes the v0.22 plan, for example:
+includes the v0.24 plan, for example:
 
 ```bash
 docker run -d --name structs-v022-pg --hostname structs-pg \
@@ -12,10 +12,20 @@ docker run -d --name structs-v022-pg --hostname structs-pg \
   structs/structs-pg:latest
 ```
 
-The image's start script deploys its pinned migration target (`--hostname` lets
-its default `SQITCH_PG_CONNECTION` reach itself). Wait for `docker logs
-structs-v022-pg` to report the deploy, then confirm with `docker exec -u postgres
-structs-v022-pg psql -d structs -Atc "SELECT structs.api_readiness(ARRAY[]::text[]) IS NOT NULL"`.
+The fixtures need the v0.24 migrations. Older images deploy their pinned
+migration target on start (`--hostname` lets the default `SQITCH_PG_CONNECTION`
+reach itself). Images built for v0.24 migrate separately and require passwords,
+so allow password-free connections to this disposable container only, then
+migrate it:
+
+```bash
+docker exec structs-v022-pg sed -i '1i host all all samehost trust\nhost all structs_webapp samenet trust' /etc/postgresql/18/main/pg_hba.conf
+docker exec -u postgres structs-v022-pg psql -h /var/run/postgresql -U postgres -c 'SELECT pg_reload_conf()'
+docker exec structs-v022-pg bash /src/scripts/database-migrate.sh
+```
+
+Confirm with `docker exec -u postgres structs-v022-pg psql -h /var/run/postgresql
+-U postgres -d structs -Atc "SELECT to_regclass('structs.production_clock')"`.
 The runners refuse a container without the `structs.task=v022-integration`
 label. Set `STRUCTS_INTEGRATION_PG` to use a different container name.
 

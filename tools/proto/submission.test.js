@@ -17,7 +17,6 @@ import {SigningTransaction,TX_STATUS} from '../../src/js/models/SigningTransacti
 import {RpcResponseError,OwnedRpcClient} from '../../src/js/api/OwnedRpcClient';
 import {ChainQueryClient} from '../../src/js/api/ChainQueryClient';
 import {transactionHash,submissionBytes} from '../../src/js/util/SignedSubmission';
-import {protocolAtHeight} from '../../src/js/util/ChainProtocol';
 import {TEST_MNEMONIC} from './helpers';
 
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
@@ -37,10 +36,10 @@ function locks(){
   }};
 }
 function meta(height){
-  const protocol=protocolAtHeight(CHAIN.ID,String(height));
+  const protocol=CHAIN.PROTOCOL;
   return {height:String(height),indexed_height:String(height),observed_tip:String(height),chain_id:CHAIN.ID,
     protocol,observed_protocol:protocol,activation_height:CHAIN.UPGRADE_HEIGHT,api_contract:CHAIN.API_CONTRACT,
-    cache_epoch:`${CHAIN.API_CONTRACT}:${protocol}`,inventory_authority:protocol===CHAIN.PROTOCOL?'current-claims-v1':'ledger',
+    cache_epoch:`${CHAIN.API_CONTRACT}:${protocol}`,inventory_authority:'current-claims-v1',
     data_ready:true,transaction_ready:true,required_models:[],models:{}};
 }
 let wallet,account,registry;
@@ -48,11 +47,11 @@ async function fixture(storage=new Storage()){
   globalThis.window=new EventTarget();
   globalThis.localStorage=storage;
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:{locks:locks()}});
-  const control={height:3352998,sequence:7,accountNumber:1,mode:'accept',sends:0,signs:0,results:new Map(),bytes:new Map(),signGate:null,wrongBlock:false};
+  const control={height:4796000,sequence:7,accountNumber:1,mode:'accept',sends:0,signs:0,results:new Map(),bytes:new Map(),signGate:null,wrongBlock:false};
   const offline=await SigningStargateClient.offline(wallet,{registry});
   const originalSign=offline.sign.bind(offline);
   offline.sign=async(...args)=>{control.signs++;if(control.signGate)await control.signGate.promise;return originalSign(...args);};
-  const state={signingAccount:account,signingClient:offline,currentBlockHeight:3352998,
+  const state={signingAccount:account,signingClient:offline,currentBlockHeight:4796000,
     guildAPI:{getBlockSnapshot:async()=>({success:true,data:{height:control.height},meta:meta(control.height)})}};
   const manager={registry,gameState:state,connectionEpoch:1};
   const journal=new TransactionJournal(account.address);
@@ -91,9 +90,9 @@ async function fixture(storage=new Storage()){
   const queue=makeQueue();queue.loadPersistedState();
   const enqueue=(target=queue)=>target.enqueueImmediate('/structs.structs.MsgPlayerSend',{
     fromAddress:account.address,toAddress:account.address,amount:[{denom:'ualpha',amount:'1'}],
-  },{retryLimit:100});
+  },{retryLimit:100,intentProtocol:CHAIN.PROTOCOL});
   const tick=async(target=queue)=>{state.currentBlockHeight++;await target.transactOnBlock();};
-  const commit=(hash,code=0)=>{control.height=3353000;control.results.set(hash,{height:3352999,code});};
+  const commit=(hash,code=0)=>{control.height=4796002;control.results.set(hash,{height:4796001,code});};
   return {storage,control,state,manager,submission,journal,queue,makeQueue,enqueue,tick,commit};
 }
 
@@ -103,9 +102,9 @@ async function acceptedReload(){
   await f.tick();assert.equal(f.control.sends,1);assert.equal(f.control.signs,1);assert.equal(settled,false);
   const tx=f.queue.getTransaction(id);assert.equal(tx.status,TX_STATUS.UNKNOWN);
   const body=TxBody.decode(TxRaw.decode(submissionBytes(tx.submission)).bodyBytes);
-  assert.equal(body.timeoutHeight,3352999n);assert.equal(tx.submission.sequence,'7');assert.equal(tx.submission.accountNumber,'1');
+  assert.equal(body.timeoutHeight,4796060n);assert.equal(tx.submission.sequence,'7');assert.equal(tx.submission.accountNumber,'1');
   if(process.env.STRUCTS_SUBMISSION_FIXTURE)fs.writeFileSync(process.env.STRUCTS_SUBMISSION_FIXTURE,JSON.stringify({
-    release:'96cea3a322c406b46ca1feb880dc4497ebd9353f',signed_tx:tx.submission.bytes,
+    release:'0cc3a0b9ec0974dcfd668ab862f9ab562ec0575d',signed_tx:tx.submission.bytes,
     account_number:tx.submission.accountNumber,timeout_height:tx.submission.timeoutHeight,
     messages:[{type_url:tx.message.typeUrl,expected:registry.lookupType(tx.message.typeUrl).toJSON(tx.toCosmosMsg(registry).value)}],
   },null,2)+'\n');
@@ -116,12 +115,12 @@ async function acceptedReload(){
   const wait1=reloaded.whenSettled(id),wait2=reloaded.whenSettled(id);
   f.commit(tx.submission.hash);await reloaded.reconcilePending(); // No GRASS block event is needed to recover inclusion.
   const [one,two]=await Promise.all([wait1,wait2]);
-  assert.equal(one.status,TX_STATUS.SUCCEEDED);assert.equal(two.id,id);assert.equal(one.response.height,'3352999');
+  assert.equal(one.status,TX_STATUS.SUCCEEDED);assert.equal(two.id,id);assert.equal(one.response.height,'4796001');
   assert.equal(one.response.txIndex,0);assert.equal(one.response.blockTime,'2026-10-29T00:00:00.123000000Z');
   assert.equal(f.control.sends,1);assert.equal(f.control.signs,1);
   const third=f.makeQueue();third.loadPersistedState();await f.tick(third);
   assert.equal((await third.whenSettled(id)).status,TX_STATUS.SUCCEEDED);assert.equal(f.control.sends,1);
-  console.log('Accepted/reload/delayed pre-H inclusion: signed H-1 body, exact identity, block correlation, persistent terminal result and multiple waiters passed.');
+  console.log('Accepted/reload/delayed inclusion: signed body, exact identity, block correlation, persistent terminal result and multiple waiters passed.');
 }
 
 async function failureAndUnknown(){
@@ -138,7 +137,7 @@ async function failureAndUnknown(){
   const snapshot=JSON.parse(f.storage.getItem(f.queue.getStorageKey()));snapshot.savedAt=1;
   snapshot.unresolved.forEach(tx=>{tx.createdAt=1;});
   f.storage.setItem(f.queue.getStorageKey(),JSON.stringify(snapshot));
-  const reload=f.makeQueue();reload.loadPersistedState();f.control.height=3353000;f.control.sequence=8;await f.tick(reload);await f.tick(reload);
+  const reload=f.makeQueue();reload.loadPersistedState();f.control.height=4796000;f.control.sequence=8;await f.tick(reload);await f.tick(reload);
   assert.equal(f.control.sends,1);assert.equal(f.control.signs,1);assert.equal(reload.getTransaction(id).status,TX_STATUS.UNKNOWN);
   // Historical records are re-checked on a backoff, not every block.
   const recheck=async()=>{f.state.currentBlockHeight+=SIGNING_QUEUE.HISTORICAL_RECHECK_MAX_BLOCKS;await f.tick(reload);};
@@ -172,14 +171,14 @@ async function quarantineRecovery(){
   const g=await fixture(new Storage());g.storage.setItem(g.queue.getStorageKey(),JSON.stringify({version:99}));
   const reload=g.makeQueue();assert.match(reload.savedStateError(),/saved queue/);
   assert.equal(await reload.quarantineSavedState(),1);assert.equal(reload.savedStateError(),null);
-  reload.enqueueImmediate('/structs.structs.MsgPlayerSend',{fromAddress:account.address,toAddress:account.address,amount:[{denom:'ualpha',amount:'1'}]},{retryLimit:0});
+  reload.enqueueImmediate('/structs.structs.MsgPlayerSend',{fromAddress:account.address,toAddress:account.address,amount:[{denom:'ualpha',amount:'1'}]},{retryLimit:0,intentProtocol:CHAIN.PROTOCOL});
   await g.tick(reload);assert.equal(g.control.sends,1,'Signing resumes after an explicit set-aside');
   console.log('Unreadable journal records and saved queues are set aside unchanged on request, survive logout and release signing.');
 }
 
 async function expiredSubmissionRecovery() {
   const f = await fixture();
-  f.control.height = 3353000;
+  f.control.height = 4796000;
   f.state.currentBlockHeight = f.control.height;
   f.control.mode = 'throw';
   const enqueue = queue => queue.enqueueImmediate('/structs.structs.MsgPlayerSend', {
@@ -190,12 +189,12 @@ async function expiredSubmissionRecovery() {
   const id = enqueue(f.queue);
   await f.tick();
   const tx = f.queue.getTransaction(id);
-  assert.equal(tx.submission.timeoutHeight, '3353060');
-  assert.equal(TxBody.decode(TxRaw.decode(submissionBytes(tx.submission)).bodyBytes).timeoutHeight, 3353060n);
+  assert.equal(tx.submission.timeoutHeight, '4796060');
+  assert.equal(TxBody.decode(TxRaw.decode(submissionBytes(tx.submission)).bodyBytes).timeoutHeight, 4796060n);
 
   const reload = f.makeQueue();
   reload.loadPersistedState();
-  f.control.height = 3353060;
+  f.control.height = 4796060;
   await reload.reconcilePending();
   assert.equal(reload.getTransaction(id).status, TX_STATUS.UNKNOWN, 'The expiry block still permits inclusion');
   f.control.height++;
@@ -213,7 +212,7 @@ async function expiredSubmissionRecovery() {
   const result = await reload.whenSettled(id);
   assert.equal(result.status, TX_STATUS.DROPPED);
   assert.equal(result.response.stage, 'expired');
-  assert.equal(result.response.verifiedHeight, '3353061');
+  assert.equal(result.response.verifiedHeight, '4796061');
   assert.equal(result.submission.hash, tx.submission.hash);
   assert.equal(result.error, 'Transaction expired without execution');
   assert.equal(f.control.sends, 1);
@@ -237,7 +236,7 @@ async function expiredSubmissionRecovery() {
 async function consumedSequenceRecovery() {
   for (const offset of [1, 61]) {
     const f = await fixture();
-    f.control.height = 3353000;
+    f.control.height = 4796000;
     f.state.currentBlockHeight = f.control.height;
     f.control.mode = 'throw';
     const enqueue = queue => queue.enqueueImmediate('/structs.structs.MsgPlayerSend', {
@@ -246,7 +245,7 @@ async function consumedSequenceRecovery() {
     const id = enqueue(f.queue);
     await f.tick();
     const oldHash = f.queue.getTransaction(id).submission.hash;
-    f.control.height = 3353000 + offset;
+    f.control.height = 4796000 + offset;
     f.control.sequence = 8;
     f.control.accountNumber = 2;
     await f.queue.reconcilePending();
@@ -268,7 +267,7 @@ async function consumedSequenceRecovery() {
     assert.equal(reloaded.hasUnresolvedSubmissions(), false, 'Native proof survives reload');
     assert.equal(reloaded.getTransaction(id).submission.hash, oldHash);
     f.control.sequence = 7;
-    f.control.height = 3353062;
+    f.control.height = 4796062;
     await reloaded.reconcilePending();
     assert.equal(reloaded.getTransaction(id).status, TX_STATUS.UNKNOWN, 'Regressed evidence cannot invent non-execution');
     assert.equal(reloaded.getTransaction(id).response.stage, 'sequence_consumed');
@@ -315,7 +314,7 @@ async function legacyAndEpoch(){
   // Main could save a timed-out send back into a lane, or quarantine its entire
   // stale snapshot. Neither label proves that the network never received it.
   for (const version of [2, 3]) {
-    for (const evidence of [{attempts: 1}, {broadcastAtBlock: 3352998}]) {
+    for (const evidence of [{attempts: 1}, {broadcastAtBlock: 4796000}]) {
       const f = await fixture();
       const id = f.enqueue();
       const saved = JSON.parse(f.storage.getItem(f.queue.getStorageKey()));
@@ -398,9 +397,11 @@ async function legacyAndEpoch(){
     const reload=f.makeQueue();reload.loadPersistedState();await f.tick(reload);
     assert.ok(reload.recoveryError);assert.equal(f.storage.getItem(f.queue.getStorageKey()),raw);assert.equal(f.control.sends,0);
   }
-  {
-    // A pre-H generic payload is refused for good at H rather than held at the lane head.
-    const f=await fixture();const id=f.enqueue();f.control.height=3353000;await f.tick();
+  for(const intentProtocol of [undefined,'v0.22.0']){
+    // A payload saved by another release is refused for good rather than held at the lane head.
+    const f=await fixture();const id=f.queue.enqueueImmediate('/structs.structs.MsgPlayerSend',{
+      fromAddress:account.address,toAddress:account.address,amount:[{denom:'ualpha',amount:'1'}],
+    },{retryLimit:100,intentProtocol});await f.tick();
     assert.equal(f.queue.getTransaction(id).status,TX_STATUS.DROPPED);assert.match(f.queue.getTransaction(id).error,/current-protocol/);
     assert.equal(f.control.signs,0);assert.equal(f.control.sends,0);
   }
@@ -411,7 +412,7 @@ async function legacyAndEpoch(){
     const reload=f.makeQueue();reload.loadPersistedState();await f.tick(reload);
     assert.equal(f.control.sends,1);assert.equal(reload.getTransaction(id).status,TX_STATUS.UNKNOWN);
   }
-  console.log('Legacy unknown/no-codec records, stale evidence, corrupt/versioned stores, tampered bytes and old intents after H remain protected.');
+  console.log('Legacy unknown/no-codec records, stale evidence, corrupt/versioned stores, tampered bytes and intents from another release remain protected.');
 }
 
 async function overlappingTabs(){

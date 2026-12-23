@@ -26,10 +26,10 @@ class ReactorVaultManagerTest extends ApiManagerTestCase
     {
         return [
             'chain_id' => 'structstestnet-111',
-            'height' => '3353000',
-            'indexed_height' => '3353000',
-            'protocol' => 'v0.22.0',
-            'cache_epoch' => 'structs-api-v1:v0.22.0',
+            'height' => '4796000',
+            'indexed_height' => '4796000',
+            'protocol' => 'v0.24.0',
+            'cache_epoch' => 'structs-api-v024-1:v0.24.0',
             'inventory_authority' => 'current-claims-v1',
             'data_ready' => true,
             'transaction_ready' => true,
@@ -52,7 +52,7 @@ class ReactorVaultManagerTest extends ApiManagerTestCase
             'power_p' => '3',
             'owner_power_p' => '1',
             'positions_meta' => [
-                'height' => '3353000',
+                'height' => '4796000',
                 'complete' => false,
                 'power_ready' => true,
                 'reason' => 'vault_unindexed',
@@ -199,7 +199,7 @@ class ReactorVaultManagerTest extends ApiManagerTestCase
             $path = parse_url($url, PHP_URL_PATH);
             $requests[] = $url;
             if (!str_ends_with($path, '/node_info')) {
-                $this->assertContains('x-cosmos-block-height: 3353000', $options['headers']);
+                $this->assertContains('x-cosmos-block-height: 4796000', $options['headers']);
             }
             $data = self::nativeResponse($path);
             if (isset($changes['response'])) {
@@ -207,7 +207,7 @@ class ReactorVaultManagerTest extends ApiManagerTestCase
             }
             return new MockResponse(json_encode($data), [
                 'http_code' => $changes['status'] ?? 200,
-                'response_headers' => $changes['headers'] ?? ['x-cosmos-block-height: 3353000'],
+                'response_headers' => $changes['headers'] ?? ['x-cosmos-block-height: 4796000'],
             ]);
         });
 
@@ -340,9 +340,9 @@ class ReactorVaultManagerTest extends ApiManagerTestCase
     {
         $cases = [
             ['headers' => []],
-            ['headers' => ['x-cosmos-block-height: 3353001']],
+            ['headers' => ['x-cosmos-block-height: 4796001']],
             ['status' => 500],
-            ['later_meta' => array_replace(self::meta(), ['height' => '3353001'])],
+            ['later_meta' => array_replace(self::meta(), ['height' => '4796001'])],
             ['stored' => $this->stored(['claimed' => true])],
             ['stored' => $this->stored(['has_infusion' => true, 'recorded_owner_id' => '1-999'])],
         ];
@@ -407,7 +407,7 @@ class ReactorVaultManagerTest extends ApiManagerTestCase
     {
         $http = new MockHttpClient(fn () => $this->fail('Expired work reached HTTP'));
         $this->expectException(UnexpectedValueException::class);
-        (new ChainSnapshotManager($http))->get('/structs/vault/1-101', '3353000', hrtime(true) / 1e9 - 1);
+        (new ChainSnapshotManager($http))->get('/structs/vault/1-101', '4796000', hrtime(true) / 1e9 - 1);
     }
 
     public function testRestrictedSqlAndNativeEvidenceCompleteOneUnprovisionedOwner(): void
@@ -442,26 +442,26 @@ class ReactorVaultManagerTest extends ApiManagerTestCase
                 [$retained, $owner, $owner]
             );
 
-            // Chain position and native staking snapshot at height 3353000.
+            // Chain position and native staking snapshot at height 4796000.
             foreach (['structs.current_block', 'sync_state.sync_cursor', 'structs.api_refresh_state'] as $table) {
                 $db->executeStatement('DELETE FROM ' . $table);
             }
             $db->executeStatement(
                 "INSERT INTO sync_state.sync_cursor(chain_id,last_height,last_block_time,tip_height,status)
-                VALUES('structstestnet-111',3353000,'2026-10-30T02:00:00Z',3353000,'current')"
+                VALUES('structstestnet-111',4796000,'2026-10-30T02:00:00Z',4796000,'current')"
             );
             $db->executeStatement(
                 "INSERT INTO structs.current_block(chain,height,tip_height,status)
-                VALUES('structstestnet-111',3353000,3353000,'current')"
+                VALUES('structstestnet-111',4796000,4796000,'current')"
             );
             $db->executeStatement(
                 "INSERT INTO structs.api_refresh_state(model,source_height,source_time,inventory_authority)
-                VALUES('inventory',3353000,'2026-10-30T02:00:00Z','current-claims-v1')"
+                VALUES('inventory',4796000,'2026-10-30T02:00:00Z','current-claims-v1')"
             );
             $db->executeStatement(
                 "INSERT INTO sync_state.native_staking_snapshot
                 (chain_id,address,required_height,source_height,bonded,unbonding,fetched_at,positions_complete)
-                VALUES('structstestnet-111',?,3353000,3353000,9007199254740993,7,NOW(),TRUE)",
+                VALUES('structstestnet-111',?,4796000,4796000,9007199254740993,7,NOW(),TRUE)",
                 [$retained]
             );
             $db->executeStatement(
@@ -480,7 +480,7 @@ class ReactorVaultManagerTest extends ApiManagerTestCase
                     [$source, $validator, $owner],
                     json_encode(self::nativeResponse(parse_url($url, PHP_URL_PATH)))
                 );
-                return new MockResponse($data, ['response_headers' => ['x-cosmos-block-height: 3353000']]);
+                return new MockResponse($data, ['response_headers' => ['x-cosmos-block-height: 4796000']]);
             });
             ReadinessFixture::economyCoverage($db);
             $db->executeStatement('SET LOCAL ROLE structs_webapp');

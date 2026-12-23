@@ -1,7 +1,7 @@
 {
   "name": "structs-webapp-proto-tools",
   "private": true,
-  "version": "0.22.0",
+  "version": "0.24.0",
   "description": "Pinned code generation tools; separate from application runtime dependencies",
   "dependencies": {
     "@bufbuild/buf": "1.53.0",

@@ -9,7 +9,7 @@ class WorkExactResponseTest extends ApiManagerTestCase
 {
     public static function workValues(): array
     {
-        return [['3352999', '2147483647'], ['2147483648', '9007199254740993'],
+        return [['4795999', '2147483647'], ['2147483648', '9007199254740993'],
             ['9223372036854775808', '18446744073709551615']];
     }
 

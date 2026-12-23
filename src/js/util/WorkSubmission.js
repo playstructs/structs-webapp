@@ -2,7 +2,7 @@ import {sha256} from "js-sha256";
 import {TxBody, TxRaw} from "cosmjs-types/cosmos/tx/v1beta1/tx";
 import {CHAIN} from "../constants/ChainConstants";
 import {TX_STATUS} from "../models/SigningTransaction";
-import {exactQueryHeight, protocolAtHeight} from "./ChainProtocol";
+import {exactQueryHeight} from "./ChainProtocol";
 import {submissionBytes} from "./SignedSubmission";
 import {workUint64} from "./WorkDifficulty";
 
@@ -41,9 +41,7 @@ export function workSubmissionCommit(tx, state, registry) {
       || !/^[A-F0-9]{64}$/.test(tx.response.blockHash ?? '') || !workSubmissionMatches(tx,state,registry)) {
     throw new Error('Work completion needs matching committed evidence');
   }
-  const height=exactQueryHeight(tx.response.height);
-  if (protocolAtHeight(tx.response.chainId,height) !== tx.submission.protocol) throw new Error('Proof inclusion protocol changed');
-  return height;
+  return exactQueryHeight(tx.response.height);
 }
 
 export function workAttemptHeight(tx) {

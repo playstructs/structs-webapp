@@ -29,7 +29,7 @@ const address = n => toBech32('structs', new Uint8Array(20).fill(n));
 const vault = address(1);
 const retained = [address(2), address(3)].sort();
 const validator = toBech32('structsvaloper', new Uint8Array(20).fill(8));
-const height = '3353010';
+const height = '4796010';
 let signer, registry, offline;
 
 function fixture(kind = 'alpha_transfer') {
@@ -176,7 +176,7 @@ async function main() {
       if (problem === 'locked') retained.forEach(a => bad.state.balances.set(a,'0'));
       if (problem === 'permission') bad.state.permissions = '32';
       if (problem === 'unavailable') bad.state.failure = 'SpendableBalanceByDenom';
-      if (problem === 'bad_snapshot') bad.state.player.retained_funds_meta.height = '3353009';
+      if (problem === 'bad_snapshot') bad.state.player.retained_funds_meta.height = '4796009';
       await assert.rejects(() => bad.submission.prepare(bad.tx),undefined,problem);
       assert.equal(bad.state.signed,0,`${problem} must fail before signing`);
     }

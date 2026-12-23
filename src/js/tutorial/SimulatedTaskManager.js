@@ -25,6 +25,15 @@ export class SimulatedTaskManager extends TaskManager {
   }
 
   /**
+   * The tutorial has no chain to refuse its proofs.
+   *
+   * @return {boolean}
+   */
+  canProveWork() {
+    return true;
+  }
+
+  /**
    * @return {boolean}
    */
   hasSavedSubmission() {

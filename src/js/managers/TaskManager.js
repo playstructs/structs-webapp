@@ -271,6 +271,16 @@ export class TaskManager {
     }
 
     /**
+     * v0.24.0 refuses the proofs TaskProcess makes, so hashing them is wasted
+     * work until the new proof format is supported.
+     *
+     * @return {boolean}
+     */
+    canProveWork() {
+        return false;
+    }
+
+    /**
      * @param {TaskState} task_state
      * @return {string}
      */
@@ -278,7 +288,7 @@ export class TaskManager {
         const pid = task_state.getPID();
 
         // A spectator's browser never does the watched players' work (raid, build, mining).
-        if (this.gameState.spectatorMode) {
+        if (this.gameState.spectatorMode || !this.canProveWork()) {
             return pid;
         }
 

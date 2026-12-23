@@ -1,8 +1,7 @@
 import {QueryClientImpl as StructsQuery} from "../ts/structs.structs/types/structs/structs/query";
-import {CHAIN} from "../constants/ChainConstants";
 import {PERMISSIONS} from "../constants/Permissions";
 import {STRUCTS_FREE_GAS} from "../constants/Fee";
-import {protocolAtHeight} from "../util/ChainProtocol";
+import {CHAIN} from "../constants/ChainConstants";
 import {deviceChangeContext, deviceChangeIntent} from "../util/DeviceChangeIntent";
 import {uint64} from "../util/ExactInteger";
 
@@ -10,13 +9,11 @@ import {uint64} from "../util/ExactInteger";
 export async function readDeviceContext(rpc, ownerId, address) {
   const target=await readDeviceAuthority(rpc,address);
   if (target.playerId !== ownerId) throw new Error('Device ownership changed');
-  const protocol=protocolAtHeight(rpc.chainId,rpc.height);
-  return deviceChangeContext({chain_id:rpc.chainId,protocol,source_height:rpc.height,
-    proof_nonce:protocol === CHAIN.PROTOCOL ? target.proofNonce : null});
+  return deviceChangeContext({chain_id:rpc.chainId,protocol:CHAIN.PROTOCOL,source_height:rpc.height,
+    proof_nonce:target.proofNonce});
 }
 
 export async function readDeviceAuthority(rpc, address) {
-  protocolAtHeight(rpc.chainId,rpc.height);
   const target=await new StructsQuery(rpc).Address({address});
   if (target.address !== address) throw new Error('Device identity changed');
   uint64(target.permissions);
@@ -24,16 +21,16 @@ export async function readDeviceAuthority(rpc, address) {
 }
 
 export async function prepareDeviceChange(rpc, tx) {
-  const intent=deviceChangeIntent(tx.intent), protocol=protocolAtHeight(rpc.chainId,rpc.height);
-  if (protocol !== intent.context.protocol || BigInt(rpc.height) < BigInt(intent.context.source_height)) {
-    throw new Error('Device change protocol or height changed');
+  const intent=deviceChangeIntent(tx.intent);
+  if (BigInt(rpc.height) < BigInt(intent.context.source_height)) {
+    throw new Error('Device change is newer than the current chain state');
   }
   const query=new StructsQuery(rpc);
   const actor=await query.Address({address:tx.accountAddress});
   const target=tx.accountAddress === intent.address ? actor : await query.Address({address:intent.address});
   if (actor.address !== tx.accountAddress || actor.playerId !== intent.ownerId
       || target.address !== intent.address || target.playerId !== intent.ownerId
-      || (protocol === CHAIN.PROTOCOL && target.proofNonce !== intent.context.proof_nonce)) {
+      || target.proofNonce !== intent.context.proof_nonce) {
     throw new Error('Device signing authority or target lifetime changed');
   }
   const player=(await query.Player({id:intent.ownerId})).Player;
@@ -55,7 +52,7 @@ export async function prepareDeviceChange(rpc, tx) {
     // A compromised target changing its grant must not prevent its revocation.
     message={typeUrl:'/structs.structs.MsgAddressRevoke',payload:{address:intent.address}};
   }
-  return {protocol,message,fee:{amount:[{denom:'ualpha',amount:'0'}],gas:STRUCTS_FREE_GAS},
+  return {message,fee:{amount:[{denom:'ualpha',amount:'0'}],gas:STRUCTS_FREE_GAS},
     deviceChange:{ownerId:intent.ownerId,address:intent.address,operation:intent.operation,permissions:intent.permissions,
       proofNonce:intent.context.proof_nonce,height:rpc.height}};
 }

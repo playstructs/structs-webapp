@@ -5,7 +5,7 @@ const path = require('node:path');
 const os = require('node:os');
 const {execFileSync, spawnSync} = require('node:child_process');
 
-const RELEASE = '96cea3a322c406b46ca1feb880dc4497ebd9353f';
+const RELEASE = '0cc3a0b9ec0974dcfd668ab862f9ab562ec0575d';
 
 // Client tests copied into the release's app package, and the exact tests each
 // verifier must see pass (release tests included).

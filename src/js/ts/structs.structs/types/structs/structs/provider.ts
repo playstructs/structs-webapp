@@ -25,11 +25,22 @@ export interface Provider {
   consumerCancellationPenalty: string;
   creator: string;
   owner: string;
+  rateCapacity: string;
+  closing: boolean;
+  collateralReserve: string;
+  pendingEarnings: string;
+  reserveSetAside: boolean;
 }
 
 export interface ProviderGuildAccessRecord {
   providerId: string;
   guildId: string;
+}
+
+export interface ProviderRecovery {
+  providerId: string;
+  ownerId: string;
+  rateDenom: string;
 }
 
 function createBaseProvider(): Provider {
@@ -47,6 +58,11 @@ function createBaseProvider(): Provider {
     consumerCancellationPenalty: "",
     creator: "",
     owner: "",
+    rateCapacity: "0",
+    closing: false,
+    collateralReserve: "",
+    pendingEarnings: "",
+    reserveSetAside: false,
   };
 }
 
@@ -90,6 +106,21 @@ export const Provider: MessageFns<Provider> = {
     }
     if (message.owner !== "") {
       writer.uint32(106).string(message.owner);
+    }
+    if (message.rateCapacity !== "0") {
+      writer.uint32(112).uint64(message.rateCapacity);
+    }
+    if (message.closing !== false) {
+      writer.uint32(120).bool(message.closing);
+    }
+    if (message.collateralReserve !== "") {
+      writer.uint32(130).string(message.collateralReserve);
+    }
+    if (message.pendingEarnings !== "") {
+      writer.uint32(138).string(message.pendingEarnings);
+    }
+    if (message.reserveSetAside !== false) {
+      writer.uint32(144).bool(message.reserveSetAside);
     }
     return writer;
   },
@@ -205,6 +236,46 @@ export const Provider: MessageFns<Provider> = {
           message.owner = reader.string();
           continue;
         }
+        case 14: {
+          if (tag !== 112) {
+            break;
+          }
+
+          message.rateCapacity = reader.uint64().toString();
+          continue;
+        }
+        case 15: {
+          if (tag !== 120) {
+            break;
+          }
+
+          message.closing = reader.bool();
+          continue;
+        }
+        case 16: {
+          if (tag !== 130) {
+            break;
+          }
+
+          message.collateralReserve = reader.string();
+          continue;
+        }
+        case 17: {
+          if (tag !== 138) {
+            break;
+          }
+
+          message.pendingEarnings = reader.string();
+          continue;
+        }
+        case 18: {
+          if (tag !== 144) {
+            break;
+          }
+
+          message.reserveSetAside = reader.bool();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -233,6 +304,11 @@ export const Provider: MessageFns<Provider> = {
         : "",
       creator: isSet(object.creator) ? globalThis.String(object.creator) : "",
       owner: isSet(object.owner) ? globalThis.String(object.owner) : "",
+      rateCapacity: isSet(object.rateCapacity) ? globalThis.String(object.rateCapacity) : "0",
+      closing: isSet(object.closing) ? globalThis.Boolean(object.closing) : false,
+      collateralReserve: isSet(object.collateralReserve) ? globalThis.String(object.collateralReserve) : "",
+      pendingEarnings: isSet(object.pendingEarnings) ? globalThis.String(object.pendingEarnings) : "",
+      reserveSetAside: isSet(object.reserveSetAside) ? globalThis.Boolean(object.reserveSetAside) : false,
     };
   },
 
@@ -277,6 +353,21 @@ export const Provider: MessageFns<Provider> = {
     if (message.owner !== "") {
       obj.owner = message.owner;
     }
+    if (message.rateCapacity !== "0") {
+      obj.rateCapacity = message.rateCapacity;
+    }
+    if (message.closing !== false) {
+      obj.closing = message.closing;
+    }
+    if (message.collateralReserve !== "") {
+      obj.collateralReserve = message.collateralReserve;
+    }
+    if (message.pendingEarnings !== "") {
+      obj.pendingEarnings = message.pendingEarnings;
+    }
+    if (message.reserveSetAside !== false) {
+      obj.reserveSetAside = message.reserveSetAside;
+    }
     return obj;
   },
 
@@ -298,6 +389,11 @@ export const Provider: MessageFns<Provider> = {
     message.consumerCancellationPenalty = object.consumerCancellationPenalty ?? "";
     message.creator = object.creator ?? "";
     message.owner = object.owner ?? "";
+    message.rateCapacity = object.rateCapacity ?? "0";
+    message.closing = object.closing ?? false;
+    message.collateralReserve = object.collateralReserve ?? "";
+    message.pendingEarnings = object.pendingEarnings ?? "";
+    message.reserveSetAside = object.reserveSetAside ?? false;
     return message;
   },
 };
@@ -374,6 +470,98 @@ export const ProviderGuildAccessRecord: MessageFns<ProviderGuildAccessRecord> = 
     const message = createBaseProviderGuildAccessRecord();
     message.providerId = object.providerId ?? "";
     message.guildId = object.guildId ?? "";
+    return message;
+  },
+};
+
+function createBaseProviderRecovery(): ProviderRecovery {
+  return { providerId: "", ownerId: "", rateDenom: "" };
+}
+
+export const ProviderRecovery: MessageFns<ProviderRecovery> = {
+  encode(message: ProviderRecovery, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.providerId !== "") {
+      writer.uint32(10).string(message.providerId);
+    }
+    if (message.ownerId !== "") {
+      writer.uint32(18).string(message.ownerId);
+    }
+    if (message.rateDenom !== "") {
+      writer.uint32(26).string(message.rateDenom);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): ProviderRecovery {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseProviderRecovery();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.providerId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.ownerId = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.rateDenom = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): ProviderRecovery {
+    return {
+      providerId: isSet(object.providerId) ? globalThis.String(object.providerId) : "",
+      ownerId: isSet(object.ownerId) ? globalThis.String(object.ownerId) : "",
+      rateDenom: isSet(object.rateDenom) ? globalThis.String(object.rateDenom) : "",
+    };
+  },
+
+  toJSON(message: ProviderRecovery): unknown {
+    const obj: any = {};
+    if (message.providerId !== "") {
+      obj.providerId = message.providerId;
+    }
+    if (message.ownerId !== "") {
+      obj.ownerId = message.ownerId;
+    }
+    if (message.rateDenom !== "") {
+      obj.rateDenom = message.rateDenom;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<ProviderRecovery>, I>>(base?: I): ProviderRecovery {
+    return ProviderRecovery.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<ProviderRecovery>, I>>(object: I): ProviderRecovery {
+    const message = createBaseProviderRecovery();
+    message.providerId = object.providerId ?? "";
+    message.ownerId = object.ownerId ?? "";
+    message.rateDenom = object.rateDenom ?? "";
     return message;
   },
 };

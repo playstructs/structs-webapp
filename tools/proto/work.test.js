@@ -10,7 +10,7 @@ import {TASK_STATUS} from '../../src/js/constants/TaskStatus';
 import {TASK_TYPES} from '../../src/js/constants/TaskTypes';
 import {EVENTS} from '../../src/js/constants/Events';
 
-// Fixed consensus vectors from structsd v0.22.0 (96cea3a), work_difficulty_test.go.
+// Fixed consensus vectors from structsd v0.24.0 (0cc3a0b9), work_difficulty_test.go.
 const vectors = [[0,25,64],[1,25,64],[5,0,64],[5,1,64],[2,25,51],[5,25,33],
   [12,25,16],[24,25,2],[25,25,1],[26,25,1],[100000,25,1],[3,27,43],
   [5,125,43],[25,125,22],[3,2187,55],[243,2187,19],[25,15625,43],[625,15625,22],
@@ -22,13 +22,13 @@ assert.equal(integerWorkDifficulty('18446744073709551615','18446744073709551615'
 for (const invalid of [null,undefined,-1,1.5,Number.MAX_SAFE_INTEGER+1,'01','1e3','-1','18446744073709551616']) {
   assert.throws(()=>workUint64(invalid));
 }
-assert.equal(workDifficultyAtHeight('3352997','27','3353000'),43);
+assert.equal(workDifficultyAtHeight('4795997','27','4796000'),43);
 assert.equal(workDifficultyAtHeight('1','18446744073709551615','18446744073709551615'),2);
-assert.equal(workDifficultyAtHeight('3353001','25','3353000'),64);
+assert.equal(workDifficultyAtHeight('4796001','25','4796000'),64);
 
 const factory = new TaskStateFactory();
-function task(range='25', height='3353001') {
-  const state = factory.initStructTask('5-1',TASK_TYPES.BUILD,'3353000',range);
+function task(range='25', height='4796001') {
+  const state = factory.initStructTask('5-1',TASK_TYPES.BUILD,'4796000',range);
   state.nonce_start=0;state.nonce_current=0;
   state.setBlockCheckpoint(height);
   return state;
@@ -36,7 +36,7 @@ function task(range='25', height='3353001') {
 const state = task();
 state.block_checkpoint_time = new Date(0);
 assert.equal(state.getCurrentDifficulty(),64,'elapsed wall time cannot advance proof eligibility');
-state.setBlockCheckpoint('3353025');
+state.setBlockCheckpoint('4796025');
 let nonce=0, hash;
 do {hash=sha256(state.getMessage(++nonce));} while(!hash.startsWith('0') && nonce<10000);
 assert.ok(hash.startsWith('0'));
@@ -48,8 +48,8 @@ assert.equal(state.checkResultHashDifficulty(),false,'proof must match its exact
 state.result_nonce=String(nonce);
 state.result_hash='0'.repeat(64);
 assert.equal(state.checkResultHashDifficulty(),false,'an invented zero hash is not a proof');
-state.setBlockCheckpoint('3353001');
-assert.equal(state.block_checkpoint,'3353025','late blocks cannot move observation backwards');
+state.setBlockCheckpoint('4796001');
+assert.equal(state.block_checkpoint,'4796025','late blocks cannot move observation backwards');
 
 // Run the actual production worker bundle with a deterministic message queue. A batch
 // returns control to this host before the next message; an infinite loop fails.
@@ -78,11 +78,11 @@ function workerHarness() {
   h.send('start',s,1);h.step();
   assert.equal(h.messages.at(-1).state.status,TASK_STATUS.WAITING);
   assert.equal(h.timers.size,0,'waiting requires observed height, not a wall-clock timer');
-  s.setBlockCheckpoint('3353025');h.send('update',s,2);h.step();
+  s.setBlockCheckpoint('4796025');h.send('update',s,2);h.step();
   const result=factory.make(h.messages.at(-1).state);
   assert.equal(result.status,TASK_STATUS.COMPLETED);
   assert.equal(result.checkResultHashDifficulty(),true);
-  assert.equal(result.block_start,'3353000');
+  assert.equal(result.block_start,'4796000');
   const count=h.messages.length;
   h.send('update',s,1);h.send('update',s,3,'old-worker');
   assert.equal(h.messages.length,count,'obsolete protocol/revision is refused');
@@ -98,7 +98,7 @@ function workerHarness() {
   const h=workerHarness(), s=task('1953125');s.status=TASK_STATUS.RUNNING;
   h.send('start',s,1);h.step();
   assert.equal(h.timers.size,1,'forced high-difficulty hashing yields for control messages');
-  s.setBlockCheckpoint('3353002');h.send('update',s,2);
+  s.setBlockCheckpoint('4796002');h.send('update',s,2);
   assert.equal(h.messages.at(-1).state.iterations,TASK.HASH_BATCH_SIZE);
   assert.equal(h.messages.at(-1).state.nonce_current,TASK.HASH_BATCH_SIZE);
   assert.equal(h.messages.at(-1).revision,2);
@@ -108,12 +108,12 @@ function workerHarness() {
   assert.ok(result.nonce_current>TASK.HASH_BATCH_SIZE,'range update continues existing nonce search');
 }
 {
-  const h=workerHarness(), s=task('27','3352999');
-  s.block_start='3352997';s.prefix='5-1BUILD3352997NONCE';s.status=TASK_STATUS.STARTING;
-  h.send('start',s,1);h.step();s.setBlockCheckpoint('3353000');h.send('update',s,2);h.step();
+  const h=workerHarness(), s=task('27','4795999');
+  s.block_start='4795997';s.prefix='5-1BUILD4795997NONCE';s.status=TASK_STATUS.STARTING;
+  h.send('start',s,1);h.step();s.setBlockCheckpoint('4796000');h.send('update',s,2);h.step();
   const current=factory.make(h.messages.at(-1).state);
   assert.equal(current.getCurrentDifficulty(),43);
-  assert.equal(current.block_start,'3352997','crossing H preserves the original work anchor');
+  assert.equal(current.block_start,'4795997','a new block preserves the original work anchor');
 }
 
 // Host-side worker generations/revisions keep a late worker from completing a replacement.
@@ -127,35 +127,35 @@ globalThis.Worker=class {
 };
 let received=0;
 window.addEventListener(EVENTS.TASK_WORKER_CHANGED,()=>received++);
-const taskProcess = new TaskProcess(task('25','3353025'));
+const taskProcess = new TaskProcess(task('25','4796025'));
 taskProcess.start();const first=workers.at(-1), firstRequest=first.messages.at(-1);
 assert.match(String(first.url),/workers\/TaskWorker.*\.js$/);
 const reply=(worker,request,state=request.state)=>worker.onmessage({data:{version:TASK.WORKER_VERSION,revision:request.revision,state}});
-taskProcess.setBlockCheckpoint('3353026');
+taskProcess.setBlockCheckpoint('4796026');
 reply(first,firstRequest);assert.equal(received,0);
 reply(first,first.messages.at(-1));assert.equal(received,1);
 taskProcess.state.nonce_current=456;
-const changed=task('125','3353026');taskProcess.replaceState(changed);
+const changed=task('125','4796026');taskProcess.replaceState(changed);
 assert.equal(taskProcess.state.nonce_current,456);
-assert.equal(taskProcess.state.block_start,'3353000');
+assert.equal(taskProcess.state.block_start,'4796000');
 assert.equal(first.terminated,undefined,'same-work range change updates the worker in place');
-changed.rules_height='3353026';taskProcess.replaceState(changed);
-const delayed=task('1953125','3353026');delayed.rules_height='3353000';
+changed.rules_height='4796026';taskProcess.replaceState(changed);
+const delayed=task('1953125','4796026');delayed.rules_height='4796000';
 taskProcess.replaceState(delayed);
 assert.equal(taskProcess.state.difficulty_target,'125','older snapshot cannot replace a newer rule');
 delayed.rules_height=null;taskProcess.replaceState(delayed);
 assert.equal(taskProcess.state.difficulty_target,'125','unversioned hint cannot replace a versioned rule');
-const oldAnchor=factory.initStructTask('5-1',TASK_TYPES.BUILD,'3352999','25');oldAnchor.setBlockCheckpoint('3353026');
+const oldAnchor=factory.initStructTask('5-1',TASK_TYPES.BUILD,'4795999','25');oldAnchor.setBlockCheckpoint('4796026');
 taskProcess.replaceState(oldAnchor);
-assert.equal(taskProcess.state.block_start,'3353000','late work response cannot restore an older anchor');
+assert.equal(taskProcess.state.block_start,'4796000','late work response cannot restore an older anchor');
 taskProcess.pause(300,0);reply(first,first.messages.at(-1));assert.equal(received,1);
 taskProcess.start();const second=workers.at(-1);
 reply(first,first.messages.at(-1));assert.equal(received,1);
 reply(second,second.messages.at(-1));assert.equal(received,2);
-const moved=factory.initStructTask('5-1',TASK_TYPES.BUILD,'3353020','25');moved.setBlockCheckpoint('3353026');
+const moved=factory.initStructTask('5-1',TASK_TYPES.BUILD,'4796020','25');moved.setBlockCheckpoint('4796026');
 taskProcess.state.status=TASK_STATUS.WAITING;taskProcess.replaceState(moved);
 assert.equal(second.terminated,true,'changed anchor replaces even a waiting worker');
-assert.equal(taskProcess.state.block_start,'3353020');
+assert.equal(taskProcess.state.block_start,'4796020');
 const incompatible=workers.at(-1);
 incompatible.onmessage({data:[taskProcess.state]});
 assert.equal(incompatible.terminated,true,'old cached worker fails closed');
@@ -179,10 +179,10 @@ console.log('Work consensus vectors, actual worker control loop, proof validatio
 
 async function workAPI() {
   const {GuildAPI}=require('../../src/js/api/GuildAPI');
-  const api=new GuildAPI(), meta={height:'3353000',indexed_height:'3353000',observed_tip:'3353000',
-    chain_id:'structstestnet-111',activation_height:'3353000',protocol:'v0.22.0',observed_protocol:'v0.22.0',
-    api_contract:'structs-api-v022-1',cache_epoch:'structs-api-v022-1:v0.22.0',inventory_authority:'current-claims-v1',
-    data_ready:true,transaction_ready:true,required_models:['work'],models:{work:{height:'3353000',ready:true}}};
+  const api=new GuildAPI(), meta={height:'4796000',indexed_height:'4796000',observed_tip:'4796000',
+    chain_id:'structstestnet-111',activation_height:'4796000',protocol:'v0.24.0',observed_protocol:'v0.24.0',
+    api_contract:'structs-api-v024-1',cache_epoch:'structs-api-v024-1:v0.24.0',inventory_authority:'current-claims-v1',
+    data_ready:true,transaction_ready:true,required_models:['work'],models:{work:{height:'4796000',ready:true}}};
   let rows=[];
   api.ajax={get:async()=>({success:true,errors:[],data:rows,meta})};
   const empty=await api.getWorkByPlayerId('1-1');

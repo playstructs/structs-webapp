@@ -27,7 +27,7 @@ class LedgerManagerTest extends ApiManagerTestCase
     {
         return [
             'chain_id' => 'structstestnet-111',
-            'block_height' => '3353000',
+            'block_height' => '4796000',
             'tx_index' => '7',
             'block_time' => '2026-10-29T22:38:04.286225999Z',
             'address' => self::SOURCE,
@@ -42,7 +42,7 @@ class LedgerManagerTest extends ApiManagerTestCase
         $invalid = [
             ['block_height' => '0'],
             ['block_height' => '9223372036854775808'],
-            ['block_height' => 3353000],
+            ['block_height' => 4796000],
             ['tx_index' => '-1'],
             ['tx_index' => '2147483648'],
             ['tx_index' => ['7']],
@@ -121,7 +121,7 @@ class LedgerManagerTest extends ApiManagerTestCase
                 (:source,:player,'approved'),(:guild,:player,'approved'),('ledger-pending',:player,'pending')",
                 ['source' => self::SOURCE, 'guild' => self::GUILD, 'player' => self::PLAYER]
             );
-            $this->boundary($db, 3353000);
+            $this->boundary($db, 4796000);
 
             // Inserts one ledger row at the fixture time and returns its id.
             $insert = function (
@@ -135,7 +135,7 @@ class LedgerManagerTest extends ApiManagerTestCase
             ) use ($db): string {
                 return (string) $db->fetchOne(
                     "INSERT INTO structs.ledger(time,address,counterparty,amount_p,block_height,action,direction,denom,chain_id,tx_index,msg_index,event_index)
-                    VALUES(:time,:address,:counterparty,:amount,3353000,:action,:direction,:denom,'structstestnet-111',:tx,-1,:event)
+                    VALUES(:time,:address,:counterparty,:amount,4796000,:action,:direction,:denom,'structstestnet-111',:tx,-1,:event)
                     RETURNING id",
                     [
                         'time' => self::TIME,
@@ -184,7 +184,7 @@ class LedgerManagerTest extends ApiManagerTestCase
             $this->assertContains('minted', array_column($allDenoms['data'], 'action'));
             $this->assertContains('0', array_column($allDenoms['data'], 'amount_p'));
             $this->assertSame('structstestnet-111', $allDenoms['data'][0]['chain_id']);
-            $this->assertSame('3353000', $allDenoms['data'][0]['block_height']);
+            $this->assertSame('4796000', $allDenoms['data'][0]['block_height']);
             $this->assertSame(1, $allDenoms['data'][0]['event_index']);
 
             // Transaction history is limited to Alpha transfers.
@@ -195,7 +195,7 @@ class LedgerManagerTest extends ApiManagerTestCase
                 (string) $this->body($manager->countTransactions(self::PLAYER))['data']['count']
             );
             $this->assertSame('9007199254740993', $body['data'][0]['amount_p']);
-            $this->assertSame('3353000', $body['data'][0]['block_height']);
+            $this->assertSame('4796000', $body['data'][0]['block_height']);
             $this->assertTrue($body['meta']['data_ready']);
             $detail = $this->body($manager->getTransaction($sent))['data'];
             $this->assertSame('1-990985', $detail['counterparty_player_id']);
@@ -220,7 +220,7 @@ class LedgerManagerTest extends ApiManagerTestCase
             );
             foreach ([
                 ['tx_index' => '8'],
-                ['block_height' => '3352999'],
+                ['block_height' => '4795999'],
                 ['amount_p' => '9007199254740992'],
                 ['counterparty' => self::EXTERNAL],
                 ['address' => self::GUILD],
@@ -283,7 +283,7 @@ class LedgerManagerTest extends ApiManagerTestCase
             );
             $empty = $this->body($manager->getTransactions(self::PLAYER, 3));
             $this->assertSame([], $empty['data']);
-            $this->assertSame('3353000', $empty['meta']['height']);
+            $this->assertSame('4796000', $empty['meta']['height']);
 
             // The transfer-source query must touch a single Timescale chunk.
             $plan = json_decode(
@@ -317,12 +317,11 @@ class LedgerManagerTest extends ApiManagerTestCase
 
             // An indexer behind the source block reports not_indexed.
             $db->executeStatement('RESET ROLE');
-            $this->boundary($db, 3352999);
+            $this->boundary($db, 4795999);
             $db->executeStatement('SET LOCAL ROLE structs_webapp');
             $lagging = $this->body($manager->getTransferSource(self::PLAYER, $specific));
             $this->assertSame('not_indexed', $lagging['meta']['transfer_source']['reason']);
             $this->assertNull($lagging['data']);
-            $this->assertSame('v0.21.0', $lagging['meta']['protocol']);
 
             // Without inventory refresh state the source cannot be judged.
             $db->executeStatement('RESET ROLE');

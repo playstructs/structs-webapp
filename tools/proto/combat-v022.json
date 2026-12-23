@@ -1,5 +1,5 @@
 {
-  "release": "96cea3a322c406b46ca1feb880dc4497ebd9353f",
+  "release": "0cc3a0b9ec0974dcfd668ab862f9ab562ec0575d",
   "source": "x/structs/keeper/attack_event_health_test.go",
   "fixtures": [
     {

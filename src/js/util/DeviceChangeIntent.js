@@ -1,6 +1,6 @@
-import {CHAIN} from "../constants/ChainConstants";
 import {PERMISSIONS} from "../constants/Permissions";
-import {protocolAtHeight, exactQueryHeight} from "./ChainProtocol";
+import {CHAIN} from "../constants/ChainConstants";
+import {exactQueryHeight} from "./ChainProtocol";
 import {transferAddress} from "./TransferIntent";
 import {isObjectId, uint64} from "./ExactInteger";
 
@@ -57,16 +57,15 @@ export function deviceChangeContext(value) {
   ) {
     throw new Error('Invalid device context');
   }
-  const height = exactQueryHeight(value.source_height);
-  const protocol = protocolAtHeight(value.chain_id, height);
-  if (typeof value.source_height !== 'string' || value.protocol !== protocol) {
+  exactQueryHeight(value.source_height);
+  if (
+    typeof value.source_height !== 'string'
+    || value.chain_id !== CHAIN.ID
+    || value.protocol !== CHAIN.PROTOCOL
+  ) {
     throw new Error('Invalid device context protocol');
   }
-  if (protocol === CHAIN.PROTOCOL) {
-    uint64(value.proof_nonce);
-  } else if (value.proof_nonce !== null) {
-    throw new Error('Legacy device context has no nonce');
-  }
+  uint64(value.proof_nonce);
   return Object.freeze({...value});
 }
 

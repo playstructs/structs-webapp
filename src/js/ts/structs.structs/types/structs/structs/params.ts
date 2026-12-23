@@ -6,6 +6,7 @@
 
 /* eslint-disable */
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
+import { ProductionRules } from "./production";
 
 export const protobufPackage = "structs.structs";
 
@@ -16,6 +17,7 @@ export interface Params {
   reactorStakeCapMinValidators: string;
   diversityMaxBonusBps: string;
   diversityTargetExtraReactors: string;
+  production: ProductionRules | undefined;
 }
 
 function createBaseParams(): Params {
@@ -26,6 +28,7 @@ function createBaseParams(): Params {
     reactorStakeCapMinValidators: "0",
     diversityMaxBonusBps: "0",
     diversityTargetExtraReactors: "0",
+    production: undefined,
   };
 }
 
@@ -48,6 +51,9 @@ export const Params: MessageFns<Params> = {
     }
     if (message.diversityTargetExtraReactors !== "0") {
       writer.uint32(48).uint64(message.diversityTargetExtraReactors);
+    }
+    if (message.production !== undefined) {
+      ProductionRules.encode(message.production, writer.uint32(58).fork()).join();
     }
     return writer;
   },
@@ -107,6 +113,14 @@ export const Params: MessageFns<Params> = {
           message.diversityTargetExtraReactors = reader.uint64().toString();
           continue;
         }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.production = ProductionRules.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -132,6 +146,7 @@ export const Params: MessageFns<Params> = {
       diversityTargetExtraReactors: isSet(object.diversityTargetExtraReactors)
         ? globalThis.String(object.diversityTargetExtraReactors)
         : "0",
+      production: isSet(object.production) ? ProductionRules.fromJSON(object.production) : undefined,
     };
   },
 
@@ -155,6 +170,9 @@ export const Params: MessageFns<Params> = {
     if (message.diversityTargetExtraReactors !== "0") {
       obj.diversityTargetExtraReactors = message.diversityTargetExtraReactors;
     }
+    if (message.production !== undefined) {
+      obj.production = ProductionRules.toJSON(message.production);
+    }
     return obj;
   },
 
@@ -169,6 +187,9 @@ export const Params: MessageFns<Params> = {
     message.reactorStakeCapMinValidators = object.reactorStakeCapMinValidators ?? "0";
     message.diversityMaxBonusBps = object.diversityMaxBonusBps ?? "0";
     message.diversityTargetExtraReactors = object.diversityTargetExtraReactors ?? "0";
+    message.production = (object.production !== undefined && object.production !== null)
+      ? ProductionRules.fromPartial(object.production)
+      : undefined;
     return message;
   },
 };

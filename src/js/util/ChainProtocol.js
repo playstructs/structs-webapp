@@ -14,12 +14,17 @@ export function exactQueryHeight(value) {
   return value;
 }
 
-export function protocolAtHeight(chainId, height) {
-  if (chainId !== CHAIN.ID) throw new Error('Unsupported chain');
-  return BigInt(exactQueryHeight(height)) >= BigInt(CHAIN.UPGRADE_HEIGHT) ? CHAIN.PROTOCOL : CHAIN.LEGACY_PROTOCOL;
+/** Whether response metadata comes from the chain and API release this client supports. */
+export function isSupportedSnapshot(meta) {
+  return meta.chain_id === CHAIN.ID
+    && meta.protocol === CHAIN.PROTOCOL
+    && meta.api_contract === CHAIN.API_CONTRACT
+    && meta.cache_epoch === `${CHAIN.API_CONTRACT}:${CHAIN.PROTOCOL}`
+    && meta.activation_height === CHAIN.UPGRADE_HEIGHT
+    && meta.inventory_authority === 'current-claims-v1';
 }
 
-/** A delayed block notification cannot make a newer verified snapshot legacy. */
+/** A delayed block notification cannot make a newer verified snapshot look older. */
 export function maxQueryHeight(height, other = height) {
   const first = exactQueryHeight(height);
   const second = exactQueryHeight(other);
@@ -42,17 +47,12 @@ export function validateReadSnapshot(meta, observed, requiredModels = []) {
 
 function validateIndexedSnapshot(meta, observed, requiredModels, signing) {
   const observedHeight = exactQueryHeight(observed?.height);
-  const protocol = protocolAtHeight(observed?.chainId, observedHeight);
   const indexed = exactQueryHeight(meta?.indexed_height);
   const height = exactQueryHeight(meta?.height);
   const tip = exactQueryHeight(meta?.observed_tip);
-  if (meta.chain_id !== observed.chainId || meta.activation_height !== CHAIN.UPGRADE_HEIGHT
-      || meta.api_contract !== CHAIN.API_CONTRACT || meta.cache_epoch !== `${CHAIN.API_CONTRACT}:${protocol}`
-      || meta.protocol !== protocol || meta.observed_protocol !== protocol
+  if (observed.chainId !== CHAIN.ID || !isSupportedSnapshot(meta) || meta.observed_protocol !== CHAIN.PROTOCOL
       || meta.data_ready !== true || (signing && meta.transaction_ready !== true) || height !== indexed
-      || BigInt(indexed) > BigInt(observedHeight) || BigInt(tip) < BigInt(indexed)
-      || protocolAtHeight(meta.chain_id, tip) !== protocol
-      || (protocol === CHAIN.PROTOCOL && meta.inventory_authority !== 'current-claims-v1')) {
+      || BigInt(indexed) > BigInt(observedHeight) || BigInt(tip) < BigInt(indexed)) {
     throw new Error('Indexed data and signing protocol are not ready');
   }
   if (!Array.isArray(requiredModels) || !Array.isArray(meta.required_models)) {
@@ -65,9 +65,7 @@ function validateIndexedSnapshot(meta, observed, requiredModels, signing) {
     }
   }
   return Object.freeze({
-    chainId: observed.chainId, protocol, indexedHeight: indexed, observedHeight,
-    timeoutHeight: protocol === CHAIN.LEGACY_PROTOCOL
-      ? (BigInt(CHAIN.UPGRADE_HEIGHT) - 1n).toString()
-      : (BigInt(observedHeight) + TRANSACTION_VALIDITY_BLOCKS).toString(),
+    chainId: observed.chainId, protocol: CHAIN.PROTOCOL, indexedHeight: indexed, observedHeight,
+    timeoutHeight: (BigInt(observedHeight) + TRANSACTION_VALIDITY_BLOCKS).toString(),
   });
 }

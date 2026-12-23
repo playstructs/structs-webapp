@@ -4,7 +4,7 @@ import {CHAIN} from "../constants/ChainConstants";
 import {TX_STATUS} from "../models/SigningTransaction";
 import {registrationIntent} from "./RegistrationIntent";
 import {registrationProofContext} from "./RegistrationProof";
-import {exactQueryHeight, protocolAtHeight, validateSigningSnapshot} from "./ChainProtocol";
+import {exactQueryHeight, validateSigningSnapshot} from "./ChainProtocol";
 import {submissionBytes} from "./SignedSubmission";
 import {RegistrationRefreshListener} from "../grass_listeners/RegistrationRefreshListener";
 import {uint64} from "./ExactInteger";
@@ -30,12 +30,8 @@ export function registrationCommit(tx) {
     throw new Error('Registration needs matching committed evidence');
   }
   const height = exactQueryHeight(response.height);
-  if (
-    protocolAtHeight(response.chainId, height) !== intent.proof.protocol
-    || submission.protocol !== intent.proof.protocol
-    || BigInt(height) < BigInt(intent.proof.source_height)
-  ) {
-    throw new Error('Registration inclusion changed protocol');
+  if (BigInt(height) < BigInt(intent.proof.source_height)) {
+    throw new Error('Registration inclusion predates its consent');
   }
   const body = TxBody.decode(TxRaw.decode(submissionBytes(submission)).bodyBytes);
   if (body.messages.length !== 1 || body.messages[0].typeUrl !== '/structs.structs.MsgAddressRegister') {
@@ -73,7 +69,7 @@ export function registrationAssociation(response, expected) {
       chain.player_id !== expected.playerId
       || chain.address !== expected.address
       || chain.registered_player_id !== expected.playerId
-      || chain.protocol !== protocolAtHeight(chain.chain_id, chain.source_height)
+      || chain.protocol !== CHAIN.PROTOCOL
       || BigInt(response.meta.height) < BigInt(minimum)
       || indexed?.address !== expected.address
       || indexed.player_id !== expected.playerId
@@ -82,13 +78,7 @@ export function registrationAssociation(response, expected) {
     ) {
       return false;
     }
-    if (
-      expected.proof.protocol === CHAIN.PROTOCOL
-      && uint64(chain.proof_nonce) <= uint64(expected.proof.proof_nonce)
-    ) {
-      return false;
-    }
-    return true;
+    return uint64(chain.proof_nonce) > uint64(proof.proof_nonce);
   } catch {
     return false;
   }
@@ -146,10 +136,8 @@ function consentWasConsumed(response, expected) {
       return false;
     }
     // An absent code alone cannot disprove an in-flight transaction. A consumed
-    // native nonce (or an unassociated legacy proof past H) can.
-    return proof.protocol === CHAIN.LEGACY_PROTOCOL
-      ? chain.protocol === CHAIN.PROTOCOL
-      : uint64(chain.proof_nonce) > uint64(proof.proof_nonce);
+    // native nonce can.
+    return uint64(chain.proof_nonce) > uint64(proof.proof_nonce);
   } catch {
     return false;
   }

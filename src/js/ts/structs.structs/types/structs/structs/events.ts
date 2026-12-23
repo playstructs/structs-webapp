@@ -12,6 +12,7 @@ import { AddressActivity, AddressAssociation } from "./address";
 import { Agreement } from "./agreement";
 import { Allocation } from "./allocation";
 import { Fleet } from "./fleet";
+import { FleetDepot, FleetDepotListing, FleetDepotPayment, FleetDepotStock } from "./fleet_depot";
 import { GridRecord } from "./grid";
 import { Guild, GuildMembershipApplication } from "./guild";
 import { Infusion } from "./infusion";
@@ -47,12 +48,14 @@ import {
 import { GuildRankPermissionRecord, PermissionRecord } from "./permission";
 import { Planet, PlanetAttributeRecord } from "./planet";
 import { Player } from "./player";
+import { ProductionClock, ProductionResult, ProductionSnapshot } from "./production";
 import { Provider } from "./provider";
 import { Reactor } from "./reactor";
 import { OwnerReactorDiversity } from "./reactor_diversity";
 import { Struct, StructAttributeRecord, StructDefender, StructType } from "./struct";
 import { Substation } from "./substation";
 import { VaultVestingAccount } from "./vault_vesting";
+import { WorkView } from "./work";
 
 export const protobufPackage = "structs.structs";
 
@@ -121,6 +124,13 @@ export interface EventPlayer {
 
 export interface EventProvider {
   provider: Provider | undefined;
+}
+
+export interface EventProviderLedger {
+  providerId: string;
+  collateralReserve: string;
+  pendingEarnings: string;
+  reserveSetAside: boolean;
 }
 
 export interface EventReactor {
@@ -404,6 +414,7 @@ export interface EventStructDefenderClear {
 
 export interface EventStructDefenderClearDetail {
   defendingStructId: string;
+  protectedStructId: string;
 }
 
 export interface EventAttack {
@@ -518,12 +529,184 @@ export interface EventHashSuccessDetail {
   difficulty: string;
   objectId: string;
   planetId: string;
+  proofVersion: number;
+  requiredBits: number;
+  work: string;
+  limit: string;
+}
+
+export interface EventWork {
+  action: string;
+  job: WorkView | undefined;
 }
 
 export interface EventReactorStakeCap {
   active: boolean;
   capBps: string;
   minValidators: string;
+}
+
+export interface EventProduction {
+  production: ProductionResult | undefined;
+}
+
+export interface EventProductionOwner {
+  snapshot: ProductionSnapshot | undefined;
+}
+
+export interface EventProductionDay {
+  clock: ProductionClock | undefined;
+}
+
+export interface EventProductionRepair {
+  playerId: string;
+  structId: string;
+  kind: number;
+  reason: string;
+}
+
+export interface EventSweepIncomplete {
+  operation: string;
+  source: string;
+  destination: string;
+  providerId: string;
+}
+
+export interface EventFleetDepot {
+  depot: FleetDepot | undefined;
+  guildId: string;
+  denom: string;
+}
+
+export interface EventFleetDepotShipIn {
+  eventFleetDepotShipInDetail: EventFleetDepotShipInDetail | undefined;
+}
+
+export interface EventFleetDepotShipInDetail {
+  playerId: string;
+  callerAddress: string;
+  depotId: string;
+  guildId: string;
+  structId: string;
+  typeId: string;
+  fleetId: string;
+  planetId: string;
+  operatingAmbit: ambit;
+  slot: string;
+  quantity: string;
+  stock: FleetDepotStock | undefined;
+  payment: FleetDepotPayment | undefined;
+  initialStatus: string;
+}
+
+export interface EventFleetDepotShipOut {
+  eventFleetDepotShipOutDetail: EventFleetDepotShipOutDetail | undefined;
+}
+
+export interface EventFleetDepotShipOutDetail {
+  playerId: string;
+  callerAddress: string;
+  depotId: string;
+  guildId: string;
+  structId: string;
+  typeId: string;
+  fleetId: string;
+  planetId: string;
+  operatingAmbit: ambit;
+  slot: string;
+  quantity: string;
+  stock: FleetDepotStock | undefined;
+  payment: FleetDepotPayment | undefined;
+  statusBefore: string;
+  terminalStatus: string;
+}
+
+export interface EventFleetDepotImport {
+  eventFleetDepotImportDetail: EventFleetDepotImportDetail | undefined;
+}
+
+export interface EventFleetDepotImportDetail {
+  playerId: string;
+  callerAddress: string;
+  typeId: string;
+  quantity: string;
+  source: FleetDepotStock | undefined;
+  receiver: FleetDepotStock | undefined;
+  payment: FleetDepotPayment | undefined;
+}
+
+export interface EventFleetDepotSabotage {
+  eventFleetDepotSabotageDetail: EventFleetDepotSabotageDetail | undefined;
+}
+
+export interface EventFleetDepotSabotageDetail {
+  playerId: string;
+  callerAddress: string;
+  typeId: string;
+  quantity: string;
+  stock: FleetDepotStock | undefined;
+  supply: string;
+  shortageBefore: string;
+  shortageAfter: string;
+}
+
+export interface EventFleetDepotListing {
+  eventFleetDepotListingDetail: EventFleetDepotListingDetail | undefined;
+}
+
+export interface EventFleetDepotListingDetail {
+  playerId: string;
+  callerAddress: string;
+  depotId: string;
+  guildId: string;
+  denom: string;
+  listing: FleetDepotListing | undefined;
+}
+
+export interface EventFleetDepotConnection {
+  eventFleetDepotConnectionDetail: EventFleetDepotConnectionDetail | undefined;
+}
+
+export interface EventFleetDepotConnectionDetail {
+  playerId: string;
+  callerAddress: string;
+  depotId: string;
+  guildId: string;
+  reason: string;
+  oldSubstationId: string;
+  newSubstationId: string;
+  supplyBefore: string;
+  supplyAfter: string;
+}
+
+export interface EventFleetDepotTreasury {
+  eventFleetDepotTreasuryDetail: EventFleetDepotTreasuryDetail | undefined;
+}
+
+export interface EventFleetDepotTreasuryDetail {
+  playerId: string;
+  callerAddress: string;
+  depotId: string;
+  guildId: string;
+  direction: string;
+  payerAddress: string;
+  payeeAddress: string;
+  amount: string;
+}
+
+export interface EventStructDestroyed {
+  eventStructDestroyedDetail: EventStructDestroyedDetail | undefined;
+}
+
+export interface EventStructDestroyedDetail {
+  structId: string;
+  ownerId: string;
+  typeId: string;
+  locationType: objectType;
+  locationId: string;
+  operatingAmbit: ambit;
+  slot: string;
+  cause: string;
 }
 
 function createBaseEventOwnerReactorDiversity(): EventOwnerReactorDiversity {
@@ -1545,6 +1728,114 @@ export const EventProvider: MessageFns<EventProvider> = {
     message.provider = (object.provider !== undefined && object.provider !== null)
       ? Provider.fromPartial(object.provider)
       : undefined;
+    return message;
+  },
+};
+
+function createBaseEventProviderLedger(): EventProviderLedger {
+  return { providerId: "", collateralReserve: "", pendingEarnings: "", reserveSetAside: false };
+}
+
+export const EventProviderLedger: MessageFns<EventProviderLedger> = {
+  encode(message: EventProviderLedger, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.providerId !== "") {
+      writer.uint32(10).string(message.providerId);
+    }
+    if (message.collateralReserve !== "") {
+      writer.uint32(18).string(message.collateralReserve);
+    }
+    if (message.pendingEarnings !== "") {
+      writer.uint32(26).string(message.pendingEarnings);
+    }
+    if (message.reserveSetAside !== false) {
+      writer.uint32(32).bool(message.reserveSetAside);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventProviderLedger {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventProviderLedger();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.providerId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.collateralReserve = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.pendingEarnings = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.reserveSetAside = reader.bool();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventProviderLedger {
+    return {
+      providerId: isSet(object.providerId) ? globalThis.String(object.providerId) : "",
+      collateralReserve: isSet(object.collateralReserve) ? globalThis.String(object.collateralReserve) : "",
+      pendingEarnings: isSet(object.pendingEarnings) ? globalThis.String(object.pendingEarnings) : "",
+      reserveSetAside: isSet(object.reserveSetAside) ? globalThis.Boolean(object.reserveSetAside) : false,
+    };
+  },
+
+  toJSON(message: EventProviderLedger): unknown {
+    const obj: any = {};
+    if (message.providerId !== "") {
+      obj.providerId = message.providerId;
+    }
+    if (message.collateralReserve !== "") {
+      obj.collateralReserve = message.collateralReserve;
+    }
+    if (message.pendingEarnings !== "") {
+      obj.pendingEarnings = message.pendingEarnings;
+    }
+    if (message.reserveSetAside !== false) {
+      obj.reserveSetAside = message.reserveSetAside;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventProviderLedger>, I>>(base?: I): EventProviderLedger {
+    return EventProviderLedger.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventProviderLedger>, I>>(object: I): EventProviderLedger {
+    const message = createBaseEventProviderLedger();
+    message.providerId = object.providerId ?? "";
+    message.collateralReserve = object.collateralReserve ?? "";
+    message.pendingEarnings = object.pendingEarnings ?? "";
+    message.reserveSetAside = object.reserveSetAside ?? false;
     return message;
   },
 };
@@ -5971,13 +6262,16 @@ export const EventStructDefenderClear: MessageFns<EventStructDefenderClear> = {
 };
 
 function createBaseEventStructDefenderClearDetail(): EventStructDefenderClearDetail {
-  return { defendingStructId: "" };
+  return { defendingStructId: "", protectedStructId: "" };
 }
 
 export const EventStructDefenderClearDetail: MessageFns<EventStructDefenderClearDetail> = {
   encode(message: EventStructDefenderClearDetail, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.defendingStructId !== "") {
       writer.uint32(10).string(message.defendingStructId);
+    }
+    if (message.protectedStructId !== "") {
+      writer.uint32(18).string(message.protectedStructId);
     }
     return writer;
   },
@@ -5997,6 +6291,14 @@ export const EventStructDefenderClearDetail: MessageFns<EventStructDefenderClear
           message.defendingStructId = reader.string();
           continue;
         }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.protectedStructId = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -6007,13 +6309,19 @@ export const EventStructDefenderClearDetail: MessageFns<EventStructDefenderClear
   },
 
   fromJSON(object: any): EventStructDefenderClearDetail {
-    return { defendingStructId: isSet(object.defendingStructId) ? globalThis.String(object.defendingStructId) : "" };
+    return {
+      defendingStructId: isSet(object.defendingStructId) ? globalThis.String(object.defendingStructId) : "",
+      protectedStructId: isSet(object.protectedStructId) ? globalThis.String(object.protectedStructId) : "",
+    };
   },
 
   toJSON(message: EventStructDefenderClearDetail): unknown {
     const obj: any = {};
     if (message.defendingStructId !== "") {
       obj.defendingStructId = message.defendingStructId;
+    }
+    if (message.protectedStructId !== "") {
+      obj.protectedStructId = message.protectedStructId;
     }
     return obj;
   },
@@ -6026,6 +6334,7 @@ export const EventStructDefenderClearDetail: MessageFns<EventStructDefenderClear
   ): EventStructDefenderClearDetail {
     const message = createBaseEventStructDefenderClearDetail();
     message.defendingStructId = object.defendingStructId ?? "";
+    message.protectedStructId = object.protectedStructId ?? "";
     return message;
   },
 };
@@ -7880,7 +8189,17 @@ export const EventHashSuccess: MessageFns<EventHashSuccess> = {
 };
 
 function createBaseEventHashSuccessDetail(): EventHashSuccessDetail {
-  return { callerAddress: "", category: "", difficulty: "0", objectId: "", planetId: "" };
+  return {
+    callerAddress: "",
+    category: "",
+    difficulty: "0",
+    objectId: "",
+    planetId: "",
+    proofVersion: 0,
+    requiredBits: 0,
+    work: "0",
+    limit: "0",
+  };
 }
 
 export const EventHashSuccessDetail: MessageFns<EventHashSuccessDetail> = {
@@ -7899,6 +8218,18 @@ export const EventHashSuccessDetail: MessageFns<EventHashSuccessDetail> = {
     }
     if (message.planetId !== "") {
       writer.uint32(42).string(message.planetId);
+    }
+    if (message.proofVersion !== 0) {
+      writer.uint32(48).uint32(message.proofVersion);
+    }
+    if (message.requiredBits !== 0) {
+      writer.uint32(56).uint32(message.requiredBits);
+    }
+    if (message.work !== "0") {
+      writer.uint32(64).uint64(message.work);
+    }
+    if (message.limit !== "0") {
+      writer.uint32(72).uint64(message.limit);
     }
     return writer;
   },
@@ -7950,6 +8281,38 @@ export const EventHashSuccessDetail: MessageFns<EventHashSuccessDetail> = {
           message.planetId = reader.string();
           continue;
         }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.proofVersion = reader.uint32();
+          continue;
+        }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.requiredBits = reader.uint32();
+          continue;
+        }
+        case 8: {
+          if (tag !== 64) {
+            break;
+          }
+
+          message.work = reader.uint64().toString();
+          continue;
+        }
+        case 9: {
+          if (tag !== 72) {
+            break;
+          }
+
+          message.limit = reader.uint64().toString();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -7966,6 +8329,10 @@ export const EventHashSuccessDetail: MessageFns<EventHashSuccessDetail> = {
       difficulty: isSet(object.difficulty) ? globalThis.String(object.difficulty) : "0",
       objectId: isSet(object.objectId) ? globalThis.String(object.objectId) : "",
       planetId: isSet(object.planetId) ? globalThis.String(object.planetId) : "",
+      proofVersion: isSet(object.proofVersion) ? globalThis.Number(object.proofVersion) : 0,
+      requiredBits: isSet(object.requiredBits) ? globalThis.Number(object.requiredBits) : 0,
+      work: isSet(object.work) ? globalThis.String(object.work) : "0",
+      limit: isSet(object.limit) ? globalThis.String(object.limit) : "0",
     };
   },
 
@@ -7986,6 +8353,18 @@ export const EventHashSuccessDetail: MessageFns<EventHashSuccessDetail> = {
     if (message.planetId !== "") {
       obj.planetId = message.planetId;
     }
+    if (message.proofVersion !== 0) {
+      obj.proofVersion = Math.round(message.proofVersion);
+    }
+    if (message.requiredBits !== 0) {
+      obj.requiredBits = Math.round(message.requiredBits);
+    }
+    if (message.work !== "0") {
+      obj.work = message.work;
+    }
+    if (message.limit !== "0") {
+      obj.limit = message.limit;
+    }
     return obj;
   },
 
@@ -7999,6 +8378,86 @@ export const EventHashSuccessDetail: MessageFns<EventHashSuccessDetail> = {
     message.difficulty = object.difficulty ?? "0";
     message.objectId = object.objectId ?? "";
     message.planetId = object.planetId ?? "";
+    message.proofVersion = object.proofVersion ?? 0;
+    message.requiredBits = object.requiredBits ?? 0;
+    message.work = object.work ?? "0";
+    message.limit = object.limit ?? "0";
+    return message;
+  },
+};
+
+function createBaseEventWork(): EventWork {
+  return { action: "", job: undefined };
+}
+
+export const EventWork: MessageFns<EventWork> = {
+  encode(message: EventWork, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.action !== "") {
+      writer.uint32(10).string(message.action);
+    }
+    if (message.job !== undefined) {
+      WorkView.encode(message.job, writer.uint32(18).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventWork {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventWork();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.action = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.job = WorkView.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventWork {
+    return {
+      action: isSet(object.action) ? globalThis.String(object.action) : "",
+      job: isSet(object.job) ? WorkView.fromJSON(object.job) : undefined,
+    };
+  },
+
+  toJSON(message: EventWork): unknown {
+    const obj: any = {};
+    if (message.action !== "") {
+      obj.action = message.action;
+    }
+    if (message.job !== undefined) {
+      obj.job = WorkView.toJSON(message.job);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventWork>, I>>(base?: I): EventWork {
+    return EventWork.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventWork>, I>>(object: I): EventWork {
+    const message = createBaseEventWork();
+    message.action = object.action ?? "";
+    message.job = (object.job !== undefined && object.job !== null) ? WorkView.fromPartial(object.job) : undefined;
     return message;
   },
 };
@@ -8091,6 +8550,2670 @@ export const EventReactorStakeCap: MessageFns<EventReactorStakeCap> = {
     message.active = object.active ?? false;
     message.capBps = object.capBps ?? "0";
     message.minValidators = object.minValidators ?? "0";
+    return message;
+  },
+};
+
+function createBaseEventProduction(): EventProduction {
+  return { production: undefined };
+}
+
+export const EventProduction: MessageFns<EventProduction> = {
+  encode(message: EventProduction, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.production !== undefined) {
+      ProductionResult.encode(message.production, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventProduction {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventProduction();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.production = ProductionResult.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventProduction {
+    return { production: isSet(object.production) ? ProductionResult.fromJSON(object.production) : undefined };
+  },
+
+  toJSON(message: EventProduction): unknown {
+    const obj: any = {};
+    if (message.production !== undefined) {
+      obj.production = ProductionResult.toJSON(message.production);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventProduction>, I>>(base?: I): EventProduction {
+    return EventProduction.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventProduction>, I>>(object: I): EventProduction {
+    const message = createBaseEventProduction();
+    message.production = (object.production !== undefined && object.production !== null)
+      ? ProductionResult.fromPartial(object.production)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseEventProductionOwner(): EventProductionOwner {
+  return { snapshot: undefined };
+}
+
+export const EventProductionOwner: MessageFns<EventProductionOwner> = {
+  encode(message: EventProductionOwner, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.snapshot !== undefined) {
+      ProductionSnapshot.encode(message.snapshot, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventProductionOwner {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventProductionOwner();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.snapshot = ProductionSnapshot.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventProductionOwner {
+    return { snapshot: isSet(object.snapshot) ? ProductionSnapshot.fromJSON(object.snapshot) : undefined };
+  },
+
+  toJSON(message: EventProductionOwner): unknown {
+    const obj: any = {};
+    if (message.snapshot !== undefined) {
+      obj.snapshot = ProductionSnapshot.toJSON(message.snapshot);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventProductionOwner>, I>>(base?: I): EventProductionOwner {
+    return EventProductionOwner.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventProductionOwner>, I>>(object: I): EventProductionOwner {
+    const message = createBaseEventProductionOwner();
+    message.snapshot = (object.snapshot !== undefined && object.snapshot !== null)
+      ? ProductionSnapshot.fromPartial(object.snapshot)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseEventProductionDay(): EventProductionDay {
+  return { clock: undefined };
+}
+
+export const EventProductionDay: MessageFns<EventProductionDay> = {
+  encode(message: EventProductionDay, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.clock !== undefined) {
+      ProductionClock.encode(message.clock, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventProductionDay {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventProductionDay();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.clock = ProductionClock.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventProductionDay {
+    return { clock: isSet(object.clock) ? ProductionClock.fromJSON(object.clock) : undefined };
+  },
+
+  toJSON(message: EventProductionDay): unknown {
+    const obj: any = {};
+    if (message.clock !== undefined) {
+      obj.clock = ProductionClock.toJSON(message.clock);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventProductionDay>, I>>(base?: I): EventProductionDay {
+    return EventProductionDay.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventProductionDay>, I>>(object: I): EventProductionDay {
+    const message = createBaseEventProductionDay();
+    message.clock = (object.clock !== undefined && object.clock !== null)
+      ? ProductionClock.fromPartial(object.clock)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseEventProductionRepair(): EventProductionRepair {
+  return { playerId: "", structId: "", kind: 0, reason: "" };
+}
+
+export const EventProductionRepair: MessageFns<EventProductionRepair> = {
+  encode(message: EventProductionRepair, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.playerId !== "") {
+      writer.uint32(10).string(message.playerId);
+    }
+    if (message.structId !== "") {
+      writer.uint32(18).string(message.structId);
+    }
+    if (message.kind !== 0) {
+      writer.uint32(24).uint32(message.kind);
+    }
+    if (message.reason !== "") {
+      writer.uint32(34).string(message.reason);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventProductionRepair {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventProductionRepair();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.playerId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.structId = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.kind = reader.uint32();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.reason = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventProductionRepair {
+    return {
+      playerId: isSet(object.playerId) ? globalThis.String(object.playerId) : "",
+      structId: isSet(object.structId) ? globalThis.String(object.structId) : "",
+      kind: isSet(object.kind) ? globalThis.Number(object.kind) : 0,
+      reason: isSet(object.reason) ? globalThis.String(object.reason) : "",
+    };
+  },
+
+  toJSON(message: EventProductionRepair): unknown {
+    const obj: any = {};
+    if (message.playerId !== "") {
+      obj.playerId = message.playerId;
+    }
+    if (message.structId !== "") {
+      obj.structId = message.structId;
+    }
+    if (message.kind !== 0) {
+      obj.kind = Math.round(message.kind);
+    }
+    if (message.reason !== "") {
+      obj.reason = message.reason;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventProductionRepair>, I>>(base?: I): EventProductionRepair {
+    return EventProductionRepair.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventProductionRepair>, I>>(object: I): EventProductionRepair {
+    const message = createBaseEventProductionRepair();
+    message.playerId = object.playerId ?? "";
+    message.structId = object.structId ?? "";
+    message.kind = object.kind ?? 0;
+    message.reason = object.reason ?? "";
+    return message;
+  },
+};
+
+function createBaseEventSweepIncomplete(): EventSweepIncomplete {
+  return { operation: "", source: "", destination: "", providerId: "" };
+}
+
+export const EventSweepIncomplete: MessageFns<EventSweepIncomplete> = {
+  encode(message: EventSweepIncomplete, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.operation !== "") {
+      writer.uint32(10).string(message.operation);
+    }
+    if (message.source !== "") {
+      writer.uint32(18).string(message.source);
+    }
+    if (message.destination !== "") {
+      writer.uint32(26).string(message.destination);
+    }
+    if (message.providerId !== "") {
+      writer.uint32(34).string(message.providerId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventSweepIncomplete {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventSweepIncomplete();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.operation = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.source = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.destination = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.providerId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventSweepIncomplete {
+    return {
+      operation: isSet(object.operation) ? globalThis.String(object.operation) : "",
+      source: isSet(object.source) ? globalThis.String(object.source) : "",
+      destination: isSet(object.destination) ? globalThis.String(object.destination) : "",
+      providerId: isSet(object.providerId) ? globalThis.String(object.providerId) : "",
+    };
+  },
+
+  toJSON(message: EventSweepIncomplete): unknown {
+    const obj: any = {};
+    if (message.operation !== "") {
+      obj.operation = message.operation;
+    }
+    if (message.source !== "") {
+      obj.source = message.source;
+    }
+    if (message.destination !== "") {
+      obj.destination = message.destination;
+    }
+    if (message.providerId !== "") {
+      obj.providerId = message.providerId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventSweepIncomplete>, I>>(base?: I): EventSweepIncomplete {
+    return EventSweepIncomplete.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventSweepIncomplete>, I>>(object: I): EventSweepIncomplete {
+    const message = createBaseEventSweepIncomplete();
+    message.operation = object.operation ?? "";
+    message.source = object.source ?? "";
+    message.destination = object.destination ?? "";
+    message.providerId = object.providerId ?? "";
+    return message;
+  },
+};
+
+function createBaseEventFleetDepot(): EventFleetDepot {
+  return { depot: undefined, guildId: "", denom: "" };
+}
+
+export const EventFleetDepot: MessageFns<EventFleetDepot> = {
+  encode(message: EventFleetDepot, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.depot !== undefined) {
+      FleetDepot.encode(message.depot, writer.uint32(10).fork()).join();
+    }
+    if (message.guildId !== "") {
+      writer.uint32(18).string(message.guildId);
+    }
+    if (message.denom !== "") {
+      writer.uint32(26).string(message.denom);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventFleetDepot {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventFleetDepot();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.depot = FleetDepot.decode(reader, reader.uint32());
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.guildId = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.denom = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventFleetDepot {
+    return {
+      depot: isSet(object.depot) ? FleetDepot.fromJSON(object.depot) : undefined,
+      guildId: isSet(object.guildId) ? globalThis.String(object.guildId) : "",
+      denom: isSet(object.denom) ? globalThis.String(object.denom) : "",
+    };
+  },
+
+  toJSON(message: EventFleetDepot): unknown {
+    const obj: any = {};
+    if (message.depot !== undefined) {
+      obj.depot = FleetDepot.toJSON(message.depot);
+    }
+    if (message.guildId !== "") {
+      obj.guildId = message.guildId;
+    }
+    if (message.denom !== "") {
+      obj.denom = message.denom;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventFleetDepot>, I>>(base?: I): EventFleetDepot {
+    return EventFleetDepot.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventFleetDepot>, I>>(object: I): EventFleetDepot {
+    const message = createBaseEventFleetDepot();
+    message.depot = (object.depot !== undefined && object.depot !== null)
+      ? FleetDepot.fromPartial(object.depot)
+      : undefined;
+    message.guildId = object.guildId ?? "";
+    message.denom = object.denom ?? "";
+    return message;
+  },
+};
+
+function createBaseEventFleetDepotShipIn(): EventFleetDepotShipIn {
+  return { eventFleetDepotShipInDetail: undefined };
+}
+
+export const EventFleetDepotShipIn: MessageFns<EventFleetDepotShipIn> = {
+  encode(message: EventFleetDepotShipIn, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.eventFleetDepotShipInDetail !== undefined) {
+      EventFleetDepotShipInDetail.encode(message.eventFleetDepotShipInDetail, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventFleetDepotShipIn {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventFleetDepotShipIn();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.eventFleetDepotShipInDetail = EventFleetDepotShipInDetail.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventFleetDepotShipIn {
+    return {
+      eventFleetDepotShipInDetail: isSet(object.eventFleetDepotShipInDetail)
+        ? EventFleetDepotShipInDetail.fromJSON(object.eventFleetDepotShipInDetail)
+        : undefined,
+    };
+  },
+
+  toJSON(message: EventFleetDepotShipIn): unknown {
+    const obj: any = {};
+    if (message.eventFleetDepotShipInDetail !== undefined) {
+      obj.eventFleetDepotShipInDetail = EventFleetDepotShipInDetail.toJSON(message.eventFleetDepotShipInDetail);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventFleetDepotShipIn>, I>>(base?: I): EventFleetDepotShipIn {
+    return EventFleetDepotShipIn.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventFleetDepotShipIn>, I>>(object: I): EventFleetDepotShipIn {
+    const message = createBaseEventFleetDepotShipIn();
+    message.eventFleetDepotShipInDetail =
+      (object.eventFleetDepotShipInDetail !== undefined && object.eventFleetDepotShipInDetail !== null)
+        ? EventFleetDepotShipInDetail.fromPartial(object.eventFleetDepotShipInDetail)
+        : undefined;
+    return message;
+  },
+};
+
+function createBaseEventFleetDepotShipInDetail(): EventFleetDepotShipInDetail {
+  return {
+    playerId: "",
+    callerAddress: "",
+    depotId: "",
+    guildId: "",
+    structId: "",
+    typeId: "0",
+    fleetId: "",
+    planetId: "",
+    operatingAmbit: 0,
+    slot: "0",
+    quantity: "0",
+    stock: undefined,
+    payment: undefined,
+    initialStatus: "0",
+  };
+}
+
+export const EventFleetDepotShipInDetail: MessageFns<EventFleetDepotShipInDetail> = {
+  encode(message: EventFleetDepotShipInDetail, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.playerId !== "") {
+      writer.uint32(10).string(message.playerId);
+    }
+    if (message.callerAddress !== "") {
+      writer.uint32(18).string(message.callerAddress);
+    }
+    if (message.depotId !== "") {
+      writer.uint32(26).string(message.depotId);
+    }
+    if (message.guildId !== "") {
+      writer.uint32(34).string(message.guildId);
+    }
+    if (message.structId !== "") {
+      writer.uint32(42).string(message.structId);
+    }
+    if (message.typeId !== "0") {
+      writer.uint32(48).uint64(message.typeId);
+    }
+    if (message.fleetId !== "") {
+      writer.uint32(58).string(message.fleetId);
+    }
+    if (message.planetId !== "") {
+      writer.uint32(66).string(message.planetId);
+    }
+    if (message.operatingAmbit !== 0) {
+      writer.uint32(72).int32(message.operatingAmbit);
+    }
+    if (message.slot !== "0") {
+      writer.uint32(80).uint64(message.slot);
+    }
+    if (message.quantity !== "0") {
+      writer.uint32(88).uint64(message.quantity);
+    }
+    if (message.stock !== undefined) {
+      FleetDepotStock.encode(message.stock, writer.uint32(98).fork()).join();
+    }
+    if (message.payment !== undefined) {
+      FleetDepotPayment.encode(message.payment, writer.uint32(106).fork()).join();
+    }
+    if (message.initialStatus !== "0") {
+      writer.uint32(112).uint64(message.initialStatus);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventFleetDepotShipInDetail {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventFleetDepotShipInDetail();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.playerId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.callerAddress = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.depotId = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.guildId = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.structId = reader.string();
+          continue;
+        }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.typeId = reader.uint64().toString();
+          continue;
+        }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.fleetId = reader.string();
+          continue;
+        }
+        case 8: {
+          if (tag !== 66) {
+            break;
+          }
+
+          message.planetId = reader.string();
+          continue;
+        }
+        case 9: {
+          if (tag !== 72) {
+            break;
+          }
+
+          message.operatingAmbit = reader.int32() as any;
+          continue;
+        }
+        case 10: {
+          if (tag !== 80) {
+            break;
+          }
+
+          message.slot = reader.uint64().toString();
+          continue;
+        }
+        case 11: {
+          if (tag !== 88) {
+            break;
+          }
+
+          message.quantity = reader.uint64().toString();
+          continue;
+        }
+        case 12: {
+          if (tag !== 98) {
+            break;
+          }
+
+          message.stock = FleetDepotStock.decode(reader, reader.uint32());
+          continue;
+        }
+        case 13: {
+          if (tag !== 106) {
+            break;
+          }
+
+          message.payment = FleetDepotPayment.decode(reader, reader.uint32());
+          continue;
+        }
+        case 14: {
+          if (tag !== 112) {
+            break;
+          }
+
+          message.initialStatus = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventFleetDepotShipInDetail {
+    return {
+      playerId: isSet(object.playerId) ? globalThis.String(object.playerId) : "",
+      callerAddress: isSet(object.callerAddress) ? globalThis.String(object.callerAddress) : "",
+      depotId: isSet(object.depotId) ? globalThis.String(object.depotId) : "",
+      guildId: isSet(object.guildId) ? globalThis.String(object.guildId) : "",
+      structId: isSet(object.structId) ? globalThis.String(object.structId) : "",
+      typeId: isSet(object.typeId) ? globalThis.String(object.typeId) : "0",
+      fleetId: isSet(object.fleetId) ? globalThis.String(object.fleetId) : "",
+      planetId: isSet(object.planetId) ? globalThis.String(object.planetId) : "",
+      operatingAmbit: isSet(object.operatingAmbit) ? ambitFromJSON(object.operatingAmbit) : 0,
+      slot: isSet(object.slot) ? globalThis.String(object.slot) : "0",
+      quantity: isSet(object.quantity) ? globalThis.String(object.quantity) : "0",
+      stock: isSet(object.stock) ? FleetDepotStock.fromJSON(object.stock) : undefined,
+      payment: isSet(object.payment) ? FleetDepotPayment.fromJSON(object.payment) : undefined,
+      initialStatus: isSet(object.initialStatus) ? globalThis.String(object.initialStatus) : "0",
+    };
+  },
+
+  toJSON(message: EventFleetDepotShipInDetail): unknown {
+    const obj: any = {};
+    if (message.playerId !== "") {
+      obj.playerId = message.playerId;
+    }
+    if (message.callerAddress !== "") {
+      obj.callerAddress = message.callerAddress;
+    }
+    if (message.depotId !== "") {
+      obj.depotId = message.depotId;
+    }
+    if (message.guildId !== "") {
+      obj.guildId = message.guildId;
+    }
+    if (message.structId !== "") {
+      obj.structId = message.structId;
+    }
+    if (message.typeId !== "0") {
+      obj.typeId = message.typeId;
+    }
+    if (message.fleetId !== "") {
+      obj.fleetId = message.fleetId;
+    }
+    if (message.planetId !== "") {
+      obj.planetId = message.planetId;
+    }
+    if (message.operatingAmbit !== 0) {
+      obj.operatingAmbit = ambitToJSON(message.operatingAmbit);
+    }
+    if (message.slot !== "0") {
+      obj.slot = message.slot;
+    }
+    if (message.quantity !== "0") {
+      obj.quantity = message.quantity;
+    }
+    if (message.stock !== undefined) {
+      obj.stock = FleetDepotStock.toJSON(message.stock);
+    }
+    if (message.payment !== undefined) {
+      obj.payment = FleetDepotPayment.toJSON(message.payment);
+    }
+    if (message.initialStatus !== "0") {
+      obj.initialStatus = message.initialStatus;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventFleetDepotShipInDetail>, I>>(base?: I): EventFleetDepotShipInDetail {
+    return EventFleetDepotShipInDetail.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventFleetDepotShipInDetail>, I>>(object: I): EventFleetDepotShipInDetail {
+    const message = createBaseEventFleetDepotShipInDetail();
+    message.playerId = object.playerId ?? "";
+    message.callerAddress = object.callerAddress ?? "";
+    message.depotId = object.depotId ?? "";
+    message.guildId = object.guildId ?? "";
+    message.structId = object.structId ?? "";
+    message.typeId = object.typeId ?? "0";
+    message.fleetId = object.fleetId ?? "";
+    message.planetId = object.planetId ?? "";
+    message.operatingAmbit = object.operatingAmbit ?? 0;
+    message.slot = object.slot ?? "0";
+    message.quantity = object.quantity ?? "0";
+    message.stock = (object.stock !== undefined && object.stock !== null)
+      ? FleetDepotStock.fromPartial(object.stock)
+      : undefined;
+    message.payment = (object.payment !== undefined && object.payment !== null)
+      ? FleetDepotPayment.fromPartial(object.payment)
+      : undefined;
+    message.initialStatus = object.initialStatus ?? "0";
+    return message;
+  },
+};
+
+function createBaseEventFleetDepotShipOut(): EventFleetDepotShipOut {
+  return { eventFleetDepotShipOutDetail: undefined };
+}
+
+export const EventFleetDepotShipOut: MessageFns<EventFleetDepotShipOut> = {
+  encode(message: EventFleetDepotShipOut, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.eventFleetDepotShipOutDetail !== undefined) {
+      EventFleetDepotShipOutDetail.encode(message.eventFleetDepotShipOutDetail, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventFleetDepotShipOut {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventFleetDepotShipOut();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.eventFleetDepotShipOutDetail = EventFleetDepotShipOutDetail.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventFleetDepotShipOut {
+    return {
+      eventFleetDepotShipOutDetail: isSet(object.eventFleetDepotShipOutDetail)
+        ? EventFleetDepotShipOutDetail.fromJSON(object.eventFleetDepotShipOutDetail)
+        : undefined,
+    };
+  },
+
+  toJSON(message: EventFleetDepotShipOut): unknown {
+    const obj: any = {};
+    if (message.eventFleetDepotShipOutDetail !== undefined) {
+      obj.eventFleetDepotShipOutDetail = EventFleetDepotShipOutDetail.toJSON(message.eventFleetDepotShipOutDetail);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventFleetDepotShipOut>, I>>(base?: I): EventFleetDepotShipOut {
+    return EventFleetDepotShipOut.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventFleetDepotShipOut>, I>>(object: I): EventFleetDepotShipOut {
+    const message = createBaseEventFleetDepotShipOut();
+    message.eventFleetDepotShipOutDetail =
+      (object.eventFleetDepotShipOutDetail !== undefined && object.eventFleetDepotShipOutDetail !== null)
+        ? EventFleetDepotShipOutDetail.fromPartial(object.eventFleetDepotShipOutDetail)
+        : undefined;
+    return message;
+  },
+};
+
+function createBaseEventFleetDepotShipOutDetail(): EventFleetDepotShipOutDetail {
+  return {
+    playerId: "",
+    callerAddress: "",
+    depotId: "",
+    guildId: "",
+    structId: "",
+    typeId: "0",
+    fleetId: "",
+    planetId: "",
+    operatingAmbit: 0,
+    slot: "0",
+    quantity: "0",
+    stock: undefined,
+    payment: undefined,
+    statusBefore: "0",
+    terminalStatus: "0",
+  };
+}
+
+export const EventFleetDepotShipOutDetail: MessageFns<EventFleetDepotShipOutDetail> = {
+  encode(message: EventFleetDepotShipOutDetail, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.playerId !== "") {
+      writer.uint32(10).string(message.playerId);
+    }
+    if (message.callerAddress !== "") {
+      writer.uint32(18).string(message.callerAddress);
+    }
+    if (message.depotId !== "") {
+      writer.uint32(26).string(message.depotId);
+    }
+    if (message.guildId !== "") {
+      writer.uint32(34).string(message.guildId);
+    }
+    if (message.structId !== "") {
+      writer.uint32(42).string(message.structId);
+    }
+    if (message.typeId !== "0") {
+      writer.uint32(48).uint64(message.typeId);
+    }
+    if (message.fleetId !== "") {
+      writer.uint32(58).string(message.fleetId);
+    }
+    if (message.planetId !== "") {
+      writer.uint32(66).string(message.planetId);
+    }
+    if (message.operatingAmbit !== 0) {
+      writer.uint32(72).int32(message.operatingAmbit);
+    }
+    if (message.slot !== "0") {
+      writer.uint32(80).uint64(message.slot);
+    }
+    if (message.quantity !== "0") {
+      writer.uint32(88).uint64(message.quantity);
+    }
+    if (message.stock !== undefined) {
+      FleetDepotStock.encode(message.stock, writer.uint32(98).fork()).join();
+    }
+    if (message.payment !== undefined) {
+      FleetDepotPayment.encode(message.payment, writer.uint32(106).fork()).join();
+    }
+    if (message.statusBefore !== "0") {
+      writer.uint32(112).uint64(message.statusBefore);
+    }
+    if (message.terminalStatus !== "0") {
+      writer.uint32(120).uint64(message.terminalStatus);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventFleetDepotShipOutDetail {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventFleetDepotShipOutDetail();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.playerId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.callerAddress = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.depotId = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.guildId = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.structId = reader.string();
+          continue;
+        }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.typeId = reader.uint64().toString();
+          continue;
+        }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.fleetId = reader.string();
+          continue;
+        }
+        case 8: {
+          if (tag !== 66) {
+            break;
+          }
+
+          message.planetId = reader.string();
+          continue;
+        }
+        case 9: {
+          if (tag !== 72) {
+            break;
+          }
+
+          message.operatingAmbit = reader.int32() as any;
+          continue;
+        }
+        case 10: {
+          if (tag !== 80) {
+            break;
+          }
+
+          message.slot = reader.uint64().toString();
+          continue;
+        }
+        case 11: {
+          if (tag !== 88) {
+            break;
+          }
+
+          message.quantity = reader.uint64().toString();
+          continue;
+        }
+        case 12: {
+          if (tag !== 98) {
+            break;
+          }
+
+          message.stock = FleetDepotStock.decode(reader, reader.uint32());
+          continue;
+        }
+        case 13: {
+          if (tag !== 106) {
+            break;
+          }
+
+          message.payment = FleetDepotPayment.decode(reader, reader.uint32());
+          continue;
+        }
+        case 14: {
+          if (tag !== 112) {
+            break;
+          }
+
+          message.statusBefore = reader.uint64().toString();
+          continue;
+        }
+        case 15: {
+          if (tag !== 120) {
+            break;
+          }
+
+          message.terminalStatus = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventFleetDepotShipOutDetail {
+    return {
+      playerId: isSet(object.playerId) ? globalThis.String(object.playerId) : "",
+      callerAddress: isSet(object.callerAddress) ? globalThis.String(object.callerAddress) : "",
+      depotId: isSet(object.depotId) ? globalThis.String(object.depotId) : "",
+      guildId: isSet(object.guildId) ? globalThis.String(object.guildId) : "",
+      structId: isSet(object.structId) ? globalThis.String(object.structId) : "",
+      typeId: isSet(object.typeId) ? globalThis.String(object.typeId) : "0",
+      fleetId: isSet(object.fleetId) ? globalThis.String(object.fleetId) : "",
+      planetId: isSet(object.planetId) ? globalThis.String(object.planetId) : "",
+      operatingAmbit: isSet(object.operatingAmbit) ? ambitFromJSON(object.operatingAmbit) : 0,
+      slot: isSet(object.slot) ? globalThis.String(object.slot) : "0",
+      quantity: isSet(object.quantity) ? globalThis.String(object.quantity) : "0",
+      stock: isSet(object.stock) ? FleetDepotStock.fromJSON(object.stock) : undefined,
+      payment: isSet(object.payment) ? FleetDepotPayment.fromJSON(object.payment) : undefined,
+      statusBefore: isSet(object.statusBefore) ? globalThis.String(object.statusBefore) : "0",
+      terminalStatus: isSet(object.terminalStatus) ? globalThis.String(object.terminalStatus) : "0",
+    };
+  },
+
+  toJSON(message: EventFleetDepotShipOutDetail): unknown {
+    const obj: any = {};
+    if (message.playerId !== "") {
+      obj.playerId = message.playerId;
+    }
+    if (message.callerAddress !== "") {
+      obj.callerAddress = message.callerAddress;
+    }
+    if (message.depotId !== "") {
+      obj.depotId = message.depotId;
+    }
+    if (message.guildId !== "") {
+      obj.guildId = message.guildId;
+    }
+    if (message.structId !== "") {
+      obj.structId = message.structId;
+    }
+    if (message.typeId !== "0") {
+      obj.typeId = message.typeId;
+    }
+    if (message.fleetId !== "") {
+      obj.fleetId = message.fleetId;
+    }
+    if (message.planetId !== "") {
+      obj.planetId = message.planetId;
+    }
+    if (message.operatingAmbit !== 0) {
+      obj.operatingAmbit = ambitToJSON(message.operatingAmbit);
+    }
+    if (message.slot !== "0") {
+      obj.slot = message.slot;
+    }
+    if (message.quantity !== "0") {
+      obj.quantity = message.quantity;
+    }
+    if (message.stock !== undefined) {
+      obj.stock = FleetDepotStock.toJSON(message.stock);
+    }
+    if (message.payment !== undefined) {
+      obj.payment = FleetDepotPayment.toJSON(message.payment);
+    }
+    if (message.statusBefore !== "0") {
+      obj.statusBefore = message.statusBefore;
+    }
+    if (message.terminalStatus !== "0") {
+      obj.terminalStatus = message.terminalStatus;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventFleetDepotShipOutDetail>, I>>(base?: I): EventFleetDepotShipOutDetail {
+    return EventFleetDepotShipOutDetail.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventFleetDepotShipOutDetail>, I>>(object: I): EventFleetDepotShipOutDetail {
+    const message = createBaseEventFleetDepotShipOutDetail();
+    message.playerId = object.playerId ?? "";
+    message.callerAddress = object.callerAddress ?? "";
+    message.depotId = object.depotId ?? "";
+    message.guildId = object.guildId ?? "";
+    message.structId = object.structId ?? "";
+    message.typeId = object.typeId ?? "0";
+    message.fleetId = object.fleetId ?? "";
+    message.planetId = object.planetId ?? "";
+    message.operatingAmbit = object.operatingAmbit ?? 0;
+    message.slot = object.slot ?? "0";
+    message.quantity = object.quantity ?? "0";
+    message.stock = (object.stock !== undefined && object.stock !== null)
+      ? FleetDepotStock.fromPartial(object.stock)
+      : undefined;
+    message.payment = (object.payment !== undefined && object.payment !== null)
+      ? FleetDepotPayment.fromPartial(object.payment)
+      : undefined;
+    message.statusBefore = object.statusBefore ?? "0";
+    message.terminalStatus = object.terminalStatus ?? "0";
+    return message;
+  },
+};
+
+function createBaseEventFleetDepotImport(): EventFleetDepotImport {
+  return { eventFleetDepotImportDetail: undefined };
+}
+
+export const EventFleetDepotImport: MessageFns<EventFleetDepotImport> = {
+  encode(message: EventFleetDepotImport, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.eventFleetDepotImportDetail !== undefined) {
+      EventFleetDepotImportDetail.encode(message.eventFleetDepotImportDetail, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventFleetDepotImport {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventFleetDepotImport();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.eventFleetDepotImportDetail = EventFleetDepotImportDetail.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventFleetDepotImport {
+    return {
+      eventFleetDepotImportDetail: isSet(object.eventFleetDepotImportDetail)
+        ? EventFleetDepotImportDetail.fromJSON(object.eventFleetDepotImportDetail)
+        : undefined,
+    };
+  },
+
+  toJSON(message: EventFleetDepotImport): unknown {
+    const obj: any = {};
+    if (message.eventFleetDepotImportDetail !== undefined) {
+      obj.eventFleetDepotImportDetail = EventFleetDepotImportDetail.toJSON(message.eventFleetDepotImportDetail);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventFleetDepotImport>, I>>(base?: I): EventFleetDepotImport {
+    return EventFleetDepotImport.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventFleetDepotImport>, I>>(object: I): EventFleetDepotImport {
+    const message = createBaseEventFleetDepotImport();
+    message.eventFleetDepotImportDetail =
+      (object.eventFleetDepotImportDetail !== undefined && object.eventFleetDepotImportDetail !== null)
+        ? EventFleetDepotImportDetail.fromPartial(object.eventFleetDepotImportDetail)
+        : undefined;
+    return message;
+  },
+};
+
+function createBaseEventFleetDepotImportDetail(): EventFleetDepotImportDetail {
+  return {
+    playerId: "",
+    callerAddress: "",
+    typeId: "0",
+    quantity: "0",
+    source: undefined,
+    receiver: undefined,
+    payment: undefined,
+  };
+}
+
+export const EventFleetDepotImportDetail: MessageFns<EventFleetDepotImportDetail> = {
+  encode(message: EventFleetDepotImportDetail, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.playerId !== "") {
+      writer.uint32(10).string(message.playerId);
+    }
+    if (message.callerAddress !== "") {
+      writer.uint32(18).string(message.callerAddress);
+    }
+    if (message.typeId !== "0") {
+      writer.uint32(24).uint64(message.typeId);
+    }
+    if (message.quantity !== "0") {
+      writer.uint32(32).uint64(message.quantity);
+    }
+    if (message.source !== undefined) {
+      FleetDepotStock.encode(message.source, writer.uint32(42).fork()).join();
+    }
+    if (message.receiver !== undefined) {
+      FleetDepotStock.encode(message.receiver, writer.uint32(50).fork()).join();
+    }
+    if (message.payment !== undefined) {
+      FleetDepotPayment.encode(message.payment, writer.uint32(58).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventFleetDepotImportDetail {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventFleetDepotImportDetail();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.playerId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.callerAddress = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.typeId = reader.uint64().toString();
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.quantity = reader.uint64().toString();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.source = FleetDepotStock.decode(reader, reader.uint32());
+          continue;
+        }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.receiver = FleetDepotStock.decode(reader, reader.uint32());
+          continue;
+        }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.payment = FleetDepotPayment.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventFleetDepotImportDetail {
+    return {
+      playerId: isSet(object.playerId) ? globalThis.String(object.playerId) : "",
+      callerAddress: isSet(object.callerAddress) ? globalThis.String(object.callerAddress) : "",
+      typeId: isSet(object.typeId) ? globalThis.String(object.typeId) : "0",
+      quantity: isSet(object.quantity) ? globalThis.String(object.quantity) : "0",
+      source: isSet(object.source) ? FleetDepotStock.fromJSON(object.source) : undefined,
+      receiver: isSet(object.receiver) ? FleetDepotStock.fromJSON(object.receiver) : undefined,
+      payment: isSet(object.payment) ? FleetDepotPayment.fromJSON(object.payment) : undefined,
+    };
+  },
+
+  toJSON(message: EventFleetDepotImportDetail): unknown {
+    const obj: any = {};
+    if (message.playerId !== "") {
+      obj.playerId = message.playerId;
+    }
+    if (message.callerAddress !== "") {
+      obj.callerAddress = message.callerAddress;
+    }
+    if (message.typeId !== "0") {
+      obj.typeId = message.typeId;
+    }
+    if (message.quantity !== "0") {
+      obj.quantity = message.quantity;
+    }
+    if (message.source !== undefined) {
+      obj.source = FleetDepotStock.toJSON(message.source);
+    }
+    if (message.receiver !== undefined) {
+      obj.receiver = FleetDepotStock.toJSON(message.receiver);
+    }
+    if (message.payment !== undefined) {
+      obj.payment = FleetDepotPayment.toJSON(message.payment);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventFleetDepotImportDetail>, I>>(base?: I): EventFleetDepotImportDetail {
+    return EventFleetDepotImportDetail.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventFleetDepotImportDetail>, I>>(object: I): EventFleetDepotImportDetail {
+    const message = createBaseEventFleetDepotImportDetail();
+    message.playerId = object.playerId ?? "";
+    message.callerAddress = object.callerAddress ?? "";
+    message.typeId = object.typeId ?? "0";
+    message.quantity = object.quantity ?? "0";
+    message.source = (object.source !== undefined && object.source !== null)
+      ? FleetDepotStock.fromPartial(object.source)
+      : undefined;
+    message.receiver = (object.receiver !== undefined && object.receiver !== null)
+      ? FleetDepotStock.fromPartial(object.receiver)
+      : undefined;
+    message.payment = (object.payment !== undefined && object.payment !== null)
+      ? FleetDepotPayment.fromPartial(object.payment)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseEventFleetDepotSabotage(): EventFleetDepotSabotage {
+  return { eventFleetDepotSabotageDetail: undefined };
+}
+
+export const EventFleetDepotSabotage: MessageFns<EventFleetDepotSabotage> = {
+  encode(message: EventFleetDepotSabotage, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.eventFleetDepotSabotageDetail !== undefined) {
+      EventFleetDepotSabotageDetail.encode(message.eventFleetDepotSabotageDetail, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventFleetDepotSabotage {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventFleetDepotSabotage();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.eventFleetDepotSabotageDetail = EventFleetDepotSabotageDetail.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventFleetDepotSabotage {
+    return {
+      eventFleetDepotSabotageDetail: isSet(object.eventFleetDepotSabotageDetail)
+        ? EventFleetDepotSabotageDetail.fromJSON(object.eventFleetDepotSabotageDetail)
+        : undefined,
+    };
+  },
+
+  toJSON(message: EventFleetDepotSabotage): unknown {
+    const obj: any = {};
+    if (message.eventFleetDepotSabotageDetail !== undefined) {
+      obj.eventFleetDepotSabotageDetail = EventFleetDepotSabotageDetail.toJSON(message.eventFleetDepotSabotageDetail);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventFleetDepotSabotage>, I>>(base?: I): EventFleetDepotSabotage {
+    return EventFleetDepotSabotage.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventFleetDepotSabotage>, I>>(object: I): EventFleetDepotSabotage {
+    const message = createBaseEventFleetDepotSabotage();
+    message.eventFleetDepotSabotageDetail =
+      (object.eventFleetDepotSabotageDetail !== undefined && object.eventFleetDepotSabotageDetail !== null)
+        ? EventFleetDepotSabotageDetail.fromPartial(object.eventFleetDepotSabotageDetail)
+        : undefined;
+    return message;
+  },
+};
+
+function createBaseEventFleetDepotSabotageDetail(): EventFleetDepotSabotageDetail {
+  return {
+    playerId: "",
+    callerAddress: "",
+    typeId: "0",
+    quantity: "0",
+    stock: undefined,
+    supply: "0",
+    shortageBefore: "0",
+    shortageAfter: "0",
+  };
+}
+
+export const EventFleetDepotSabotageDetail: MessageFns<EventFleetDepotSabotageDetail> = {
+  encode(message: EventFleetDepotSabotageDetail, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.playerId !== "") {
+      writer.uint32(10).string(message.playerId);
+    }
+    if (message.callerAddress !== "") {
+      writer.uint32(18).string(message.callerAddress);
+    }
+    if (message.typeId !== "0") {
+      writer.uint32(24).uint64(message.typeId);
+    }
+    if (message.quantity !== "0") {
+      writer.uint32(32).uint64(message.quantity);
+    }
+    if (message.stock !== undefined) {
+      FleetDepotStock.encode(message.stock, writer.uint32(42).fork()).join();
+    }
+    if (message.supply !== "0") {
+      writer.uint32(48).uint64(message.supply);
+    }
+    if (message.shortageBefore !== "0") {
+      writer.uint32(56).uint64(message.shortageBefore);
+    }
+    if (message.shortageAfter !== "0") {
+      writer.uint32(64).uint64(message.shortageAfter);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventFleetDepotSabotageDetail {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventFleetDepotSabotageDetail();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.playerId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.callerAddress = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.typeId = reader.uint64().toString();
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.quantity = reader.uint64().toString();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.stock = FleetDepotStock.decode(reader, reader.uint32());
+          continue;
+        }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.supply = reader.uint64().toString();
+          continue;
+        }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.shortageBefore = reader.uint64().toString();
+          continue;
+        }
+        case 8: {
+          if (tag !== 64) {
+            break;
+          }
+
+          message.shortageAfter = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventFleetDepotSabotageDetail {
+    return {
+      playerId: isSet(object.playerId) ? globalThis.String(object.playerId) : "",
+      callerAddress: isSet(object.callerAddress) ? globalThis.String(object.callerAddress) : "",
+      typeId: isSet(object.typeId) ? globalThis.String(object.typeId) : "0",
+      quantity: isSet(object.quantity) ? globalThis.String(object.quantity) : "0",
+      stock: isSet(object.stock) ? FleetDepotStock.fromJSON(object.stock) : undefined,
+      supply: isSet(object.supply) ? globalThis.String(object.supply) : "0",
+      shortageBefore: isSet(object.shortageBefore) ? globalThis.String(object.shortageBefore) : "0",
+      shortageAfter: isSet(object.shortageAfter) ? globalThis.String(object.shortageAfter) : "0",
+    };
+  },
+
+  toJSON(message: EventFleetDepotSabotageDetail): unknown {
+    const obj: any = {};
+    if (message.playerId !== "") {
+      obj.playerId = message.playerId;
+    }
+    if (message.callerAddress !== "") {
+      obj.callerAddress = message.callerAddress;
+    }
+    if (message.typeId !== "0") {
+      obj.typeId = message.typeId;
+    }
+    if (message.quantity !== "0") {
+      obj.quantity = message.quantity;
+    }
+    if (message.stock !== undefined) {
+      obj.stock = FleetDepotStock.toJSON(message.stock);
+    }
+    if (message.supply !== "0") {
+      obj.supply = message.supply;
+    }
+    if (message.shortageBefore !== "0") {
+      obj.shortageBefore = message.shortageBefore;
+    }
+    if (message.shortageAfter !== "0") {
+      obj.shortageAfter = message.shortageAfter;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventFleetDepotSabotageDetail>, I>>(base?: I): EventFleetDepotSabotageDetail {
+    return EventFleetDepotSabotageDetail.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventFleetDepotSabotageDetail>, I>>(
+    object: I,
+  ): EventFleetDepotSabotageDetail {
+    const message = createBaseEventFleetDepotSabotageDetail();
+    message.playerId = object.playerId ?? "";
+    message.callerAddress = object.callerAddress ?? "";
+    message.typeId = object.typeId ?? "0";
+    message.quantity = object.quantity ?? "0";
+    message.stock = (object.stock !== undefined && object.stock !== null)
+      ? FleetDepotStock.fromPartial(object.stock)
+      : undefined;
+    message.supply = object.supply ?? "0";
+    message.shortageBefore = object.shortageBefore ?? "0";
+    message.shortageAfter = object.shortageAfter ?? "0";
+    return message;
+  },
+};
+
+function createBaseEventFleetDepotListing(): EventFleetDepotListing {
+  return { eventFleetDepotListingDetail: undefined };
+}
+
+export const EventFleetDepotListing: MessageFns<EventFleetDepotListing> = {
+  encode(message: EventFleetDepotListing, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.eventFleetDepotListingDetail !== undefined) {
+      EventFleetDepotListingDetail.encode(message.eventFleetDepotListingDetail, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventFleetDepotListing {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventFleetDepotListing();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.eventFleetDepotListingDetail = EventFleetDepotListingDetail.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventFleetDepotListing {
+    return {
+      eventFleetDepotListingDetail: isSet(object.eventFleetDepotListingDetail)
+        ? EventFleetDepotListingDetail.fromJSON(object.eventFleetDepotListingDetail)
+        : undefined,
+    };
+  },
+
+  toJSON(message: EventFleetDepotListing): unknown {
+    const obj: any = {};
+    if (message.eventFleetDepotListingDetail !== undefined) {
+      obj.eventFleetDepotListingDetail = EventFleetDepotListingDetail.toJSON(message.eventFleetDepotListingDetail);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventFleetDepotListing>, I>>(base?: I): EventFleetDepotListing {
+    return EventFleetDepotListing.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventFleetDepotListing>, I>>(object: I): EventFleetDepotListing {
+    const message = createBaseEventFleetDepotListing();
+    message.eventFleetDepotListingDetail =
+      (object.eventFleetDepotListingDetail !== undefined && object.eventFleetDepotListingDetail !== null)
+        ? EventFleetDepotListingDetail.fromPartial(object.eventFleetDepotListingDetail)
+        : undefined;
+    return message;
+  },
+};
+
+function createBaseEventFleetDepotListingDetail(): EventFleetDepotListingDetail {
+  return { playerId: "", callerAddress: "", depotId: "", guildId: "", denom: "", listing: undefined };
+}
+
+export const EventFleetDepotListingDetail: MessageFns<EventFleetDepotListingDetail> = {
+  encode(message: EventFleetDepotListingDetail, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.playerId !== "") {
+      writer.uint32(10).string(message.playerId);
+    }
+    if (message.callerAddress !== "") {
+      writer.uint32(18).string(message.callerAddress);
+    }
+    if (message.depotId !== "") {
+      writer.uint32(26).string(message.depotId);
+    }
+    if (message.guildId !== "") {
+      writer.uint32(34).string(message.guildId);
+    }
+    if (message.denom !== "") {
+      writer.uint32(42).string(message.denom);
+    }
+    if (message.listing !== undefined) {
+      FleetDepotListing.encode(message.listing, writer.uint32(50).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventFleetDepotListingDetail {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventFleetDepotListingDetail();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.playerId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.callerAddress = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.depotId = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.guildId = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.denom = reader.string();
+          continue;
+        }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.listing = FleetDepotListing.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventFleetDepotListingDetail {
+    return {
+      playerId: isSet(object.playerId) ? globalThis.String(object.playerId) : "",
+      callerAddress: isSet(object.callerAddress) ? globalThis.String(object.callerAddress) : "",
+      depotId: isSet(object.depotId) ? globalThis.String(object.depotId) : "",
+      guildId: isSet(object.guildId) ? globalThis.String(object.guildId) : "",
+      denom: isSet(object.denom) ? globalThis.String(object.denom) : "",
+      listing: isSet(object.listing) ? FleetDepotListing.fromJSON(object.listing) : undefined,
+    };
+  },
+
+  toJSON(message: EventFleetDepotListingDetail): unknown {
+    const obj: any = {};
+    if (message.playerId !== "") {
+      obj.playerId = message.playerId;
+    }
+    if (message.callerAddress !== "") {
+      obj.callerAddress = message.callerAddress;
+    }
+    if (message.depotId !== "") {
+      obj.depotId = message.depotId;
+    }
+    if (message.guildId !== "") {
+      obj.guildId = message.guildId;
+    }
+    if (message.denom !== "") {
+      obj.denom = message.denom;
+    }
+    if (message.listing !== undefined) {
+      obj.listing = FleetDepotListing.toJSON(message.listing);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventFleetDepotListingDetail>, I>>(base?: I): EventFleetDepotListingDetail {
+    return EventFleetDepotListingDetail.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventFleetDepotListingDetail>, I>>(object: I): EventFleetDepotListingDetail {
+    const message = createBaseEventFleetDepotListingDetail();
+    message.playerId = object.playerId ?? "";
+    message.callerAddress = object.callerAddress ?? "";
+    message.depotId = object.depotId ?? "";
+    message.guildId = object.guildId ?? "";
+    message.denom = object.denom ?? "";
+    message.listing = (object.listing !== undefined && object.listing !== null)
+      ? FleetDepotListing.fromPartial(object.listing)
+      : undefined;
+    return message;
+  },
+};
+
+function createBaseEventFleetDepotConnection(): EventFleetDepotConnection {
+  return { eventFleetDepotConnectionDetail: undefined };
+}
+
+export const EventFleetDepotConnection: MessageFns<EventFleetDepotConnection> = {
+  encode(message: EventFleetDepotConnection, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.eventFleetDepotConnectionDetail !== undefined) {
+      EventFleetDepotConnectionDetail.encode(message.eventFleetDepotConnectionDetail, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventFleetDepotConnection {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventFleetDepotConnection();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.eventFleetDepotConnectionDetail = EventFleetDepotConnectionDetail.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventFleetDepotConnection {
+    return {
+      eventFleetDepotConnectionDetail: isSet(object.eventFleetDepotConnectionDetail)
+        ? EventFleetDepotConnectionDetail.fromJSON(object.eventFleetDepotConnectionDetail)
+        : undefined,
+    };
+  },
+
+  toJSON(message: EventFleetDepotConnection): unknown {
+    const obj: any = {};
+    if (message.eventFleetDepotConnectionDetail !== undefined) {
+      obj.eventFleetDepotConnectionDetail = EventFleetDepotConnectionDetail.toJSON(
+        message.eventFleetDepotConnectionDetail,
+      );
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventFleetDepotConnection>, I>>(base?: I): EventFleetDepotConnection {
+    return EventFleetDepotConnection.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventFleetDepotConnection>, I>>(object: I): EventFleetDepotConnection {
+    const message = createBaseEventFleetDepotConnection();
+    message.eventFleetDepotConnectionDetail =
+      (object.eventFleetDepotConnectionDetail !== undefined && object.eventFleetDepotConnectionDetail !== null)
+        ? EventFleetDepotConnectionDetail.fromPartial(object.eventFleetDepotConnectionDetail)
+        : undefined;
+    return message;
+  },
+};
+
+function createBaseEventFleetDepotConnectionDetail(): EventFleetDepotConnectionDetail {
+  return {
+    playerId: "",
+    callerAddress: "",
+    depotId: "",
+    guildId: "",
+    reason: "",
+    oldSubstationId: "",
+    newSubstationId: "",
+    supplyBefore: "0",
+    supplyAfter: "0",
+  };
+}
+
+export const EventFleetDepotConnectionDetail: MessageFns<EventFleetDepotConnectionDetail> = {
+  encode(message: EventFleetDepotConnectionDetail, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.playerId !== "") {
+      writer.uint32(10).string(message.playerId);
+    }
+    if (message.callerAddress !== "") {
+      writer.uint32(18).string(message.callerAddress);
+    }
+    if (message.depotId !== "") {
+      writer.uint32(26).string(message.depotId);
+    }
+    if (message.guildId !== "") {
+      writer.uint32(34).string(message.guildId);
+    }
+    if (message.reason !== "") {
+      writer.uint32(42).string(message.reason);
+    }
+    if (message.oldSubstationId !== "") {
+      writer.uint32(50).string(message.oldSubstationId);
+    }
+    if (message.newSubstationId !== "") {
+      writer.uint32(58).string(message.newSubstationId);
+    }
+    if (message.supplyBefore !== "0") {
+      writer.uint32(64).uint64(message.supplyBefore);
+    }
+    if (message.supplyAfter !== "0") {
+      writer.uint32(72).uint64(message.supplyAfter);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventFleetDepotConnectionDetail {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventFleetDepotConnectionDetail();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.playerId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.callerAddress = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.depotId = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.guildId = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.reason = reader.string();
+          continue;
+        }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.oldSubstationId = reader.string();
+          continue;
+        }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.newSubstationId = reader.string();
+          continue;
+        }
+        case 8: {
+          if (tag !== 64) {
+            break;
+          }
+
+          message.supplyBefore = reader.uint64().toString();
+          continue;
+        }
+        case 9: {
+          if (tag !== 72) {
+            break;
+          }
+
+          message.supplyAfter = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventFleetDepotConnectionDetail {
+    return {
+      playerId: isSet(object.playerId) ? globalThis.String(object.playerId) : "",
+      callerAddress: isSet(object.callerAddress) ? globalThis.String(object.callerAddress) : "",
+      depotId: isSet(object.depotId) ? globalThis.String(object.depotId) : "",
+      guildId: isSet(object.guildId) ? globalThis.String(object.guildId) : "",
+      reason: isSet(object.reason) ? globalThis.String(object.reason) : "",
+      oldSubstationId: isSet(object.oldSubstationId) ? globalThis.String(object.oldSubstationId) : "",
+      newSubstationId: isSet(object.newSubstationId) ? globalThis.String(object.newSubstationId) : "",
+      supplyBefore: isSet(object.supplyBefore) ? globalThis.String(object.supplyBefore) : "0",
+      supplyAfter: isSet(object.supplyAfter) ? globalThis.String(object.supplyAfter) : "0",
+    };
+  },
+
+  toJSON(message: EventFleetDepotConnectionDetail): unknown {
+    const obj: any = {};
+    if (message.playerId !== "") {
+      obj.playerId = message.playerId;
+    }
+    if (message.callerAddress !== "") {
+      obj.callerAddress = message.callerAddress;
+    }
+    if (message.depotId !== "") {
+      obj.depotId = message.depotId;
+    }
+    if (message.guildId !== "") {
+      obj.guildId = message.guildId;
+    }
+    if (message.reason !== "") {
+      obj.reason = message.reason;
+    }
+    if (message.oldSubstationId !== "") {
+      obj.oldSubstationId = message.oldSubstationId;
+    }
+    if (message.newSubstationId !== "") {
+      obj.newSubstationId = message.newSubstationId;
+    }
+    if (message.supplyBefore !== "0") {
+      obj.supplyBefore = message.supplyBefore;
+    }
+    if (message.supplyAfter !== "0") {
+      obj.supplyAfter = message.supplyAfter;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventFleetDepotConnectionDetail>, I>>(base?: I): EventFleetDepotConnectionDetail {
+    return EventFleetDepotConnectionDetail.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventFleetDepotConnectionDetail>, I>>(
+    object: I,
+  ): EventFleetDepotConnectionDetail {
+    const message = createBaseEventFleetDepotConnectionDetail();
+    message.playerId = object.playerId ?? "";
+    message.callerAddress = object.callerAddress ?? "";
+    message.depotId = object.depotId ?? "";
+    message.guildId = object.guildId ?? "";
+    message.reason = object.reason ?? "";
+    message.oldSubstationId = object.oldSubstationId ?? "";
+    message.newSubstationId = object.newSubstationId ?? "";
+    message.supplyBefore = object.supplyBefore ?? "0";
+    message.supplyAfter = object.supplyAfter ?? "0";
+    return message;
+  },
+};
+
+function createBaseEventFleetDepotTreasury(): EventFleetDepotTreasury {
+  return { eventFleetDepotTreasuryDetail: undefined };
+}
+
+export const EventFleetDepotTreasury: MessageFns<EventFleetDepotTreasury> = {
+  encode(message: EventFleetDepotTreasury, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.eventFleetDepotTreasuryDetail !== undefined) {
+      EventFleetDepotTreasuryDetail.encode(message.eventFleetDepotTreasuryDetail, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventFleetDepotTreasury {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventFleetDepotTreasury();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.eventFleetDepotTreasuryDetail = EventFleetDepotTreasuryDetail.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventFleetDepotTreasury {
+    return {
+      eventFleetDepotTreasuryDetail: isSet(object.eventFleetDepotTreasuryDetail)
+        ? EventFleetDepotTreasuryDetail.fromJSON(object.eventFleetDepotTreasuryDetail)
+        : undefined,
+    };
+  },
+
+  toJSON(message: EventFleetDepotTreasury): unknown {
+    const obj: any = {};
+    if (message.eventFleetDepotTreasuryDetail !== undefined) {
+      obj.eventFleetDepotTreasuryDetail = EventFleetDepotTreasuryDetail.toJSON(message.eventFleetDepotTreasuryDetail);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventFleetDepotTreasury>, I>>(base?: I): EventFleetDepotTreasury {
+    return EventFleetDepotTreasury.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventFleetDepotTreasury>, I>>(object: I): EventFleetDepotTreasury {
+    const message = createBaseEventFleetDepotTreasury();
+    message.eventFleetDepotTreasuryDetail =
+      (object.eventFleetDepotTreasuryDetail !== undefined && object.eventFleetDepotTreasuryDetail !== null)
+        ? EventFleetDepotTreasuryDetail.fromPartial(object.eventFleetDepotTreasuryDetail)
+        : undefined;
+    return message;
+  },
+};
+
+function createBaseEventFleetDepotTreasuryDetail(): EventFleetDepotTreasuryDetail {
+  return {
+    playerId: "",
+    callerAddress: "",
+    depotId: "",
+    guildId: "",
+    direction: "",
+    payerAddress: "",
+    payeeAddress: "",
+    amount: "",
+  };
+}
+
+export const EventFleetDepotTreasuryDetail: MessageFns<EventFleetDepotTreasuryDetail> = {
+  encode(message: EventFleetDepotTreasuryDetail, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.playerId !== "") {
+      writer.uint32(10).string(message.playerId);
+    }
+    if (message.callerAddress !== "") {
+      writer.uint32(18).string(message.callerAddress);
+    }
+    if (message.depotId !== "") {
+      writer.uint32(26).string(message.depotId);
+    }
+    if (message.guildId !== "") {
+      writer.uint32(34).string(message.guildId);
+    }
+    if (message.direction !== "") {
+      writer.uint32(42).string(message.direction);
+    }
+    if (message.payerAddress !== "") {
+      writer.uint32(50).string(message.payerAddress);
+    }
+    if (message.payeeAddress !== "") {
+      writer.uint32(58).string(message.payeeAddress);
+    }
+    if (message.amount !== "") {
+      writer.uint32(66).string(message.amount);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventFleetDepotTreasuryDetail {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventFleetDepotTreasuryDetail();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.playerId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.callerAddress = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.depotId = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.guildId = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.direction = reader.string();
+          continue;
+        }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.payerAddress = reader.string();
+          continue;
+        }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.payeeAddress = reader.string();
+          continue;
+        }
+        case 8: {
+          if (tag !== 66) {
+            break;
+          }
+
+          message.amount = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventFleetDepotTreasuryDetail {
+    return {
+      playerId: isSet(object.playerId) ? globalThis.String(object.playerId) : "",
+      callerAddress: isSet(object.callerAddress) ? globalThis.String(object.callerAddress) : "",
+      depotId: isSet(object.depotId) ? globalThis.String(object.depotId) : "",
+      guildId: isSet(object.guildId) ? globalThis.String(object.guildId) : "",
+      direction: isSet(object.direction) ? globalThis.String(object.direction) : "",
+      payerAddress: isSet(object.payerAddress) ? globalThis.String(object.payerAddress) : "",
+      payeeAddress: isSet(object.payeeAddress) ? globalThis.String(object.payeeAddress) : "",
+      amount: isSet(object.amount) ? globalThis.String(object.amount) : "",
+    };
+  },
+
+  toJSON(message: EventFleetDepotTreasuryDetail): unknown {
+    const obj: any = {};
+    if (message.playerId !== "") {
+      obj.playerId = message.playerId;
+    }
+    if (message.callerAddress !== "") {
+      obj.callerAddress = message.callerAddress;
+    }
+    if (message.depotId !== "") {
+      obj.depotId = message.depotId;
+    }
+    if (message.guildId !== "") {
+      obj.guildId = message.guildId;
+    }
+    if (message.direction !== "") {
+      obj.direction = message.direction;
+    }
+    if (message.payerAddress !== "") {
+      obj.payerAddress = message.payerAddress;
+    }
+    if (message.payeeAddress !== "") {
+      obj.payeeAddress = message.payeeAddress;
+    }
+    if (message.amount !== "") {
+      obj.amount = message.amount;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventFleetDepotTreasuryDetail>, I>>(base?: I): EventFleetDepotTreasuryDetail {
+    return EventFleetDepotTreasuryDetail.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventFleetDepotTreasuryDetail>, I>>(
+    object: I,
+  ): EventFleetDepotTreasuryDetail {
+    const message = createBaseEventFleetDepotTreasuryDetail();
+    message.playerId = object.playerId ?? "";
+    message.callerAddress = object.callerAddress ?? "";
+    message.depotId = object.depotId ?? "";
+    message.guildId = object.guildId ?? "";
+    message.direction = object.direction ?? "";
+    message.payerAddress = object.payerAddress ?? "";
+    message.payeeAddress = object.payeeAddress ?? "";
+    message.amount = object.amount ?? "";
+    return message;
+  },
+};
+
+function createBaseEventStructDestroyed(): EventStructDestroyed {
+  return { eventStructDestroyedDetail: undefined };
+}
+
+export const EventStructDestroyed: MessageFns<EventStructDestroyed> = {
+  encode(message: EventStructDestroyed, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.eventStructDestroyedDetail !== undefined) {
+      EventStructDestroyedDetail.encode(message.eventStructDestroyedDetail, writer.uint32(10).fork()).join();
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventStructDestroyed {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventStructDestroyed();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.eventStructDestroyedDetail = EventStructDestroyedDetail.decode(reader, reader.uint32());
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventStructDestroyed {
+    return {
+      eventStructDestroyedDetail: isSet(object.eventStructDestroyedDetail)
+        ? EventStructDestroyedDetail.fromJSON(object.eventStructDestroyedDetail)
+        : undefined,
+    };
+  },
+
+  toJSON(message: EventStructDestroyed): unknown {
+    const obj: any = {};
+    if (message.eventStructDestroyedDetail !== undefined) {
+      obj.eventStructDestroyedDetail = EventStructDestroyedDetail.toJSON(message.eventStructDestroyedDetail);
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventStructDestroyed>, I>>(base?: I): EventStructDestroyed {
+    return EventStructDestroyed.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventStructDestroyed>, I>>(object: I): EventStructDestroyed {
+    const message = createBaseEventStructDestroyed();
+    message.eventStructDestroyedDetail =
+      (object.eventStructDestroyedDetail !== undefined && object.eventStructDestroyedDetail !== null)
+        ? EventStructDestroyedDetail.fromPartial(object.eventStructDestroyedDetail)
+        : undefined;
+    return message;
+  },
+};
+
+function createBaseEventStructDestroyedDetail(): EventStructDestroyedDetail {
+  return {
+    structId: "",
+    ownerId: "",
+    typeId: "0",
+    locationType: 0,
+    locationId: "",
+    operatingAmbit: 0,
+    slot: "0",
+    cause: "",
+  };
+}
+
+export const EventStructDestroyedDetail: MessageFns<EventStructDestroyedDetail> = {
+  encode(message: EventStructDestroyedDetail, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.structId !== "") {
+      writer.uint32(10).string(message.structId);
+    }
+    if (message.ownerId !== "") {
+      writer.uint32(18).string(message.ownerId);
+    }
+    if (message.typeId !== "0") {
+      writer.uint32(24).uint64(message.typeId);
+    }
+    if (message.locationType !== 0) {
+      writer.uint32(32).int32(message.locationType);
+    }
+    if (message.locationId !== "") {
+      writer.uint32(42).string(message.locationId);
+    }
+    if (message.operatingAmbit !== 0) {
+      writer.uint32(48).int32(message.operatingAmbit);
+    }
+    if (message.slot !== "0") {
+      writer.uint32(56).uint64(message.slot);
+    }
+    if (message.cause !== "") {
+      writer.uint32(66).string(message.cause);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): EventStructDestroyedDetail {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseEventStructDestroyedDetail();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.structId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.ownerId = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.typeId = reader.uint64().toString();
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.locationType = reader.int32() as any;
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.locationId = reader.string();
+          continue;
+        }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.operatingAmbit = reader.int32() as any;
+          continue;
+        }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.slot = reader.uint64().toString();
+          continue;
+        }
+        case 8: {
+          if (tag !== 66) {
+            break;
+          }
+
+          message.cause = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): EventStructDestroyedDetail {
+    return {
+      structId: isSet(object.structId) ? globalThis.String(object.structId) : "",
+      ownerId: isSet(object.ownerId) ? globalThis.String(object.ownerId) : "",
+      typeId: isSet(object.typeId) ? globalThis.String(object.typeId) : "0",
+      locationType: isSet(object.locationType) ? objectTypeFromJSON(object.locationType) : 0,
+      locationId: isSet(object.locationId) ? globalThis.String(object.locationId) : "",
+      operatingAmbit: isSet(object.operatingAmbit) ? ambitFromJSON(object.operatingAmbit) : 0,
+      slot: isSet(object.slot) ? globalThis.String(object.slot) : "0",
+      cause: isSet(object.cause) ? globalThis.String(object.cause) : "",
+    };
+  },
+
+  toJSON(message: EventStructDestroyedDetail): unknown {
+    const obj: any = {};
+    if (message.structId !== "") {
+      obj.structId = message.structId;
+    }
+    if (message.ownerId !== "") {
+      obj.ownerId = message.ownerId;
+    }
+    if (message.typeId !== "0") {
+      obj.typeId = message.typeId;
+    }
+    if (message.locationType !== 0) {
+      obj.locationType = objectTypeToJSON(message.locationType);
+    }
+    if (message.locationId !== "") {
+      obj.locationId = message.locationId;
+    }
+    if (message.operatingAmbit !== 0) {
+      obj.operatingAmbit = ambitToJSON(message.operatingAmbit);
+    }
+    if (message.slot !== "0") {
+      obj.slot = message.slot;
+    }
+    if (message.cause !== "") {
+      obj.cause = message.cause;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<EventStructDestroyedDetail>, I>>(base?: I): EventStructDestroyedDetail {
+    return EventStructDestroyedDetail.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<EventStructDestroyedDetail>, I>>(object: I): EventStructDestroyedDetail {
+    const message = createBaseEventStructDestroyedDetail();
+    message.structId = object.structId ?? "";
+    message.ownerId = object.ownerId ?? "";
+    message.typeId = object.typeId ?? "0";
+    message.locationType = object.locationType ?? 0;
+    message.locationId = object.locationId ?? "";
+    message.operatingAmbit = object.operatingAmbit ?? 0;
+    message.slot = object.slot ?? "0";
+    message.cause = object.cause ?? "";
     return message;
   },
 };
