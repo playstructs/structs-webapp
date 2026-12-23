@@ -24,6 +24,7 @@ import {MapManager} from "./managers/MapMananger";
 import {MAP_CONTAINER_IDS} from "./constants/MapConstants";
 import {CheatsheetContentBuilder} from "./builders/CheatsheetContentBuilder";
 import {StructManager} from "./managers/StructManager";
+import {PreviewStructManager} from "./managers/PreviewStructManager";
 import {TaskManager} from "./managers/TaskManager";
 import {TaskStateFactory} from "./factories/TaskStateFactory";
 import {EVENTS} from "./constants/Events";
@@ -236,7 +237,7 @@ gameState.raidMap = new MapComponent(
 gameState.previewMap = new MapComponent(
   gameState,
   signingClientManager,
-  structManager,
+  new PreviewStructManager(gameState, guildAPI, signingClientManager),
   taskManager,
   MAP_CONTAINER_IDS.PREVIEW,
   'preview',

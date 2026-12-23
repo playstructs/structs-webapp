@@ -95,6 +95,8 @@ export class SigningTransaction {
     this.broadcastAtBlock = fields.broadcastAtBlock;
     /** @type {number|null} The block it was refused at without being included in one. */
     this.refusedAtBlock = fields.refusedAtBlock ?? null;
+    /** @type {number|null} The node's height when it was last prepared. In-memory only. */
+    this.checkedAtBlock = null;
     /** @type {number} */
     this.attempts = fields.attempts;
     /** @type {number} Legacy saved field; signed submissions never auto-retry. */

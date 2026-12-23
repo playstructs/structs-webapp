@@ -19,6 +19,7 @@ import {TransactionJournal} from '../../src/js/managers/TransactionJournal';
 import {SigningSubmission, SigningDeferredError} from '../../src/js/managers/SigningSubmission';
 import {GAMEPLAY_PERMISSIONS, gameplayIntent} from '../../src/js/util/GameplayIntent';
 import {submissionBytes} from '../../src/js/util/SignedSubmission';
+import {workAttemptHeight} from '../../src/js/util/WorkSubmission';
 import {PERMISSIONS} from '../../src/js/constants/Permissions';
 import {CHAIN} from '../../src/js/constants/ChainConstants';
 import {STRUCTS_FREE_GAS} from '../../src/js/constants/Fee';
@@ -321,6 +322,15 @@ async function queueRecovery() {
   prepared.control.mask='0';const reload=prepared.makeQueue();reload.loadPersistedState();
   await reload.transactOnBlock();assert.equal(reload.getTransaction(preparedTx.id).status,TX_STATUS.DROPPED);
   assert.equal(prepared.control.signed,1);assert.equal(prepared.control.sends,0,'Unsent recovered proof must recheck current authority');
+  // The node can be ahead of the last block announced to the page. Its rules are
+  // the ones that refused the proof, so only newer ones are a reason to retry.
+  for(const [announced,refusal] of [[4796000,{reject:'stale proof anchor'}],[4796000,{mask:'0'}],[4796005,{reject:'stale proof anchor'}]]){
+    const ahead=fixture('4796001');ahead.manager.gameState.currentBlockHeight=announced;Object.assign(ahead.control,refusal);
+    const proof=await build(ahead,cases[7]);await ahead.manager.queue.transactOnBlock();
+    assert.equal(proof.status,TX_STATUS.DROPPED);assert.equal(proof.submission,null);
+    const saved=ahead.makeQueue();saved.loadPersistedState();
+    assert.equal(workAttemptHeight(saved.getTransaction(proof.id)),BigInt(Math.max(announced,4796001)));
+  }
   console.log('Real queue preserves action charge/order, uncertain bytes across reload and the final unreviewed legacy-payload refusal.');
 }
 /** Someone joining a guild by proxy signs their consent with their own key. */

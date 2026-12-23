@@ -12,6 +12,7 @@ import {SimulatedSigningClientManager} from '../../src/js/tutorial/SimulatedSign
 import {TUTORIAL_STRUCT_TYPES} from '../../src/js/tutorial/TutorialStructTypes';
 import {CHAIN} from '../../src/js/constants/ChainConstants';
 import {EVENTS} from '../../src/js/constants/Events';
+import {TaskCmdKillEvent} from '../../src/js/events/TaskCmdKillEvent';
 import {TX_STATUS} from '../../src/js/models/SigningTransaction';
 
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
@@ -121,6 +122,29 @@ async function workTests(){
   ordered.control.rows.reverse();await ordered.tasks.fetchWork(); // SQL ties can change list order without changing state.
   console.log('Work readiness, exact values, empty/older/conflicting responses, indexer catch-up and session fencing passed.');
 }
+// A cancelled build must not start again from a list read before it was cancelled.
+async function endedWorkTests(){
+  const build={...row('5-1','BUILD'),work_range:'25',score_limit:null,deadline:null,step:null};
+  const answer=height=>({success:true,errors:[],data:[build,{...build,object_id:'5-2',target_id:'5-2'}],meta:meta(height,['work'])});
+  const readAcross=async(event,height)=>{
+    const f=fixture();f.control.workGate=deferred();const read=f.tasks.spawnOutstandingWork();
+    window.dispatchEvent(event);f.control.workGate.resolve(answer(height));
+    return {f,current:await read,spawned:f.tasks.spawned.map(task=>task.getPID())};
+  };
+  const {f,current,spawned}=await readAcross(new TaskCmdKillEvent('5-1',4796001),'4796000');
+  assert.deepEqual([current,spawned],[false,[]]);assert.deepEqual(f.tasks.stopped,['5-1']);
+  assert.equal(f.tasks.proofRetryNeeded,true,'The refused list is asked for again on the next block');
+  f.control.workGate=null;f.control.rows=[{...build,object_id:'5-2',target_id:'5-2'}];f.control.workMeta=meta('4796001',['work']);
+  assert.equal(await f.tasks.spawnOutstandingWork(),true);assert.deepEqual(f.tasks.spawned.map(task=>task.getPID()),['5-2']);
+
+  const later=await readAcross(new TaskCmdKillEvent('5-3',4796001),'4796001');
+  assert.deepEqual([later.current,later.spawned],[true,['5-1','5-2']],'A list from that block already leaves it out');
+  const local=await readAcross(new TaskCmdKillEvent('5-3'),'4796000');
+  assert.deepEqual([local.current,local.spawned],[true,['5-1','5-2']],'Stopping a task for any other reason dates nothing');
+  const idle=fixture();window.dispatchEvent(new TaskCmdKillEvent('5-1',4796001));
+  assert.equal(idle.tasks.proofRetryNeeded,false);assert.equal(idle.tasks.workHeightFloor,4796001n);
+  console.log('Work the chain has ended stays ended, whichever list of work was on its way.');
+}
 async function refreshTests(){
   const f=fixture();const manager=new WorkRefreshManager(f.state,f.api,f.tasks,{pollMs:100,retryMs:5,maxRetryMs:20});
   manager.start();await manager.request();assert.equal(f.control.catalogReads,1);assert.equal(f.control.workReads,1);
@@ -192,4 +216,4 @@ async function timeoutTests(){
   } finally {globalThis.fetch=originalFetch;}
   console.log('Hung catalog/work requests abort and release subsequent refreshes.');
 }
-(async()=>{await catalogTests();await workTests();await refreshTests();await tutorialTests();await pausedWorkTests();await timeoutTests();})().then(()=>{process.exitCode=0;},error=>{console.error(error);process.exitCode=1;});
+(async()=>{await catalogTests();await workTests();await endedWorkTests();await refreshTests();await tutorialTests();await pausedWorkTests();await timeoutTests();})().then(()=>{process.exitCode=0;},error=>{console.error(error);process.exitCode=1;});

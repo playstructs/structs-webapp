@@ -84,6 +84,7 @@ export class SigningSubmission {
     const response = data ? {meta: data.snapshot_meta} : await manager.gameState.guildAPI.getBlockSnapshot();
     check();
     const accountSnapshot = await query.readSnapshot(async rpc => {
+      tx.checkedAtBlock = Number(rpc.height);
       if (isGameplay) {
         try {
           validateSigningSnapshot(response.meta, {chainId: rpc.chainId, height: rpc.height});
@@ -111,6 +112,7 @@ export class SigningSubmission {
       return {account, prepared};
     }, isReactor || isGenerator ? {height: response.meta?.height} : {});
     check();
+    tx.checkedAtBlock = Number(accountSnapshot.observedHeight);
     if (isReactor || isGenerator) {
       // The pinned read signs with the indexed height's sequence. If the signer
       // has committed since then, wait for the index instead of signing stale.

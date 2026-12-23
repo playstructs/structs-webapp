@@ -1,6 +1,7 @@
 import {DTest, DTestSuite} from "../framework/DTestFramework";
 import {StructListener} from "../grass_listeners/StructListener";
 import {DestroyedStructManager} from "../managers/DestroyedStructManager";
+import {PreviewStructManager} from "../managers/PreviewStructManager";
 import {StructManager} from "../managers/StructManager";
 import {GameState} from "../models/GameState";
 import {KeyPlayer} from "../models/KeyPlayer";
@@ -182,6 +183,30 @@ export class DestroyedStructTest extends DTestSuite {
 
     this.assertEquals(find([wreck, replacement]), '5-100');
     this.assertEquals(find([wreck]), '5-90');
+  });
+
+  // The copies loaded for a preview are never updated, so a ship that was alive
+  // in one must not turn up on the raid map after it has been destroyed there.
+  previewCopiesStayOffTheLiveMapsTest = new DTest('previewCopiesStayOffTheLiveMapsTest', function() {
+    const onPlanet = {location_type: 'planet', location_id: '2-1'};
+    const wreck = DestroyedStructTest.makeStruct('5-90', WRECK, onPlanet);
+    const world = DestroyedStructTest.givenStructs([wreck], DESTROYED_AT + 5);
+    world.gameState.previewDefenderStructs = {'5-90': DestroyedStructTest.makeStruct('5-90', ONLINE, onPlanet)};
+    world.gameState.previewAttackerStructs = {'5-91': DestroyedStructTest.makeStruct('5-91', ONLINE, {...onPlanet, slot: 1})};
+    const preview = new PreviewStructManager(world.gameState, null, null);
+    preview.isCommandStruct = () => false;
+    const at = (manager, slot) => manager.getStructByPositionAndPlayerId('1-1', 'planet', '2-1', '2-1', 'space', slot, false, null);
+    const manager = new DestroyedStructManager(world.gameState, world.structManager);
+    manager.track(PLAYER_TYPES.PLAYER, wreck);
+
+    this.assertEquals(preview.getStructById('5-90').isDestroyed(), false);
+    DestroyedStructTest.withMapLayers(world, '5-90', () => manager.sweep());
+
+    this.assertEquals(world.structManager.getStructById('5-90'), null);
+    this.assertEquals(world.structManager.getStructById('5-91'), null);
+    this.assertEquals(at(world.structManager, 0), null);
+    this.assertEquals(at(preview, 0).id, '5-90');
+    this.assertEquals(at(preview, 1).id, '5-91');
   });
 
   // Asked for before the sweep, answered after it.

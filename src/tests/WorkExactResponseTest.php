@@ -84,8 +84,8 @@ class WorkExactResponseTest extends ApiManagerTestCase
             $db->executeStatement("INSERT INTO structs.struct_type(id,category,planetary_mining,passive_draw_p) VALUES (990940,'planet','oreMiningRig',10)");
             $db->executeStatement("INSERT INTO structs.planet(id,owner,status,map) VALUES ('2-990940','1-990940','active','{\"land\":[\"5-990940\"]}')");
             $db->executeStatement("INSERT INTO structs.player(id,primary_address,planet_id) VALUES('1-990940','production-fixture','2-990940')");
-            $db->executeStatement("INSERT INTO structs.struct(id,index,type,owner,location_type,location_id,operating_ambit,slot,is_destroyed,created_at)
-                VALUES ('5-990940',990940,990940,'1-990940','planet','2-990940','land',0,false,to_timestamp(20756 * 86400::bigint))");
+            $db->executeStatement("INSERT INTO structs.struct(id,index,type,owner,location_type,location_id,operating_ambit,slot,is_destroyed)
+                VALUES ('5-990940',990940,990940,'1-990940','planet','2-990940','land',0,false)");
             $db->executeStatement("INSERT INTO structs.struct_attribute(id,object_id,object_type,attribute_type,val)
                 VALUES ('1-5-990940','5-990940','struct','status',7)");
             $db->executeStatement("INSERT INTO structs.grid(id,object_id,object_type,attribute_type,val)
@@ -138,38 +138,26 @@ class WorkExactResponseTest extends ApiManagerTestCase
                 $production['solved_today'], $production['progress_reset'], $production['run_complete']]);
             $this->assertSame([], $this->read($db, static fn (WorkManager $manager) => $manager->getAllWorkByPlayerId('1-990940')));
 
-            // The next day keeps the streak, the day after loses it.
+            // The next day keeps the streak, the day after loses it. That is
+            // reported for the rig that was online on the day of the last step.
             $db->executeStatement('UPDATE structs.production_clock SET day=20757');
             $production = $this->production($db);
             $this->assertSame(['', 1, 2, false], [$production['activation_blocker'], $production['progress'],
                 $production['next_step'], $production['progress_reset']]);
             $db->executeStatement('UPDATE structs.production_clock SET day=20758');
+            $this->recordStatus($db, 20756 * 86400 - 1, 990940, 7);
+            $this->recordStatus($db, 20756 * 86400 + 60, 990940, 3);
+            $this->recordStatus($db, 20756 * 86400 + 60, 990939, 7);
+            $this->recordStatus($db, 20757 * 86400, 990940, 7);
+            $this->assertFalse($this->production($db)['progress_reset'], 'Built that day to replace the rig that made the step');
+            $this->recordStatus($db, 20757 * 86400 - 1, 990940, 7);
             $production = $this->production($db);
             $this->assertSame([0, 1, true], [$production['progress'], $production['next_step'], $production['progress_reset']]);
 
-            // A replacement has no streak of its own to lose, before or after it is turned on.
+            // A replacement has no streak of its own to lose before it is turned on either.
             $db->executeStatement("UPDATE structs.production_slot SET struct_id='' WHERE player_id='1-990940'");
             $this->assertFalse($this->production($db)['progress_reset']);
             $db->executeStatement("UPDATE structs.production_slot SET struct_id='5-990940' WHERE player_id='1-990940'");
-            $db->executeStatement("UPDATE structs.struct SET created_at=to_timestamp(20757 * 86400::bigint) WHERE id='5-990940'");
-            $this->assertFalse($this->production($db)['progress_reset']);
-
-            // Replaying the chain's history records an old rig as if it were new,
-            // but keeps the blocks that its activity happened in.
-            $db->executeStatement("INSERT INTO structs.ledger(time,address,amount_p,block_height,action,direction,denom) VALUES
-                (to_timestamp(20757 * 86400::bigint - 1),'replay-fixture',1,4796500,'received','credit','ualpha'),
-                (to_timestamp(20757 * 86400::bigint + 1),'replay-fixture',1,4796501,'received','credit','ualpha')");
-            $activity = "INSERT INTO structs.planet_activity(time,seq,planet_id,category,detail,block_height)
-                VALUES (to_timestamp(20758 * 86400::bigint),%d,'2-990940','struct_status','{\"struct_id\":\"%s\",\"status\":7}',%d)";
-            $db->executeStatement(sprintf($activity, 990001, '5-990939', 4796000));
-            $db->executeStatement(sprintf($activity, 990002, '5-990940', 4796501));
-            $this->assertFalse($this->production($db)['progress_reset'], 'Another rig, or one built after that day');
-            $db->executeStatement(sprintf($activity, 990003, '5-990940', 4796500));
-            $this->assertTrue($this->production($db)['progress_reset']);
-            $db->executeStatement("DELETE FROM structs.planet_activity WHERE planet_id='2-990940'");
-
-            $db->executeStatement("UPDATE structs.struct SET created_at=to_timestamp(20756 * 86400::bigint) WHERE id='5-990940'");
-            $this->assertTrue($this->production($db)['progress_reset']);
 
             // A run that paid out on its last day has no progress to lose. An
             // earlier payout belongs to an earlier run.
@@ -234,6 +222,12 @@ class WorkExactResponseTest extends ApiManagerTestCase
         $db->executeStatement('RESET search_path');
 
         return $values;
+    }
+
+    private function recordStatus(\Doctrine\DBAL\Connection $db, int $time, int $structIndex, int $status): void
+    {
+        $db->executeStatement('INSERT INTO structs.stat_struct_status(time,object_index,value,block_height)
+            VALUES(to_timestamp(:time::bigint),:index,:status,4796001)', ['time' => $time, 'index' => $structIndex, 'status' => $status]);
     }
 
     private function recordPayout(\Doctrine\DBAL\Connection $db, int $day): void

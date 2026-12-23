@@ -888,8 +888,11 @@ export class SigningQueueManager {
     tx.response = response ? savedResponse : null;
     tx.status = response?.stage === 'committed' && response.code === 0 ? TX_STATUS.SUCCEEDED : TX_STATUS.DROPPED;
     tx.error = error;
-    // A transaction that made it into a block has that height instead.
-    tx.refusedAtBlock = response?.stage === 'committed' ? null : this.gameState.currentBlockHeight;
+    // A transaction that made it into a block has that height instead. The node
+    // that refused it can be ahead of the last block announced to this page.
+    tx.refusedAtBlock = response?.stage === 'committed'
+      ? null
+      : Math.max(this.gameState.currentBlockHeight || 0, tx.checkedAtBlock || 0);
     if (!tx.error && tx.status !== TX_STATUS.SUCCEEDED) {
       tx.error = response?.stage === 'expired'
         ? 'Transaction expired without execution'

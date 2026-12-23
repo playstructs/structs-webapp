@@ -79,7 +79,7 @@ export class RaidStatusListener extends AbstractGrassListener {
 
     this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].setPlanetRaidStatus(messageData.detail.status);
 
-    window.dispatchEvent(new TaskCmdKillEvent(messageData.detail.fleet_id));
+    window.dispatchEvent(new TaskCmdKillEvent(messageData.detail.fleet_id, messageData.block_height));
   }
 
   raidShieldVulnerable(messageData) {

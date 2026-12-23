@@ -113,7 +113,7 @@ export class TaskManager {
         // TASK_CMD_KILL
         // Can be dispatched anywhere to kill tasks.
         window.addEventListener(EVENTS.TASK_CMD_KILL, function (event) {
-            this.terminate(event.pid);
+            this.handleKillCommand(event.pid, event.block);
         }.bind(this));
 
         // TASK_CMD_PAUSE
@@ -216,6 +216,21 @@ export class TaskManager {
     handleSpawnCommand(task_state) {
         this.requireObservedWork();
         this.lookUpWork();
+    }
+
+    /**
+     * Work the chain has ended must not start again from a list read before then,
+     * so a list still on its way is refused and asked for again.
+     *
+     * @param {string} pid
+     * @param {number|null} block the one that ended the work, if the chain did
+     */
+    handleKillCommand(pid, block) {
+        this.terminate(pid);
+        if (block) {
+            this.requireObservedWork(block);
+            this.proofRetryNeeded ||= this.work_request !== null;
+        }
     }
 
     /**
@@ -1005,11 +1020,12 @@ export class TaskManager {
     }
 
     /**
-     * Requires the next accepted work snapshot to be at least as new as the
-     * current block.
+     * Requires the next accepted work snapshot to be at least as new as a block.
+     *
+     * @param {number} block
      */
-    requireObservedWork() {
-        const height = BigInt(this.gameState.currentBlockHeight);
+    requireObservedWork(block = this.gameState.currentBlockHeight) {
+        const height = BigInt(block);
         if (height > this.workHeightFloor) {
             this.workHeightFloor = height;
         }

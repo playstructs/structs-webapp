@@ -310,7 +310,7 @@ export class StructListener extends AbstractGrassListener {
         && struct
         && (struct.owner === this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id)
       ) {
-        window.dispatchEvent(new TaskCmdKillEvent(messageData.detail.struct_id));
+        window.dispatchEvent(new TaskCmdKillEvent(messageData.detail.struct_id, block));
       }
 
       // Announced from both listeners, since the player's fleet reports on the

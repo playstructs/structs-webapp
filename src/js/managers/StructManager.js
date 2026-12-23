@@ -268,13 +268,7 @@ export class StructManager {
     /**
      * @type {Struct[]}
      */
-    const allStructs = [
-      ...Object.values(this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].structs),
-      ...Object.values(this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].structs),
-      ...Object.values(this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].structs),
-      ...Object.values(this.gameState.previewDefenderStructs),
-      ...Object.values(this.gameState.previewAttackerStructs)
-    ];
+    const allStructs = this.getStructSources().flatMap(structs => Object.values(structs));
 
     const structsAtPosition = allStructs.filter(struct =>
       struct.owner === playerId
@@ -421,6 +415,19 @@ export class StructManager {
   }
 
   /**
+   * Where structs are looked up, in order of preference.
+   *
+   * @return {Object<string, Struct>[]} structs by id
+   */
+  getStructSources() {
+    return [
+      this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].structs,
+      this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].structs,
+      this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].structs
+    ];
+  }
+
+  /**
    * Gets a struct by ID from all available struct objects. O(1) lookup.
    *
    * @param {string} structId
@@ -431,12 +438,7 @@ export class StructManager {
       return null;
     }
 
-    return this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].structs[structId]
-      || this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].structs[structId]
-      || this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].structs[structId]
-      || this.gameState.previewDefenderStructs[structId]
-      || this.gameState.previewAttackerStructs[structId]
-      || null;
+    return this.getStructSources().find(structs => structs[structId])?.[structId] ?? null;
   }
 
   /**
@@ -547,7 +549,7 @@ export class StructManager {
     const struct = this.markDestroyed(structId, block);
     let isOwnStruct = true;
 
-    window.dispatchEvent(new TaskCmdKillEvent(structId));
+    window.dispatchEvent(new TaskCmdKillEvent(structId, block));
 
     if (struct) {
       isOwnStruct = struct.owner === this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id;
