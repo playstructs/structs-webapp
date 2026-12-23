@@ -133,7 +133,7 @@ export class MenuResetTest extends DTestSuite {
     });
   });
 
-  fleetCardsKeepProgressButNotQuestionsTest = new DTest('fleetCardsKeepProgressButNotQuestionsTest', function(option, value, kept) {
+  fleetCardsKeepProgressButNotQuestionsTest = new DTest('fleetCardsKeepProgressButNotQuestionsTest', function([option, value, kept]) {
     MenuResetTest.withMenu(({router, options}) => {
       router.goto('Fleet', 'index', {[option]: value});
       MenuPage.close();
