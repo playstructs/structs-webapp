@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {Registry, DirectSecp256k1HdWallet} from '@cosmjs/proto-signing';
 import {SigningStargateClient,defaultRegistryTypes} from '@cosmjs/stargate';
-import {fromHex} from '@cosmjs/encoding';
+import {fromHex,toBech32} from '@cosmjs/encoding';
 import {Comet38Client} from '@cosmjs/tendermint-rpc';
 import {TxRaw,TxBody} from 'cosmjs-types/cosmos/tx/v1beta1/tx';
 import {BaseAccount} from 'cosmjs-types/cosmos/auth/v1beta1/auth';
@@ -415,6 +415,73 @@ async function legacyAndEpoch(){
   console.log('Legacy unknown/no-codec records, stale evidence, corrupt/versioned stores, tampered bytes and intents from another release remain protected.');
 }
 
+/** What the release before the upgrade could have left in this browser. */
+async function earlierRelease(){
+  const earlier='v0.22.0',other=toBech32('structs',new Uint8Array(20).fill(9));
+  const hash='B'.repeat(64),context={chain_id:CHAIN.ID,protocol:earlier,source_height:'4700000',proof_nonce:'3'};
+  const saved=(f,id,fields)=>({...f.queue.getTransaction(f.enqueue()).toJSON(),id,message:null,messages:null,intentProtocol:earlier,...fields});
+  const intents={
+    device:{kind:'device_change',version:1,ownerId:'1-1',address:other,operation:'revoke',permissions:null,expectedPermissions:null,context},
+    registration:{kind:'address_register',version:1,ownerId:'1-1',address:other,pubkey:'02'+'a'.repeat(64),signature:'b'.repeat(128),permissions:'1',
+      proof:{chain_id:CHAIN.ID,protocol:'v0.21.0',source_height:'4700000',player_id:'1-1',address:other,proof_nonce:null,registered_player_id:'',timeout_height:'4700060'}},
+    // Neither the message nor its fields exist any more.
+    gameplay:{kind:'gameplay',version:1,ownerId:'1-1',typeUrl:'/structs.structs.MsgRemoved',payload:{was:'valid'}},
+    transfer:{kind:'alpha_transfer',version:1,ownerId:'1-1',recipientId:'1-2',recipientAddress:other,amount:'1000000'},
+  };
+  const empty=async()=>{const f=await fixture();f.storage.values.clear();return f;};
+  for(const [name,intent] of Object.entries(intents)){
+    const seed=await fixture(),submission=await seed.submission.prepare(seed.queue.getTransaction(seed.enqueue())),records={
+      done:saved(seed,`${name}-done`,{intent,status:TX_STATUS.SUCCEEDED,response:{stage:'committed',code:0,transactionHash:hash,height:'4700001'}}),
+      dropped:saved(seed,`${name}-dropped`,{intent,status:TX_STATUS.DROPPED,error:'Refused'}),
+      unsent:saved(seed,`${name}-unsent`,{intent,intentProtocol:null}),
+      signed:saved(seed,`${name}-signed`,{intent,status:TX_STATUS.PREPARING,submission}),
+    };
+    // Finished history never stops new signing, and stays readable.
+    const f=await empty();
+    for(const [id,phase] of [['done','settled'],['dropped','settled'],['signed','prepared']]){
+      f.storage.setItem(f.journal.prefix+records[id].id,JSON.stringify({version:1,chainId:CHAIN.ID,accountAddress:account.address,
+        phase,updatedAt:Date.now(),transaction:records[id]}));
+    }
+    const queue=f.makeQueue();queue.loadPersistedState();
+    assert.equal(queue.recoveryError,null,name);
+    const id=f.enqueue(queue);await f.tick(queue);
+    assert.equal(queue.recoveryError,null,name);assert.equal(f.control.signs,1,name);assert.equal(f.control.sends,1,name);
+    assert.equal(queue.getTransaction(id).status,TX_STATUS.UNKNOWN);
+    assert.equal(queue.getTransaction(records.done.id).status,TX_STATUS.SUCCEEDED);
+    assert.deepEqual(queue.getTransaction(records.done.id).intent,intent);
+    assert.equal(queue.getTransaction(records.signed.id).status,TX_STATUS.DROPPED,'Signed but never sent');
+    assert.equal(f.journal.read().find(record=>record.transaction.id===records.signed.id).phase,'settled');
+
+    // An unsent action needs the player to ask for it again.
+    const g=await empty();g.enqueue();
+    const key=g.queue.getStorageKey(),state=JSON.parse(g.storage.getItem(key));
+    state.immediateQueue=[records.unsent];g.storage.setItem(key,JSON.stringify(state));
+    const reload=g.makeQueue();reload.loadPersistedState();
+    assert.equal(reload.recoveryError,null,name);assert.equal(reload.immediateQueue.length,0,name);
+    await g.tick(reload);await g.tick(reload);
+    assert.equal(g.control.signs,0,name);assert.equal(g.control.sends,0,name);
+    assert.equal(reload.getTransaction(records.unsent.id).status,TX_STATUS.DROPPED);
+    g.enqueue(reload);await g.tick(reload);assert.equal(g.control.sends,1,name);
+  }
+
+  // One that was sent is still looked up, and still holds back new signing until then.
+  const h=await empty();const seed=h.enqueue();await h.tick();
+  const record=h.journal.read()[0];Object.assign(record.transaction,{intent:intents.device,intentProtocol:earlier,message:null});
+  h.storage.values.clear();h.storage.setItem(h.journal.prefix+seed,JSON.stringify(record));
+  const waiting=h.makeQueue();waiting.loadPersistedState();
+  assert.equal(waiting.recoveryError,null);assert.ok(waiting.hasUnresolvedSubmissions());
+  h.commit(record.transaction.submission.hash);await waiting.reconcilePending();
+  assert.equal(waiting.getTransaction(seed).status,TX_STATUS.SUCCEEDED);assert.equal(waiting.hasUnresolvedSubmissions(),false);
+
+  // This release's own records still have to be valid.
+  const strict=await empty();const bad=saved(strict,'bad',{intent:intents.gameplay,intentProtocol:CHAIN.PROTOCOL,status:TX_STATUS.SUCCEEDED});
+  assert.equal(SigningTransaction.fromJSON(bad),null);
+  assert.equal(SigningTransaction.fromJSON({...bad,intentProtocol:earlier,intent:{was:'no kind'}}),null);
+  assert.throws(()=>strict.queue.enqueueDeviceChange(intents.device),/another release/);
+  assert.throws(()=>strict.queue.enqueueRegistration({...intents.registration,proof:{...intents.registration.proof,protocol:earlier}}),/another release/);
+  console.log('Earlier releases: finished history never blocks signing, unsent and unsent-but-signed work is dropped, sent work is still reconciled.');
+}
+
 async function overlappingTabs(){
   const f=await fixture();const id=f.enqueue();const second=f.makeQueue();second.loadPersistedState();
   const gate=deferred();f.control.signGate=gate;
@@ -563,7 +630,7 @@ async function accountHandoff(){
 async function main(){
   wallet=await DirectSecp256k1HdWallet.fromMnemonic(TEST_MNEMONIC,{prefix:'structs'});
   [account]=await wallet.getAccounts();registry=new Registry([...defaultRegistryTypes,...msgTypes]);
-  await acceptedReload();await failureAndUnknown();await connectionChangedBeforeSend();await quarantineRecovery();await expiredSubmissionRecovery();await consumedSequenceRecovery();await storageAndPrepared();await legacyAndEpoch();await overlappingTabs();
+  await acceptedReload();await failureAndUnknown();await connectionChangedBeforeSend();await quarantineRecovery();await expiredSubmissionRecovery();await consumedSequenceRecovery();await storageAndPrepared();await legacyAndEpoch();await earlierRelease();await overlappingTabs();
   await malformedWalletAndRetention();await actualDeadlines();await logoutRecovery();await accountHandoff();await liveRecovery();
   console.log('Durable signing suite passed. Submission responses are fixtures; optional live recovery is read-only. No transaction broadcast to a chain.');
 }

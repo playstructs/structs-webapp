@@ -74,6 +74,8 @@ class WorkManager
      * Daily extraction and refinement for each of the player's surviving rigs.
      * A lapsed streak reads as zero progress, as a finished run does, so
      * progress_reset reports whether the last solved day went without a payout.
+     * So does a rig that replaced one worked on today, so run_complete reports
+     * whether this rig made the payout.
      *
      * @throws Exception
      */
@@ -94,7 +96,14 @@ class WorkManager
                          AND l.direction = 'credit'
                          AND l.time >= to_timestamp((p.solved_day * p.deadline / (p.day + 1))::double precision)
                          AND l.time < to_timestamp(((p.solved_day + 1) * p.deadline / (p.day + 1))::double precision)
-                   ) AS progress_reset
+                   ) AS progress_reset,
+                   p.solved_today AND p.progress = 0 AND EXISTS (
+                       SELECT
+                       FROM structs.production_slot s
+                       WHERE s.player_id = p.player_id
+                         AND s.kind = p.kind
+                         AND s.struct_id = p.struct_id
+                   ) AS run_complete
             FROM view.production p
             WHERE p.player_id = :player_id
               AND p.struct_id IS NOT NULL

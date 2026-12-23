@@ -20,6 +20,20 @@ export async function readDeviceAuthority(rpc, address) {
   return target;
 }
 
+/** Raised before revoking an address whose balances would not all move to its player. */
+export class PartialSweep extends Error {}
+
+/**
+ * The chain moves a revoked address's Alpha and up to 100 other kinds of coin.
+ * Anything past that, or locked, stays with a key that may be about to be erased.
+ *
+ * @return {Promise<boolean>} whether revoking the address now would move everything
+ */
+export async function sweepsCompletely(rpc, address) {
+  const preview=await new StructsQuery(rpc).SweepPreview({address,priorityDenoms:[]});
+  return !preview.incomplete;
+}
+
 export async function prepareDeviceChange(rpc, tx) {
   const intent=deviceChangeIntent(tx.intent);
   if (BigInt(rpc.height) < BigInt(intent.context.source_height)) {

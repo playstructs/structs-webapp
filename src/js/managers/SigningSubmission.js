@@ -40,6 +40,11 @@ export class SigningSubmission {
    * @return {Promise<object>} the signed submission
    */
   async prepare(tx, assertActive = () => {}) {
+    if (!tx.isFromThisRelease()) {
+      // Final, not deferred: a deferred refusal returns to the head of its lane
+      // and would block every later transaction there until it expires.
+      throw new Error('Queued intent requires current-protocol preparation');
+    }
     const manager = this.manager;
     const query = manager.chainQuery;
     const client = manager.gameState.signingClient;
@@ -129,16 +134,9 @@ export class SigningSubmission {
     } catch (error) {
       throw new SigningDeferredError(error.message);
     }
-    // An intent is rebuilt from current state. Any other saved message must
-    // have been made for this protocol: new codecs do not update an old payload.
     if (tx.intent) {
       tx.message = accountSnapshot.data.prepared.message ?? null;
       tx.messages = accountSnapshot.data.prepared.messages ?? null;
-      tx.intentProtocol = context.protocol;
-    } else if (tx.intentProtocol !== context.protocol) {
-      // Final, not deferred: a deferred refusal returns to the head of its lane
-      // and would block every later transaction there until it expires.
-      throw new Error('Queued intent requires current-protocol preparation');
     }
     const account = accountSnapshot.data.account;
     if (

@@ -179,7 +179,13 @@ export class StructListener extends AbstractGrassListener {
       return;
     }
 
-    if (
+    if ((messageData.detail.status & STRUCT_STATUS_FLAGS.SHIPPED_OUT) > 0) {
+      // Sold to a Fleet Depot. This last status has none of the ship's other
+      // flags, so none of the transitions below apply. The refresh finds it
+      // gone and empties its tile.
+      renderStruct = false;
+
+    } else if (
       (messageData.detail.status_old & STRUCT_STATUS_FLAGS.BUILT) === 0
       && (messageData.detail.status & STRUCT_STATUS_FLAGS.BUILT) > 0
     ) {
@@ -272,9 +278,9 @@ export class StructListener extends AbstractGrassListener {
       // middle of, which holds no lock until a target is picked.
       if (this.gameState.actionBarLock.isLocked()) {
         this.gameState.actionBarLock.clearFromNotification();
-      } else if (structDestroyed && this.isActionSourceStruct(messageData.detail.struct_id)) {
-        // Nothing holds the lock during target selection, so a destroyed source
-        // struct would otherwise leave the player picking a target for a struct
+      } else if ((structDestroyed || !struct) && this.isActionSourceStruct(messageData.detail.struct_id)) {
+        // Nothing holds the lock during target selection, so a destroyed or sold
+        // source struct would otherwise leave the player picking a target for a struct
         // that no longer exists and sending an action the chain will reject.
         this.gameState.actionBarLock.clearFromNotification();
 

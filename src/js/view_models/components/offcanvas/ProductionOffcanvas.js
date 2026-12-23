@@ -235,7 +235,7 @@ export class ProductionOffcanvas extends AbstractViewModelComponent {
     return `
       <div class="production-panel">
         ${wasReset ? this.renderAlert('icon-info', this.menu.idle) : ''}
-        ${production?.isRunComplete() ? this.renderCooldown(production) : ''}
+        ${production?.run_complete ? this.renderCooldown(production) : ''}
         ${steps.join('')}
       </div>
     `;

@@ -15,6 +15,7 @@ import {registrationIntent} from "../util/RegistrationIntent";
 import {generatorIntent} from "../util/GeneratorIntent";
 import {gameplayIntent} from "../util/GameplayIntent";
 import {workSubmissionMatches} from "../util/WorkSubmission";
+import {assertCurrentProtocol} from "../util/ChainProtocol";
 import {isHistoricalSubmission} from "../util/SubmissionHistory";
 
 /**
@@ -260,6 +261,7 @@ export class SigningQueueManager {
    * @return {string} transaction id
    */
   enqueueDeviceChange(value) {
+    assertCurrentProtocol(value.context);
     return this.#enqueueIntent(deviceChangeIntent(value));
   }
 
@@ -296,6 +298,7 @@ export class SigningQueueManager {
    * @return {string} transaction id
    */
   enqueueRegistration(value) {
+    assertCurrentProtocol(value.proof);
     return this.#enqueueIntent(registrationIntent(value));
   }
 
@@ -946,6 +949,16 @@ export class SigningQueueManager {
         this.unresolved.delete(tx.id);
         this.#rememberCompleted(tx);
         if (notify) this.settle(tx);
+      } else if (record.phase === 'prepared' && !tx.isFromThisRelease()) {
+        // Never sent, as below, but agreed to under an earlier release.
+        const notify = known && !known.isTerminal();
+        tx.submission = null;
+        tx.status = TX_STATUS.DROPPED;
+        tx.error = 'Unsent intent predates this release';
+        this.unresolved.delete(tx.id);
+        this.#rememberCompleted(tx);
+        if (persistLegacy) journal.write(tx, 'settled');
+        if (notify) this.settle(tx);
       } else if (record.phase === 'prepared') {
         // A send always replaces this record with 'broadcasting' before any
         // network call, so a prepared record was never transmitted. Rebuild
@@ -1375,6 +1388,7 @@ export class SigningQueueManager {
             throw new Error('Unknown intent state; recovery required');
           } else if (
             Date.now() - tx.createdAt > SIGNING_QUEUE.MAX_QUEUE_AGE_MS
+            || !tx.isFromThisRelease()
             || (!tx.intent && !this.registry.lookupType(tx.message.typeUrl))
           ) {
             tx.status = TX_STATUS.DROPPED;

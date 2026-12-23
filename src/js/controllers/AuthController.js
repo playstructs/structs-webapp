@@ -40,6 +40,8 @@ import {RecoverAccountSuccessViewModel} from "../view_models/login/RecoverAccoun
 import {RecoverAccountFailViewModel} from "../view_models/login/RecoverAccountFailViewModel";
 import {LogoutPermissionsWarningViewModel} from "../view_models/logout/LogoutPermissionsWarningViewModel";
 import {LogoutAssetsWarningViewModel} from "../view_models/logout/LogoutAssetsWarningViewModel";
+import {LogoutAssetsRemainViewModel} from "../view_models/logout/LogoutAssetsRemainViewModel";
+import {PartialSweep} from "../managers/DeviceChangePreparation";
 import {LogoutDeviceConfirmViewModel} from "../view_models/logout/LogoutDeviceConfirmViewModel";
 import {MenuPage} from "../framework/MenuPage";
 import {MenuWaitingOptions} from "../options/MenuWaitingOptions";
@@ -389,10 +391,13 @@ export class AuthController extends AbstractController {
     if (addressToRevoke) {
       const signal=MenuPage.router.navigationSignal;
       const isCurrentDevice=addressToRevoke === this.gameState.signingAccount.address;
-      this.authManager.revokeAddress(addressToRevoke,signal).then(success=>{
+      const acceptPartialSweep=options.acceptPartialSweep === true;
+      this.authManager.revokeAddress(addressToRevoke,signal,{acceptPartialSweep}).then(success=>{
         if (!signal.aborted && (!success || !isCurrentDevice)) MenuPage.router.goto('Account','devices');
       }).catch(error=>{
-        if (!signal.aborted) {
+        if (!signal.aborted && error instanceof PartialSweep) {
+          MenuPage.router.goto('Auth','logoutAssetsRemain',options);
+        } else if (!signal.aborted) {
           console.debug('[DeviceRevocation] revocation unavailable:',error);
           MenuPage.router.goto('Account','devices');
         }
@@ -415,6 +420,14 @@ export class AuthController extends AbstractController {
    */
   logoutAssetsWarning(playerAddress) {
     const viewModel = new LogoutAssetsWarningViewModel(this.gameState, playerAddress);
+    viewModel.render();
+  }
+
+  /**
+   * @param {PlayerAddress} playerAddress
+   */
+  logoutAssetsRemain(playerAddress) {
+    const viewModel = new LogoutAssetsRemainViewModel(this.gameState, playerAddress);
     viewModel.render();
   }
 

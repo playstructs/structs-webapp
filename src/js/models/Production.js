@@ -23,20 +23,15 @@ export class Production {
     this.deadline = null;
     /** @type {boolean} Whether a run was lost to a missed day and has not been restarted. */
     this.progress_reset = false;
-  }
-
-  /**
-   * @return {boolean} whether today's step was the last of a run
-   */
-  isRunComplete() {
-    return this.solved_today && this.progress === 0;
+    /** @type {boolean} Whether today's step was the last of a run, made by this very struct. */
+    this.run_complete = false;
   }
 
   /**
    * @return {number} steps to show as done; a finished run stays up until the Daily Reset
    */
   getStepsDone() {
-    return this.isRunComplete() ? this.required : this.progress;
+    return this.run_complete ? this.required : this.progress;
   }
 
   /**

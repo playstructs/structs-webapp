@@ -79,12 +79,16 @@ export class StructManager {
       return false;
     }
 
-    const structType = this.gameState.structTypes.getStructTypeById(struct.type);
-    if (!structType || (!structType.hasPlanetaryMining() && !structType.hasPlanetaryRefinery())) {
-      return false;
-    }
+    return this.isOreRig(struct) && this.isPlanetRaided(struct.location_id);
+  }
 
-    return this.isPlanetRaided(struct.location_id);
+  /**
+   * @param {Struct} struct
+   * @return {boolean} whether it extracts or refines ore
+   */
+  isOreRig(struct) {
+    const structType = this.gameState.structTypes.getStructTypeById(struct.type);
+    return !!structType && (structType.hasPlanetaryMining() || structType.hasPlanetaryRefinery());
   }
 
   /**
@@ -325,6 +329,54 @@ export class StructManager {
   }
 
   /**
+   * Forgets a struct the chain no longer has, and empties its tile.
+   *
+   * @param {Struct} struct
+   * @param {string|null} mapId
+   */
+  removeStructFromMap(struct, mapId) {
+    const tileType = this.getTileTypeFromStruct(struct);
+    const ambit = struct.operating_ambit.toUpperCase();
+    const slot = struct.slot;
+    const playerId = struct.owner;
+
+    // Kill the build task worker
+    window.dispatchEvent(new TaskCmdKillEvent(struct.id));
+
+    this.gameState.removeStruct(struct.id);
+
+    if (tileType) {
+      this.gameState.removePendingBuild(tileType, ambit, slot, playerId);
+    }
+
+    // Clear the struct layer tile
+    window.dispatchEvent(new ClearStructTileEvent(
+      mapId,
+      tileType,
+      ambit,
+      slot,
+      playerId
+    ));
+
+    // Clear the tile selection's data-struct-id
+    window.dispatchEvent(new UpdateTileStructIdEvent(
+      mapId,
+      tileType,
+      ambit,
+      slot,
+      playerId,
+      ''  // Empty string to clear the struct ID
+    ));
+
+    if (
+      HUDViewModel.currentSelectedTile
+      && HUDViewModel.currentSelectedTile.structId === struct.id
+    ) {
+      HUDViewModel.currentSelectedTile.structId = null;
+    }
+  }
+
+  /**
    * Finalizes a build cancel once the chain confirms it.
    *
    * @param {string} structId
@@ -335,46 +387,8 @@ export class StructManager {
     let isOwnStruct = true;
 
     if (struct) {
-      const tileType = this.getTileTypeFromStruct(struct);
-      const ambit = struct.operating_ambit.toUpperCase();
-      const slot = struct.slot;
-      const playerId = struct.owner;
-      isOwnStruct = playerId === this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id;
-
-      // Kill the build task worker
-      window.dispatchEvent(new TaskCmdKillEvent(structId));
-
-      this.gameState.removeStruct(structId);
-
-      if (tileType) {
-        this.gameState.removePendingBuild(tileType, ambit, slot, playerId);
-      }
-
-      // Clear the struct layer tile
-      window.dispatchEvent(new ClearStructTileEvent(
-        mapId,
-        tileType,
-        ambit,
-        slot,
-        playerId
-      ));
-
-      // Clear the tile selection's data-struct-id
-      window.dispatchEvent(new UpdateTileStructIdEvent(
-        mapId,
-        tileType,
-        ambit,
-        slot,
-        playerId,
-        ''  // Empty string to clear the struct ID
-      ));
-
-      if (
-        HUDViewModel.currentSelectedTile
-        && HUDViewModel.currentSelectedTile.structId === structId
-      ) {
-        HUDViewModel.currentSelectedTile.structId = null;
-      }
+      isOwnStruct = struct.owner === this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id;
+      this.removeStructFromMap(struct, mapId);
     }
 
     // Release the lock only for the player's own pending cancel; clearing
@@ -445,6 +459,21 @@ export class StructManager {
     const wasOnline = oldStruct ? oldStruct.isOnline() : null;
 
     const struct = await this.guildAPI.getStruct(structId);
+
+    if (!struct) {
+      // A ship sold to a Fleet Depot is gone at once. Destroyed structs are left
+      // to DestroyedStructManager, which waits for their animations.
+      const known = this.getStructById(structId);
+      if (known && !known.isDestroyed()) {
+        if (this.isAbandonedPlanetaryStruct(known)) {
+          this.gameState.removeStruct(structId);
+        } else {
+          this.removeStructFromMap(known, this.gameState[mapType]?.mapId ?? null);
+        }
+        window.dispatchEvent(new RefreshActionBarEvent());
+      }
+      return null;
+    }
 
     // Departing a planet abandons its planetary structs, and their status
     // changes can still be arriving after the owner has reached a new planet.

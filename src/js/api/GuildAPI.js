@@ -1,6 +1,6 @@
 import {registrationProofContext, registrationProofMessage} from "../util/RegistrationProof";
 import {CHAIN} from "../constants/ChainConstants";
-import {validateReadSnapshot} from "../util/ChainProtocol";
+import {assertCurrentProtocol, validateReadSnapshot} from "../util/ChainProtocol";
 import {JsonAjaxer} from "../framework/JsonAjaxer";
 import {GuildFactory} from "../factories/GuildFactory";
 import {PlayerFactory} from "../factories/PlayerFactory";
@@ -160,6 +160,7 @@ export class GuildAPI {
     ));
     this.handleResponseFailure(response);
     const proof = registrationProofContext(response.data);
+    assertCurrentProtocol(proof);
     if (proof.player_id !== playerId || proof.address !== address) {
       throw new Error('Registration proof identity mismatch');
     }
@@ -1073,7 +1074,7 @@ export class GuildAPI {
     const jsonResponse = await this.ajax.get(`${this.apiUrl}/struct/${structId}`);
     const response = this.guildAPIResponseFactory.make(jsonResponse);
     this.handleResponseFailure(response);
-    return this.structFactory.make(response.data, response.meta);
+    return response.data ? this.structFactory.make(response.data, response.meta) : null;
   }
 
   /**

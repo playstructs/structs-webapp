@@ -43,7 +43,8 @@ export function transferSourceQuery(tx) {
     if (wire.typeUrl !== '/structs.structs.MsgPlayerSend') throw new Error('Expected an address transfer');
     message = MsgPlayerSend.decode(wire.value);
     if (message.fromAddress !== transfer.source || message.toAddress !== transfer.destination
-        || message.toAddress !== intent.recipientAddress) throw new Error('Signed transfer addresses changed');
+        || message.toAddress !== intent.recipientAddress
+        || !['', intent.ownerId].includes(message.fromOwnerId)) throw new Error('Signed transfer addresses changed');
   }
   if (message.creator !== tx.accountAddress || message.amount.length !== 1
       || message.amount[0].denom !== 'ualpha' || message.amount[0].amount !== intent.amount) {

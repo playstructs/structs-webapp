@@ -159,6 +159,14 @@ async function grassWakeTests(base) {
   assert.equal((await result).address, base.address);
   assert.equal(pendingReads, 2);
   assert.equal(listeners.size, 0);
+
+  // A request made under an earlier release can never be approved, so the code is given up.
+  const outdated = {...pendingRow(base), proof_protocol: 'v0.22.0'};
+  manager.guildAPI.getPendingAddressByCode = async () => outdated;
+  localStorage.setItem(manager.activationCodeStorageKey(), JSON.stringify(outdated));
+  await assert.rejects(manager.waitForPendingDevice(outdated, new AbortController().signal), /needs a new code/);
+  assert.equal(localStorage.getItem(manager.activationCodeStorageKey()), null);
+  assert.equal(listeners.size, 0);
 }
 
 async function activationTests(base, memory) {
@@ -402,7 +410,7 @@ async function main() {
   assert.equal(registrationProofMessage(base.proof),
     'CHAINstructstestnet-111|REGISTERADDRESSPLAYER1-1ADDRESSstructs19rl4cm2hmr8afy4kldpxz3fka4jguq0acpz60aNONCE9007199254740993');
   for (const patch of [{proof_nonce:9007199254740992},{proof_nonce:'01'},{proof_nonce:'18446744073709551616'},
-      {chain_id:'wrong-chain'},{protocol:'v0.22.0'},{timeout_height:'4796000'},{registered_player_id:'1-1'},{source_height:4796000}]) {
+      {chain_id:'wrong-chain'},{protocol:'latest'},{timeout_height:'4796000'},{registered_player_id:'1-1'},{source_height:4796000}]) {
     assert.throws(()=>registrationProofContext({...base.proof,...patch}));
   }
   assert.throws(()=>pendingRegistrationProof({}),/context/,'Legacy pending rows need new consent');

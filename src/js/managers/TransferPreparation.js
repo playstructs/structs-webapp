@@ -7,7 +7,7 @@ import {isUint64} from "../util/ExactInteger";
 
 /**
  * Build the signed messages for an Alpha transfer. Reads only within the
- * caller's pinned snapshot and never provisions a vault.
+ * caller's pinned snapshot.
  *
  * @param rpc
  * @param {object} tx
@@ -63,9 +63,6 @@ export async function prepareTransfer(rpc, tx, indexedPlayer) {
       },
     };
   } else {
-    if (!vault.provisioned) {
-      throw new Error('An address transfer requires a provisioned source vault');
-    }
     destination = intent.recipientAddress;
   }
 
@@ -78,6 +75,9 @@ export async function prepareTransfer(rpc, tx, indexedPlayer) {
       fromAddress: source,
       toAddress: destination,
       amount: [{denom: 'ualpha', amount: intent.amount}],
+      // Funds can reach a vault before the chain knows whose it is. Naming the
+      // owner lets this first withdrawal provision it.
+      ...(vault.provisioned ? {} : {fromOwnerId: intent.ownerId}),
     },
   };
   const collects = collection.messages.length > 0;

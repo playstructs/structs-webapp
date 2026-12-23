@@ -1,6 +1,7 @@
 <?php
 
 use App\Manager\WorkManager;
+use App\Manager\PlayerManager;
 use App\Manager\StructManager;
 use App\Tests\ApiManagerTestCase;
 use Doctrine\DBAL\DriverManager;
@@ -108,6 +109,15 @@ class WorkExactResponseTest extends ApiManagerTestCase
             $this->assertSame([3, 0, 1, true, false], [$production['required'], $production['progress'],
                 $production['next_step'], $production['online'], $production['progress_reset']]);
             $this->assertSame('active', $production['activation_blocker']);
+            $db->executeStatement("INSERT INTO structs.grid(id,object_id,object_type,attribute_type,val)
+                VALUES ('4-1-990940','1-990940','player','structsLoad',25010)");
+            $this->assertSame([[7, 7], 25010], $this->rig($db));
+
+            // Midnight leaves the stored status and power use as they were.
+            $db->executeStatement('UPDATE structs.production_clock SET day=20757');
+            $this->assertFalse($this->production($db)['online']);
+            $this->assertSame([[3, 3], 25000], $this->rig($db));
+            $db->executeStatement('UPDATE structs.production_clock SET day=20756');
 
             $db->executeStatement("UPDATE structs.planet SET location_list_start='9-990941' WHERE id='2-990940'");
             $this->assertSame('under_raid', $this->production($db)['submission_blocker']);
@@ -118,8 +128,8 @@ class WorkExactResponseTest extends ApiManagerTestCase
                 start_seconds=NULL,start_nanos=NULL,draw=NULL,step=NULL,work=NULL,header=NULL,challenge=NULL,version=NULL WHERE player_id='1-990940'");
             $db->executeStatement("UPDATE structs.struct_attribute SET val=3 WHERE id='1-5-990940'");
             $production = $this->production($db);
-            $this->assertSame(['solved_today', 1, true, false], [$production['activation_blocker'], $production['progress'],
-                $production['solved_today'], $production['progress_reset']]);
+            $this->assertSame(['solved_today', 1, true, false, false], [$production['activation_blocker'], $production['progress'],
+                $production['solved_today'], $production['progress_reset'], $production['run_complete']]);
             $this->assertSame([], $this->read($db, static fn (WorkManager $manager) => $manager->getAllWorkByPlayerId('1-990940')));
 
             // The next day keeps the streak, the day after loses it.
@@ -137,10 +147,37 @@ class WorkExactResponseTest extends ApiManagerTestCase
             $this->assertTrue($this->production($db)['progress_reset']);
             $this->recordPayout($db, 20756);
             $this->assertFalse($this->production($db)['progress_reset']);
+
+            // The rig that made the last step shows its finished run, but the one
+            // that replaces it the same day has made none.
+            $db->executeStatement('UPDATE structs.production_clock SET day=20756');
+            $db->executeStatement("UPDATE structs.production_slot SET progress=0 WHERE player_id='1-990940'");
+            $this->assertTrue($this->production($db)['run_complete']);
+            $db->executeStatement("UPDATE structs.production_slot SET struct_id='' WHERE player_id='1-990940'");
+            $production = $this->production($db);
+            $this->assertSame([true, 0, false], [$production['solved_today'], $production['progress'], $production['run_complete']]);
         } finally {
             $db->rollBack();
             $db->close();
         }
+    }
+
+    /**
+     * @return array{array{int, int}, int} the rig's status alone and in its owner's list, then the owner's power use
+     */
+    private function rig(\Doctrine\DBAL\Connection $db): array
+    {
+        $db->executeStatement('SET LOCAL ROLE structs_webapp');
+        $db->executeStatement('SET LOCAL search_path=cache,public,structs');
+        $structs = new StructManager($this->entityManager($db), $this->validator());
+        $one = json_decode($structs->getStruct('5-990940')->getContent(), true)['data'];
+        $listed = json_decode($structs->getStructsByPlayerId('1-990940')->getContent(), true)['data'];
+        $players = new PlayerManager($this->entityManager($db), $this->validator());
+        $player = json_decode($players->getPlayer('1-990940')->getContent(), true)['data'];
+        $db->executeStatement('RESET ROLE');
+        $db->executeStatement('RESET search_path');
+
+        return [[(int) $one['status'], (int) $listed[0]['status']], (int) $player['structs_load']];
     }
 
     private function recordPayout(\Doctrine\DBAL\Connection $db, int $day): void

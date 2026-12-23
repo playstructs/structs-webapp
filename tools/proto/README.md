@@ -7,10 +7,14 @@ and uncommitted files are not used. Buf resolves imports from that commit's
 locked: Buf 1.53.0, ts-proto 2.6.1 and TypeScript 5.8.2. The application's
 dependency lock and CosmJS versions remain unchanged.
 
-This client supports v0.24.0 only. It has no branch for an earlier release:
-metadata, saved intents and device consents from one are refused, so it must be
-deployed together with the chain upgrade (block 4,796,000) and the matching
-`structs-pg` migrations.
+This client supports v0.24.0 only. It has no branch for an earlier release and
+refuses metadata from one, so it must be deployed together with the chain upgrade
+(block 4,796,000) and the matching `structs-pg` migrations.
+
+A browser can still hold an earlier release's signing records. Finished ones stay
+readable and never block signing. Sent ones are reconciled by hash. Anything not
+sent, signed or not, is dropped, because the player agreed to it under other
+rules. `SigningTransaction.isFromThisRelease` decides which is which.
 
 Mining, refining, building, raiding and Fleet Depot sales use v0.24.0's proof of
 work: a 32-byte challenge followed by an 8-byte big-endian nonce, scored by the
@@ -127,7 +131,7 @@ The queue persists a per-intent journal under
 `signingJournal:<chain-id>:<signer>:<intent-id>`, independent of the RPC endpoint.
 It writes and reads back exact signed bytes/hash, then a `broadcasting` record,
 before the network call. A `prepared` record alone proves that code never reached
-send and may be rebuilt after revalidation. A send-marked record is unresolved
+send and may be rebuilt after revalidation by the same release. A send-marked record is unresolved
 until a definitive result is saved; CheckTx acceptance alone is not success.
 
 Reconciliation verifies transaction hash/bytes, result code and inclusion
@@ -183,7 +187,8 @@ Preparation obtains fresh player/inventory metadata and one height-pinned
 native auth/player/address/vault/spendable snapshot. It checks the signing
 key's own transfer bit and live owner, preserving the ordinary signer. Selected players resolve through
 VaultSend (including unprovisioned/prefunded vaults), while literal destinations
-use PlayerSend from a provisioned source vault. Self-transfers remain valid.
+use PlayerSend, which names the owner when the source vault is not provisioned yet
+so that the chain can provision it. Self-transfers remain valid.
 Requested amounts are never reduced or replaced with retained-address funds.
 
 The signed result is simulated at that same height before journaling a send.

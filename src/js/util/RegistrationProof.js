@@ -1,15 +1,16 @@
 import {CHAIN} from "../constants/ChainConstants";
-import {exactQueryHeight} from "./ChainProtocol";
+import {assertCurrentProtocol, exactQueryHeight, isProtocolName} from "./ChainProtocol";
 import {transferAddress} from "./TransferIntent";
 import {isObjectId, uint64} from "./ExactInteger";
 
+/** The shape of a consent from any release; signing or approving one also needs assertCurrentProtocol. */
 export function registrationProofContext(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)
       || typeof value.source_height !== 'string'
       || !isObjectId(value.player_id,1)) throw new Error('Invalid registration proof context');
   transferAddress(value.address);
   exactQueryHeight(value.source_height);
-  if (value.chain_id !== CHAIN.ID || value.protocol !== CHAIN.PROTOCOL || value.registered_player_id !== '') {
+  if (value.chain_id !== CHAIN.ID || !isProtocolName(value.protocol) || value.registered_player_id !== '') {
     throw new Error('Registration proof is stale or already associated');
   }
   uint64(value.proof_nonce);
@@ -24,7 +25,9 @@ export function registrationProofMessage(value) {
 }
 
 export function pendingRegistrationProof(row) {
-  return registrationProofContext({chain_id:row.proof_chain_id,protocol:row.proof_protocol,source_height:row.proof_height,
+  const context = registrationProofContext({chain_id:row.proof_chain_id,protocol:row.proof_protocol,source_height:row.proof_height,
     player_id:row.player_id,address:row.address,proof_nonce:row.proof_nonce,
     registered_player_id:'',timeout_height:row.proof_timeout_height});
+  assertCurrentProtocol(context);
+  return context;
 }

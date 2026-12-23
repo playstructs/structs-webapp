@@ -14,6 +14,10 @@ class StructManager
 {
     use ApiSqlQueryTrait;
 
+    // Extractors and refineries go offline at the Daily Reset without an event, so
+    // their stored status is out of date until something else touches them. Status
+    // is therefore read from view.struct_attribute_effective.
+
     /**
      * Lateral subquery that totals a struct's generator infusions. positions_ready
      * is false when any infusion row is incomplete or outside exact integer range.
@@ -106,7 +110,7 @@ class StructManager
             LEFT JOIN struct_attribute sa_health
               ON s.id = sa_health.object_id
               AND sa_health.attribute_type = \'health\'
-            LEFT JOIN struct_attribute sa_status
+            LEFT JOIN view.struct_attribute_effective sa_status
               ON s.id = sa_status.object_id
               AND sa_status.attribute_type = \'status\'
             LEFT JOIN struct_defender sd_is_defender
@@ -197,7 +201,7 @@ class StructManager
             LEFT JOIN struct_attribute sa_health
               ON s.id = sa_health.object_id
               AND sa_health.attribute_type = \'health\'
-            LEFT JOIN struct_attribute sa_status
+            LEFT JOIN view.struct_attribute_effective sa_status
               ON s.id = sa_status.object_id
               AND sa_status.attribute_type = \'status\'
             LEFT JOIN struct_defender sd_is_defender

@@ -24,6 +24,16 @@ export function isSupportedSnapshot(meta) {
     && meta.inventory_authority === 'current-claims-v1';
 }
 
+/** @return {boolean} whether this names a structsd release, though not necessarily this client's */
+export function isProtocolName(value) {
+  return typeof value === 'string' && /^v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$/.test(value);
+}
+
+/** Consent an earlier release collected can still be recognized, but not signed. */
+export function assertCurrentProtocol(context) {
+  if (context?.protocol !== CHAIN.PROTOCOL) throw new Error('Consent was given under another release');
+}
+
 /** A delayed block notification cannot make a newer verified snapshot look older. */
 export function maxQueryHeight(height, other = height) {
   const first = exactQueryHeight(height);

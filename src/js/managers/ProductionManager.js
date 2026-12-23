@@ -13,10 +13,12 @@ export class ProductionManager {
   /**
    * @param {GameState} gameState
    * @param {GuildAPI} guildAPI
+   * @param {StructManager} structManager
    */
-  constructor(gameState, guildAPI) {
+  constructor(gameState, guildAPI, structManager) {
     this.gameState = gameState;
     this.guildAPI = guildAPI;
+    this.structManager = structManager;
     this.session = null;
   }
 
@@ -93,13 +95,57 @@ export class ProductionManager {
         const height = BigInt(production.snapshot_meta.height);
         if (!this.isCurrent(session) || height < session.readHeight) return;
         session.readHeight = height;
+        const previous = this.gameState.production;
         this.gameState.production = production;
         window.dispatchEvent(new ProductionChangedEvent());
+        this.refreshLapsedRigs(session, previous);
       })
       .catch(error => console.debug('[Production] progress unavailable:', error))
       .finally(() => {
         session.running = null;
       });
     return session.running;
+  }
+
+  /**
+   * Rigs go offline at the Daily Reset without an event. Re-reads any of the
+   * player's still marked online, along with their power use, and on a new day
+   * every other player's on the maps too.
+   *
+   * @param {object} session
+   * @param {Production[]} previous
+   */
+  refreshLapsedRigs(session, previous) {
+    // An activation newer than this read is not a lapse.
+    if (session.readHeight < session.neededHeight) return;
+    const production = this.gameState.production;
+    const lapsed = new Set(production
+      .filter(item => !item.online && this.structManager.getStructById(item.struct_id)?.isOnline())
+      .map(item => item.struct_id));
+    const refreshPower = lapsed.size > 0;
+
+    if (previous.some(old => production.some(item => item.getResetTime() > old.getResetTime()))) {
+      for (const [playerType, keyPlayer] of Object.entries(this.gameState.keyPlayers)) {
+        if (playerType === PLAYER_TYPES.PLAYER) continue;
+        for (const struct of Object.values(keyPlayer.structs ?? {})) {
+          if (struct.isOnline() && this.structManager.isOreRig(struct)) lapsed.add(struct.id);
+        }
+      }
+    }
+
+    const owners = Object.values(this.gameState.keyPlayers);
+    for (const structId of lapsed) {
+      const mapType = owners.find(owner => owner.structs?.[structId])?.planetMapType;
+      if (!mapType) continue;
+      this.structManager.refreshStruct(structId, mapType, false, false)
+        .catch(error => console.debug('[Production] struct unavailable:', error));
+    }
+    if (refreshPower) {
+      this.guildAPI.getPlayer(session.ownerId)
+        .then(player => {
+          if (this.isCurrent(session)) this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setStructsLoad(player.structs_load);
+        })
+        .catch(error => console.debug('[Production] power use unavailable:', error));
+    }
   }
 }

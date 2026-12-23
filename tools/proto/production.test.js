@@ -19,14 +19,20 @@ function managerFixture() {
   globalThis.window = new EventTarget();
   const reads = [], changes = [];
   const gameState = {currentBlockHeight: 100, production: [], keyPlayers: {player: {id: '1-1'}}, isSessionCurrent: () => true};
-  const api = {getProductionByPlayerId: playerId => new Promise((resolve, reject) => reads.push({playerId, reject,
+  const refreshed = [];
+  const structManager = {
+    getStructById: id => Object.values(gameState.keyPlayers).map(player => player.structs?.[id]).find(Boolean) ?? null,
+    isOreRig: struct => struct.isRig,
+    refreshStruct: async (id, mapType) => { refreshed.push(`${id}@${mapType}`); },
+  };
+  const api = {getPlayer: async () => ({structs_load: 25}), getProductionByPlayerId: playerId => new Promise((resolve, reject) => reads.push({playerId, reject,
     reply: (height, rows = [production()]) => resolve(Object.assign(rows, {snapshot_meta: {height: String(height)}}))}))};
   window.addEventListener(EVENTS.PRODUCTION_CHANGED, () => changes.push(gameState.production));
   const block = height => {
     gameState.currentBlockHeight = height;
     window.dispatchEvent(new Event(EVENTS.BLOCK_HEIGHT_CHANGED));
   };
-  return {gameState, reads, changes, block, manager: new ProductionManager(gameState, api)};
+  return {gameState, reads, changes, refreshed, block, manager: new ProductionManager(gameState, api, structManager)};
 }
 
 async function managerTests() {
@@ -83,6 +89,36 @@ async function managerTests() {
   await settle();
   assert.deepEqual(g.gameState.production, []);
 
+  // Midnight switches rigs off without telling anyone.
+  const h = managerFixture();
+  const rig = (id, online = true, isRig = true) => ({id, isRig, isOnline: () => online});
+  const loads = [];
+  h.gameState.keyPlayers = {
+    player: {id: '1-1', planetMapType: 'alphaBase', structs: {'5-1': rig('5-1')}, setStructsLoad: load => loads.push(load)},
+    raid_enemy: {id: '1-2', planetMapType: 'raid', structs: {'5-7': rig('5-7'), '5-8': rig('5-8', false), '5-9': rig('5-9', true, false)}},
+    planet_raider: {id: '', planetMapType: '', structs: {}},
+  };
+  h.manager.start();
+  h.reads[0].reply(100, [production({online: true, activation_blocker: 'active'})]);
+  await settle();
+  assert.deepEqual(h.refreshed, []);
+  // The same day, only the player's own rig can be told to have lapsed, and not by an older read.
+  h.gameState.currentBlockHeight = 102;
+  h.manager.request();
+  h.reads[1].reply(101);
+  await settle();
+  assert.deepEqual(h.refreshed, [], 'it may only just have been activated');
+  h.block(103);
+  h.reads[2].reply(103);
+  await settle();
+  assert.deepEqual(h.refreshed, ['5-1@alphaBase']);
+  assert.deepEqual(loads, [25]);
+  h.refreshed.length = 0;
+  h.block(113);
+  h.reads[3].reply(113, [production({deadline: String(Math.floor(Date.now() / 1000) + 37 * HOUR)})]);
+  await settle();
+  assert.deepEqual(h.refreshed, ['5-1@alphaBase', '5-7@raid']);
+
   for (const change of [{persistenceEnabled: false}, {keyPlayers: {player: {id: null}}}]) {
     const watching = managerFixture();
     Object.assign(watching.gameState, change);
@@ -137,9 +173,13 @@ function screenTests() {
   assert.match(cooldown, /Struct will become available after Daily Reset/);
 
   // The step that pays out leaves every step ticked until the Daily Reset.
-  const finished = menu([production({category: 'REFINE', required: 6, solved_today: true})], {category: 'REFINE'}).renderHTML();
+  const finished = menu([production({category: 'REFINE', required: 6, solved_today: true, run_complete: true})], {category: 'REFINE'}).renderHTML();
   assert.equal(count(finished, 'icon-success'), 6);
   assert.match(text(finished), /^Equipment on Cooldown/);
+
+  // A replacement for a rig worked on today has made no steps of its own.
+  const replaced = menu([production({category: 'REFINE', required: 6, solved_today: true, activation_blocker: 'solved_today'})], {category: 'REFINE'}).renderHTML();
+  assert.equal(count(replaced, 'icon-success'), 0);
 
   const reset = menu([production({progress_reset: true})]).renderHTML();
   assert.match(text(reset), /^The Extractor was idle for too long\. Progress was reset\. 1\. Locate Ore Start Scan 2\./);

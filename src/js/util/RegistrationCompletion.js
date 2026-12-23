@@ -104,6 +104,7 @@ const WITHDRAWN_MAX_DELAY_MS = 10000;
  * registered. Indexing a registration also removes its pending row, and its
  * association can stay unconfirmed for a while (e.g. while the guild signer is
  * not ready), so an indexed or on-chain registration never counts as withdrawn.
+ * A request made under an earlier release is as good as gone: nobody can approve it.
  *
  * @param {object} response
  * @param {object} expected
@@ -111,8 +112,10 @@ const WITHDRAWN_MAX_DELAY_MS = 10000;
  */
 export function requestWasWithdrawn(response, expected) {
   const data = response?.data;
+  const isOutdated = !!expected.proof && expected.proof.protocol !== CHAIN.PROTOCOL;
   // Only an explicit false counts: a server that does not report it never ends the wait.
-  return data?.pending === false
+  return !!data
+    && (data.pending === false || isOutdated)
     && !data.indexed
     && data.chain?.registered_player_id !== expected.playerId;
 }

@@ -1,5 +1,6 @@
 import {DTest, DTestSuite} from "../framework/DTestFramework";
 import {requestWasWithdrawn} from "../util/RegistrationCompletion";
+import {CHAIN} from "../constants/ChainConstants";
 
 export class RegistrationRequestWithdrawnTest extends DTestSuite {
 
@@ -8,7 +9,7 @@ export class RegistrationRequestWithdrawnTest extends DTestSuite {
   }
 
   withdrawnTest = new DTest('withdrawnTest', function(params) {
-    this.assertEquals(String(requestWasWithdrawn(params.response, {playerId: '1-5'})), params.expected);
+    this.assertEquals(String(requestWasWithdrawn(params.response, {playerId: '1-5', proof: params.proof})), params.expected);
   }, function() {
     const status = (data) => ({data: {indexed: null, chain: {registered_player_id: ''}, ...data}});
     return [
@@ -24,6 +25,11 @@ export class RegistrationRequestWithdrawnTest extends DTestSuite {
       {response: status({pending: false, indexed: {address: 'structs1abc', status: 'approved'}}), expected: 'false'},
       // Registered on chain but not indexed yet.
       {response: status({pending: false, chain: {registered_player_id: '1-5'}}), expected: 'false'},
+      // Asked for under an earlier release, so nobody can approve it any more.
+      {response: status({pending: true}), proof: {protocol: 'v0.22.0'}, expected: 'true'},
+      {response: status({pending: true}), proof: {protocol: CHAIN.PROTOCOL}, expected: 'false'},
+      {response: status({pending: true, chain: {registered_player_id: '1-5'}}), proof: {protocol: 'v0.22.0'}, expected: 'false'},
+      {response: null, proof: {protocol: 'v0.22.0'}, expected: 'false'},
       {response: null, expected: 'false'},
       {response: {}, expected: 'false'},
     ];

@@ -40,7 +40,10 @@ export class AccountNewDeviceCodeViewModel extends AbstractViewModel {
         const existing = this.authManager.signingClientManager.queue.findRegistration(row.player_id, row.address);
         MenuPage.router.goto('Account', existing ? 'activatingDevice' : 'approveNewDevice', row);
       }).catch(error => {
-        if (!observer.signal.aborted) console.debug('[DeviceActivation] pending read unavailable:', error);
+        if (observer.signal.aborted) return;
+        console.debug('[DeviceActivation] activation code unusable:', error);
+        document.getElementById(this.generateActivationCode).classList.remove('hidden');
+        document.getElementById(this.activationCodeWrapper).classList.add('hidden');
       }).finally(() => signal.removeEventListener('abort', cancel));
     };
     let generating = false;

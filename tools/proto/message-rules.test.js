@@ -125,5 +125,22 @@ function rules() {
   console.log(`${RULES.length} valid message shapes pass and ${refused} the chain can never accept are refused before queueing.`);
 }
 
+/** Go reads a leading zero as octal, so "010" would move 8. */
+function coins() {
+  for (const amount of ['010','00','0x10','0b1','0o7','1_000','+1','-1','1.0','1e3',' 1','','9'.repeat(79),1,null]) {
+    for (const [typeUrl,payload] of [
+      ['/structs.structs.MsgPlayerSend',{amount:[{denom:'ualpha',amount}]}],
+      ['/structs.structs.MsgVaultSend',{amount:[{denom:'ualpha',amount}]}],
+      ['/structs.structs.MsgVaultIBCTransfer',{amount:{denom:VOUCHER,amount}}],
+      ['/structs.structs.MsgProviderCreate',{rate:{denom:'ualpha',amount}}],
+      ['/structs.structs.MsgReactorInfuse',{amount:{denom:'ualpha',amount}}],
+    ]) assert.throws(()=>normalizeMessagePayload(typeUrl,payload),undefined,`${typeUrl} ${amount}`);
+  }
+  for (const amount of ['0','10','9007199254740993','9'.repeat(78)]) {
+    assert.equal(normalizeMessagePayload('/structs.structs.MsgPlayerSend',{amount:[{denom:'ualpha',amount}]}).amount[0].amount,amount);
+  }
+}
+
 rules();
+coins();
 process.exitCode=0;

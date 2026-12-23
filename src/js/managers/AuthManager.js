@@ -4,7 +4,7 @@ import {ProductionManager} from "./ProductionManager";
 import {WorkRefreshManager} from "./WorkRefreshManager";
 import {CHAIN} from "../constants/ChainConstants";
 import {deviceChangeIntent} from "../util/DeviceChangeIntent";
-import {readDeviceContext, readDeviceAuthority} from "./DeviceChangePreparation";
+import {PartialSweep, readDeviceContext, readDeviceAuthority, sweepsCompletely} from "./DeviceChangePreparation";
 import {PERMISSIONS} from "../constants/Permissions";
 import {deviceChangeCommit, waitForDeviceChange} from "../util/DeviceChangeCompletion";
 import {DeviceRegistrationStore} from "./DeviceRegistrationStore";
@@ -99,7 +99,7 @@ export class AuthManager {
     this.gameState.alphaRefresh = new AlphaRefreshManager(gameState, guildAPI);
     this.sessionAuthority = new SessionAuthorityManager(gameState, signingClientManager, () => this.logout());
     this.workRefresh = new WorkRefreshManager(gameState, guildAPI, taskManager);
-    this.production = new ProductionManager(gameState, guildAPI);
+    this.production = new ProductionManager(gameState, guildAPI, structManager);
     window.addEventListener('storage', event => this.handleSessionClosed(event));
   }
 
@@ -617,11 +617,37 @@ export class AuthManager {
   }
 
   /**
+   * @param {string} address
+   * @param {AbortSignal} signal
+   * @return {Promise<boolean>} false when balances would stay behind, or that could not be checked
+   */
+  async canSweepAddress(address, signal) {
+    const query = this.signingClientManager.chainQuery;
+    if (!query || query.closed) throw new Error('Device chain connection is unavailable');
+    try {
+      const {data: isComplete} = await query.readSnapshot(rpc => sweepsCompletely(rpc, address));
+      return isComplete;
+    } catch (error) {
+      console.debug('[DeviceRevocation] sweep preview unavailable:', error);
+      return false;
+    } finally {
+      signal.throwIfAborted();
+    }
+  }
+
+  /**
    * @param {string} addressToRevoke
    * @param {AbortSignal} signal
+   * @param {object} [options]
+   * @param {boolean} [options.acceptPartialSweep] whether the player agreed to leave balances behind
    * @return {Promise<boolean>}
+   * @throws {PartialSweep} when balances would be left behind without that agreement
    */
-  async revokeAddress(addressToRevoke, signal = MenuPage.router.navigationSignal) {
+  async revokeAddress(
+    addressToRevoke,
+    signal = MenuPage.router.navigationSignal,
+    {acceptPartialSweep = false} = {}
+  ) {
     const signer = this.gameState.signingAccount.address;
     if (addressToRevoke === signer) {
       const query = this.signingClientManager.chainQuery;
@@ -640,6 +666,12 @@ export class AuthManager {
         await this.logout();
         return true;
       }
+    }
+    const ownerId = this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id;
+    const isUnderWay = !!this.signingClientManager.queue.findPendingDeviceChange(ownerId, addressToRevoke)
+      || localStorage.getItem(this.deviceActionKey(addressToRevoke)) !== null;
+    if (!acceptPartialSweep && !isUnderWay && !await this.canSweepAddress(addressToRevoke, signal)) {
+      throw new PartialSweep('Some balances would stay at the revoked address');
     }
     const success = await this.changeDevice(addressToRevoke, 'revoke', null, null, signal);
     if (success && addressToRevoke === signer) await this.logout();
@@ -896,6 +928,7 @@ export class AuthManager {
       && message.activation_id === activation.activation_id);
     try {
       let delay = 2000;
+      let isOutdated = false;
       while (!signal.aborted) {
         // Approval can already have committed while SQL removed its pending row.
         // This saved row is only a locator; activateDevice still checks the signed
@@ -914,12 +947,19 @@ export class AuthManager {
             && row.activation_id === activation.activation_id
             && row.player_id === this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id
           ) {
-            pendingRegistrationProof(row);
-            return row;
+            isOutdated = row.proof_protocol !== CHAIN.PROTOCOL;
+            if (!isOutdated) {
+              pendingRegistrationProof(row);
+              return row;
+            }
           }
         } catch (error) {
           signal.throwIfAborted();
           console.debug('[DeviceActivation] pending device unavailable:', error);
+        }
+        if (isOutdated) {
+          this.forgetActivationCode(activation);
+          throw new Error('The device asked under an earlier release and needs a new code');
         }
         await refresh.wait(delay, signal);
         delay = Math.min(delay * 2, 30000);

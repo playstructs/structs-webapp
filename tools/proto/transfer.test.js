@@ -11,8 +11,9 @@ import * as StructsQuery from '../../src/js/ts/structs.structs/types/structs/str
 import {msgTypes} from '../../src/js/ts/structs.structs/registry';
 import {SigningSubmission, SigningDeferredError} from '../../src/js/managers/SigningSubmission';
 import {SigningQueueManager} from '../../src/js/managers/SigningQueueManager';
-import {SigningTransaction} from '../../src/js/models/SigningTransaction';
+import {SigningTransaction, TX_STATUS} from '../../src/js/models/SigningTransaction';
 import {transferIntent} from '../../src/js/util/TransferIntent';
+import {transferSourceQuery} from '../../src/js/util/TransferCompletion';
 import {submissionBytes} from '../../src/js/util/SignedSubmission';
 import {CHAIN} from '../../src/js/constants/ChainConstants';
 import {TEST_MNEMONIC} from './helpers';
@@ -98,7 +99,15 @@ async function main() {
   const unprovisioned=fixture();unprovisioned.control.provisioned=false;
   assert.equal((await unprovisioned.submission.prepare(unprovisioned.tx)).transfer.source,address(1),'VaultSend can provision prefunded source/recipient');
   unprovisioned.tx.intent=transferIntent({...intent(),recipientId:null});
-  await assert.rejects(()=>unprovisioned.submission.prepare(unprovisioned.tx),/provisioned/);
+  const first=await unprovisioned.submission.prepare(unprovisioned.tx);
+  const sent=bytes=>registry.decode(TxBody.decode(TxRaw.decode(submissionBytes(bytes)).bodyBytes).messages[0]);
+  assert.equal(sent(first).fromOwnerId,'1-1','A first withdrawal names the owner so the chain can provision the vault');
+  assert.equal(sent(first).fromAddress,address(1));assert.equal(sent(first).toAddress,address(3));
+  const known=fixture();known.tx.intent=transferIntent({...intent(),recipientId:null});
+  assert.equal(sent(await known.submission.prepare(known.tx)).fromOwnerId,'');
+  Object.assign(unprovisioned.tx,{submission:first,status:TX_STATUS.SUCCEEDED,response:{stage:'committed',code:0,chainId:CHAIN.ID,
+    height:'4796001',transactionHash:first.hash,blockHash:'A'.repeat(64),txIndex:0,blockTime:'2026-12-23T23:20:00Z'}});
+  assert.equal(transferSourceQuery(unprovisioned.tx).counterparty,address(3),'Its completion is recognized');
   const gas=fixture();gas.control.gas=500001n;await assert.rejects(()=>gas.submission.prepare(gas.tx),/gas limit/);
   for(const unavailable of ['funds','model']) {
     const f=fixture();const getPlayer=f.manager.gameState.guildAPI.getPlayer;

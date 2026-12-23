@@ -1,6 +1,6 @@
 import {PERMISSIONS} from "../constants/Permissions";
 import {CHAIN} from "../constants/ChainConstants";
-import {exactQueryHeight} from "./ChainProtocol";
+import {exactQueryHeight, isProtocolName} from "./ChainProtocol";
 import {transferAddress} from "./TransferIntent";
 import {isObjectId, uint64} from "./ExactInteger";
 
@@ -61,7 +61,7 @@ export function deviceChangeContext(value) {
   if (
     typeof value.source_height !== 'string'
     || value.chain_id !== CHAIN.ID
-    || value.protocol !== CHAIN.PROTOCOL
+    || !isProtocolName(value.protocol)
   ) {
     throw new Error('Invalid device context protocol');
   }
