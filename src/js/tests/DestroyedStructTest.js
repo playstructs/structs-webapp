@@ -2,6 +2,7 @@ import {DTest, DTestSuite} from "../framework/DTestFramework";
 import {StructListener} from "../grass_listeners/StructListener";
 import {DestroyedStructManager} from "../managers/DestroyedStructManager";
 import {PreviewStructManager} from "../managers/PreviewStructManager";
+import {RaidManager} from "../managers/RaidManager";
 import {StructManager} from "../managers/StructManager";
 import {GameState} from "../models/GameState";
 import {KeyPlayer} from "../models/KeyPlayer";
@@ -207,6 +208,42 @@ export class DestroyedStructTest extends DTestSuite {
     this.assertEquals(at(world.structManager, 0), null);
     this.assertEquals(at(preview, 0).id, '5-90');
     this.assertEquals(at(preview, 1).id, '5-91');
+  });
+
+  // A raider who has gone home can sell a ship, which nothing reports here, and be raided in turn.
+  endedRaidLeavesNoShipsBehindTest = new DTest('endedRaidLeavesNoShipsBehindTest', async function() {
+    for (const [playerType, clear, load] of [
+      [PLAYER_TYPES.PLANET_RAIDER, 'clearPlanetRaidData', 'loadPlanetRaiderData'],
+      [PLAYER_TYPES.RAID_ENEMY, 'clearRaidData', 'loadRaidEnemyData']
+    ]) {
+      const {gameState, structManager} = DestroyedStructTest.givenStructs([], DESTROYED_AT);
+      const ship = () => DestroyedStructTest.makeStruct('5-95', ONLINE, {owner: '1-95'});
+      const participant = gameState.keyPlayers[playerType];
+      participant.id = '1-95';
+      participant.setStructs([ship()]);
+      this.assertEquals(structManager.getStructById('5-95').owner, '1-95');
+
+      // A load that is still waiting for its answers when the raid ends.
+      let answer;
+      const answered = new Promise(resolve => answer = resolve);
+      const late = value => () => answered.then(() => value);
+      structManager.guildAPI = {
+        getPlayer: late({id: '1-95'}), getPlayerLastActionBlockHeight: late(1), getPlanet: late({id: '2-95'}),
+        getPlanetaryShieldInfo: late({}), getFleetByPlayerId: late({id: '9-95'}), getStructsByPlayerId: late([ship()])
+      };
+      const loading = new RaidManager(gameState, structManager.guildAPI, null, null, structManager)[load]();
+
+      Object.assign(gameState, {save: () => {}, setRaidPlanetRaidInfo: () => {}});
+      // Other suites' shield components still listen on the shared window.
+      gameState.keyPlayers[PLAYER_TYPES.PLAYER].setPlanetShieldHealth = () => {};
+      GameState.prototype[clear].call(gameState);
+      this.assertEquals(structManager.getStructById('5-95'), null);
+      answer();
+      await loading;
+
+      this.assertEquals(structManager.getStructById('5-95'), null);
+      this.assertEquals(participant.player, null);
+    }
   });
 
   // Asked for before the sweep, answered after it.

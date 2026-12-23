@@ -454,7 +454,6 @@ export class TutorialWorld {
     planetRaid.status = RAID_STATUS.ATTACKER_DEFEATED;
     this.gameState.setPlanetPlanetRaidInfo(planetRaid, false);
     this.gameState.clearPlanetRaidData();
-    this.gameState.keyPlayers.planet_raider.structs = {};
     this.gameState.keyPlayers.planet_raider.fleet = null;
     this.gameState.keyPlayers.player.setPlanetShieldHealth(this.blockHeight);
   }

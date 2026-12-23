@@ -446,6 +446,8 @@ export class GameState {
     this.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].id = '';
     this.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].player = null;
     this.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].lastActionBlockHeight = 0;
+    // Nothing reports on them from here on, and a later raid could meet the same ships.
+    this.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].setStructs([]);
     this.keyPlayers[PLAYER_TYPES.PLAYER].setPlanetShieldHealth(this.currentBlockHeight);
 
     this.save();
@@ -456,6 +458,7 @@ export class GameState {
     this.keyPlayers[PLAYER_TYPES.RAID_ENEMY].player = null;
     this.keyPlayers[PLAYER_TYPES.RAID_ENEMY].lastActionBlockHeight = 0;
     this.keyPlayers[PLAYER_TYPES.RAID_ENEMY].planet = null;
+    this.keyPlayers[PLAYER_TYPES.RAID_ENEMY].setStructs([]);
     this.setRaidPlanetRaidInfo(new PlanetRaid());
 
     this.save();
