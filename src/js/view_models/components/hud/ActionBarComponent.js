@@ -742,7 +742,7 @@ export class ActionBarComponent extends AbstractViewModelComponent {
       && !!this.getProductionCategory(struct, structType)
       && !!this.getProduction(struct)?.activation_blocker;
 
-    if (isBlocked || this.isActionAvailable(struct, structType.activate_charge, false, false)) {
+    if (isBlocked || this.canActivate(struct, structType)) {
       return {
         image: '/img/sui/panel/panel-switch-off.png',
         state: 'off',
@@ -783,13 +783,23 @@ export class ActionBarComponent extends AbstractViewModelComponent {
   }
 
   /**
+   * @param {Struct} struct
+   * @param {StructType} structType
+   * @return {boolean} whether there is the charge to turn the struct on and the energy to run it
+   */
+  canActivate(struct, structType) {
+    return this.isActionAvailable(struct, structType.activate_charge, false, false)
+      && this.structManager.hasEnergyToActivate(structType);
+  }
+
+  /**
    * Turns the struct on, if it can be.
    *
    * @param {Struct} struct
    * @param {StructType} structType
    */
   activateStruct(struct, structType) {
-    if (!this.isActionAvailable(struct, structType.activate_charge, false, false)) {
+    if (!this.canActivate(struct, structType)) {
       return;
     }
 
@@ -1682,7 +1692,7 @@ export class ActionBarComponent extends AbstractViewModelComponent {
 
       new ProductionOffcanvas(this.gameState, this.taskManager, struct.id, category, {
         getStruct,
-        canActivate: () => this.isActionAvailable(getStruct(), structType.activate_charge, false, false),
+        canActivate: () => this.canActivate(getStruct(), structType),
         isActivating: () => lock.isLocked()
           && lock.getCurrentAction() === STRUCT_ACTIONS.ACTIVATE
           && lock.getActionSourceStruct()?.id === struct.id,

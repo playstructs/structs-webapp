@@ -24,6 +24,7 @@ function managerFixture() {
     getStructById: id => Object.values(gameState.keyPlayers).map(player => player.structs?.[id]).find(Boolean) ?? null,
     isOreRig: struct => struct.isRig,
     refreshStruct: async (id, mapType) => { refreshed.push(`${id}@${mapType}`); },
+    refreshOthersOreRigs: () => { refreshed.push('others'); },
   };
   const api = {getPlayer: async () => ({structs_load: 25}), getProductionByPlayerId: playerId => new Promise((resolve, reject) => reads.push({playerId, reject,
     reply: (height, rows = [production()]) => resolve(Object.assign(rows, {snapshot_meta: {height: String(height)}}))}))};
@@ -95,14 +96,12 @@ async function managerTests() {
   const loads = [];
   h.gameState.keyPlayers = {
     player: {id: '1-1', planetMapType: 'alphaBase', structs: {'5-1': rig('5-1')}, setStructsLoad: load => loads.push(load)},
-    raid_enemy: {id: '1-2', planetMapType: 'raid', structs: {'5-7': rig('5-7'), '5-8': rig('5-8', false), '5-9': rig('5-9', true, false)}},
-    planet_raider: {id: '', planetMapType: '', structs: {}},
   };
   h.manager.start();
   h.reads[0].reply(100, [production({online: true, activation_blocker: 'active'})]);
   await settle();
   assert.deepEqual(h.refreshed, []);
-  // The same day, only the player's own rig can be told to have lapsed, and not by an older read.
+  // A read from before the height asked for says nothing about the player's own rig.
   h.gameState.currentBlockHeight = 102;
   h.manager.request();
   h.reads[1].reply(101);
@@ -114,10 +113,12 @@ async function managerTests() {
   assert.deepEqual(h.refreshed, ['5-1@alphaBase']);
   assert.deepEqual(loads, [25]);
   h.refreshed.length = 0;
-  h.block(113);
-  h.reads[3].reply(113, [production({deadline: String(Math.floor(Date.now() / 1000) + 37 * HOUR)})]);
-  await settle();
-  assert.deepEqual(h.refreshed, ['5-1@alphaBase', '5-7@raid']);
+  // The other players' rigs go by the day of the latest block, for as long as the session lasts.
+  window.dispatchEvent(new Event(EVENTS.DAILY_RESET));
+  assert.deepEqual(h.refreshed, ['others']);
+  h.manager.stop();
+  window.dispatchEvent(new Event(EVENTS.DAILY_RESET));
+  assert.deepEqual(h.refreshed, ['others']);
 
   for (const change of [{persistenceEnabled: false}, {keyPlayers: {player: {id: null}}}]) {
     const watching = managerFixture();

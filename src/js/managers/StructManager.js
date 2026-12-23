@@ -134,6 +134,23 @@ export class StructManager {
   }
 
   /**
+   * Extractors and refineries go offline at the Daily Reset without an event,
+   * so the other players' on the maps are read again. ProductionManager sees to
+   * the player's own.
+   */
+  refreshOthersOreRigs() {
+    for (const [playerType, keyPlayer] of Object.entries(this.gameState.keyPlayers)) {
+      if (playerType === PLAYER_TYPES.PLAYER || !keyPlayer.planetMapType) continue;
+      for (const struct of Object.values(keyPlayer.structs ?? {})) {
+        if (struct.isOnline() && this.isOreRig(struct)) {
+          this.refreshStruct(struct.id, keyPlayer.planetMapType, false, false)
+            .catch(error => console.debug('[StructManager] struct unavailable after the Daily Reset:', error));
+        }
+      }
+    }
+  }
+
+  /**
    * Whether the struct is a planetary struct left behind on a planet its owner
    * has since moved away from.
    *
@@ -282,6 +299,14 @@ export class StructManager {
     let totalCapacity = this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].player.capacity + this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].player.connection_capacity;
 
     return totalCapacity - totalLoad;
+  }
+
+  /**
+   * @param {StructType} structType
+   * @return {boolean} whether a built struct of this type could be turned on
+   */
+  hasEnergyToActivate(structType) {
+    return this.getEnergySupply() >= structType.passive_draw;
   }
 
   /**

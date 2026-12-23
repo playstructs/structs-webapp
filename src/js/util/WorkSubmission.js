@@ -19,20 +19,29 @@ export function workMessageIdentity(state) {
   };
 }
 
-/** The challenge binds object, raid target and opening block, so a proof still identifies its work after a reload. */
-export function workSubmissionMatches(tx, state, registry) {
+/**
+ * The challenge binds object, raid target and opening block, so a proof still identifies its work after a reload.
+ *
+ * @return {string|null} the nonce this transaction proves the work with, or null when it is for something else
+ */
+export function workSubmissionNonce(tx, state, registry) {
   const expected=workMessageIdentity(state);
   let message=tx.intent?.kind === 'gameplay' ? {typeUrl:tx.intent.typeUrl,payload:tx.intent.payload} : tx.message;
   if (tx.submission) {
     const body=TxBody.decode(TxRaw.decode(submissionBytes(tx.submission)).bodyBytes);
-    if (body.messages.length !== 1 || body.messages[0].typeUrl !== expected.typeUrl) return false;
+    if (body.messages.length !== 1 || body.messages[0].typeUrl !== expected.typeUrl) return null;
     const payload=registry.decode(body.messages[0]);
     if (payload.creator !== tx.accountAddress) throw new Error('Proof submission signer changed');
     message={typeUrl:body.messages[0].typeUrl,payload};
   }
-  return message?.typeUrl === expected.typeUrl && message.payload?.[expected.field] === state.object_id
+  const matches = message?.typeUrl === expected.typeUrl && message.payload?.[expected.field] === state.object_id
     && typeof message.payload.nonce === 'string' && typeof message.payload.proof === 'string'
     && isUint64(message.payload.nonce) && workProof(state.challenge, message.payload.nonce) === message.payload.proof;
+  return matches ? message.payload.nonce : null;
+}
+
+export function workSubmissionMatches(tx, state, registry) {
+  return workSubmissionNonce(tx, state, registry) !== null;
 }
 
 export function workSubmissionCommit(tx, state, registry) {

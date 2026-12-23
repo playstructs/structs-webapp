@@ -32,9 +32,10 @@ export class PlanetRaidStatusListener extends AbstractGrassListener {
 
   /**
    * The chain accepts no daily step while a raider is on the planet. The proof
-   * stays good, so the work list is re-read to hold it rather than stop it.
+   * stays good, so the work list is re-read to hold it, or to send it once the
+   * raid is over.
    */
-  holdOreWork() {
+  reconcileOreWork() {
     window.dispatchEvent(new TaskCmdReconcileEvent());
   }
 
@@ -45,7 +46,7 @@ export class PlanetRaidStatusListener extends AbstractGrassListener {
 
     console.log('PLANET RAID INITIATED HANDLER');
 
-    this.holdOreWork();
+    this.reconcileOreWork();
 
     this.guildAPI.getActivePlanetRaidByPlanetId(this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].getPlanetId()).then(raidInfo => {
       this.gameState.setPlanetPlanetRaidInfo(raidInfo, false);
@@ -72,7 +73,7 @@ export class PlanetRaidStatusListener extends AbstractGrassListener {
 
     console.log('PLANET RAID ONGOING HANDLER');
 
-    this.holdOreWork();
+    this.reconcileOreWork();
 
     this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setPlanetRaidStatus(messageData.detail.status);
   }
@@ -84,16 +85,13 @@ export class PlanetRaidStatusListener extends AbstractGrassListener {
 
     console.log('PLANET RAID SHIELD VULNERABLE HANDLER');
 
-    this.holdOreWork();
+    this.reconcileOreWork();
 
     this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setPlanetRaidStatus(messageData.detail.status);
   }
 
   raidEndActions() {
     this.gameState.clearPlanetRaidData();
-
-    // Ore may have changed hands, and held proofs can go out again.
-    window.dispatchEvent(new TaskCmdReconcileEvent());
 
     this.mapManager.configureAlphaBaseMap()
     this.gameState.alphaBaseMap.render();
@@ -110,6 +108,9 @@ export class PlanetRaidStatusListener extends AbstractGrassListener {
     }
 
     console.log('PLANET RAID HAS ENDED HANDLER');
+
+    // Held proofs go out now, not when the player closes the result.
+    this.reconcileOreWork();
 
     const seizedOre = messageData.detail.seized_ore
       ? messageData.detail.seized_ore

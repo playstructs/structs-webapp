@@ -13,7 +13,7 @@ import {CHAIN} from "../constants/ChainConstants";
 import {maxQueryHeight, validateReadSnapshot} from "../util/ChainProtocol";
 import {workUint64} from "../util/WorkDifficulty";
 import {TX_STATUS} from "../models/SigningTransaction";
-import {workMessageIdentity, workSubmissionMatches, workSubmissionCommit, workAttemptHeight} from "../util/WorkSubmission";
+import {workMessageIdentity, workSubmissionMatches, workSubmissionNonce, workSubmissionCommit, workAttemptHeight} from "../util/WorkSubmission";
 
 
 /*
@@ -55,6 +55,8 @@ export class TaskManager {
         this.proofObservers = new Map();
         this.proofController = new AbortController();
         this.proofRetryNeeded = false;
+        /** @type {Map<string, {refusals: number, height: bigint}>} When a refused proof may go out again, by challenge. */
+        this.proofRetries = new Map();
 
         /*
             TASK_STATE_CHANGED used to propagate task state throughout. Can be
@@ -218,20 +220,23 @@ export class TaskManager {
 
     /**
      * Looks up the outstanding work, and again on the next block while the
-     * indexer has yet to reach the height that prompted this.
+     * indexer has yet to reach the height that prompted this, or when the read
+     * was already on its way and so may predate it.
      *
      * @return {Promise<void>}
      */
     async lookUpWork() {
         const session = this.workSession;
-        if (await this.spawnOutstandingWork() === false && session === this.workSession) {
+        const joined = this.outstanding_work_lookup !== null;
+        const current = await this.spawnOutstandingWork();
+        if ((!current || joined) && session === this.workSession) {
             this.proofRetryNeeded = true;
         }
     }
 
     /**
      * Whether a saved proof for this work already settles or covers it, so the
-     * task must not hash again.
+     * task must not hash again. A refused proof is handed back to the task.
      *
      * @param {TaskState} task_state
      * @param {string} pid
@@ -253,10 +258,17 @@ export class TaskManager {
                 this.observeWorkSubmission(task_state, existing);
                 return true;
             }
-            // A failed attempt is no reason to hash or retry against the same
-            // stale projection. A newer work snapshot is needed first.
-            return task_state.rules_height == null
-                || workUint64(task_state.rules_height) <= workAttemptHeight(existing);
+            // A failed attempt is no reason to retry against the same stale
+            // projection. A newer work snapshot is needed first.
+            if (
+                task_state.rules_height == null
+                || workUint64(task_state.rules_height) <= workAttemptHeight(existing)
+            ) {
+                return true;
+            }
+            // The challenge is unchanged, so the proof itself is still good.
+            task_state.setCandidate(workSubmissionNonce(existing, task_state, this.signingClientManager.registry));
+            return false;
         } catch (error) {
             console.warn('[TaskManager] saved proof needs reconciliation:', error);
             return true;
@@ -289,7 +301,10 @@ export class TaskManager {
             this.processes[pid].replaceState(task_state);
         } else {
             this.processes[pid] = new TaskProcess(task_state);
-            if (this.canStartTask()) {
+            if (task_state.checkResultProof()) {
+                task_state.setCompleted();
+                this.complete(pid);
+            } else if (this.canStartTask()) {
                 this.processes[pid].start(pid);
                 this.running_queue.push(pid);
             } else {
@@ -384,6 +399,7 @@ export class TaskManager {
             || this.gameState.isSessionCurrent?.() === false
             || !this.processes[state.getPID()]?.state.isSameWork(state)
             || state.isSubmissionHeld()
+            || BigInt(this.gameState.currentBlockHeight) < (this.proofRetries.get(state.challenge)?.height ?? 0n)
         ) {
             return;
         }
@@ -395,7 +411,6 @@ export class TaskManager {
                     return this.observeWorkSubmission(state, existing);
                 }
                 if (state.rules_height == null || workUint64(state.rules_height) <= workAttemptHeight(existing)) {
-                    this.sweep(state.getPID());
                     this.workHeightFloor = this.workHeightFloor > workAttemptHeight(existing) + 1n
                         ? this.workHeightFloor
                         : workAttemptHeight(existing) + 1n;
@@ -405,7 +420,7 @@ export class TaskManager {
             }
             state.setBlockCheckpoint(this.gameState.currentBlockHeight);
             if (!state.checkResultProof()) {
-                this.sweep(state.getPID());
+                this.keepHashing(state.getPID());
                 this.requireObservedWork();
                 this.proofRetryNeeded = true;
                 return;
@@ -426,8 +441,25 @@ export class TaskManager {
     }
 
     /**
+     * Returns a finished task to the search when its limit has moved since. The
+     * proof stays on as the best score so far, and may yet be the one accepted.
+     *
+     * @param {string} pid
+     */
+    keepHashing(pid) {
+        const process = this.processes[pid];
+        process.state.setCandidate(process.state.result_nonce);
+        process.setStatus(TASK_STATUS.INITIATED);
+        this.waiting_queue.push(pid);
+        this.runNext();
+    }
+
+    /**
      * Waits for a queued proof to settle, then raises the work height floor and
      * asks for fresh work. Concurrent callers share one observer per transaction.
+     *
+     * The chain can refuse a good proof, say because it arrived too early or the
+     * player was short of power, so it is kept and offered again after a while.
      *
      * @param {TaskState} state
      * @param {SigningTransaction} tx
@@ -449,15 +481,21 @@ export class TaskManager {
                 if (!current()) {
                     return;
                 }
-                const height = result.status === TX_STATUS.SUCCEEDED
-                    ? BigInt(workSubmissionCommit(result, state, this.signingClientManager.registry))
-                    : workAttemptHeight(result) + 1n;
+                let height;
+                if (result.status === TX_STATUS.SUCCEEDED) {
+                    height = BigInt(workSubmissionCommit(result, state, this.signingClientManager.registry));
+                    this.proofRetries.delete(state.challenge);
+                    if (this.processes[state.getPID()]?.state.isSameWork(state)) {
+                        this.sweep(state.getPID());
+                    }
+                } else {
+                    height = workAttemptHeight(result) + 1n;
+                    const refusals = (this.proofRetries.get(state.challenge)?.refusals ?? 0) + 1;
+                    const wait = Math.min(2 ** (refusals - 1), TASK.MAX_PROOF_RETRY_BLOCKS);
+                    this.proofRetries.set(state.challenge, {refusals, height: height - 1n + BigInt(wait)});
+                }
                 if (height > this.workHeightFloor) {
                     this.workHeightFloor = height;
-                }
-                const process = this.processes[state.getPID()];
-                if (process?.state.isSameWork(state)) {
-                    this.sweep(state.getPID());
                 }
                 this.proofRetryNeeded = true;
             })
@@ -962,6 +1000,7 @@ export class TaskManager {
         this.proofController.abort();
         this.proofController = new AbortController();
         this.proofObservers.clear();
+        this.proofRetries.clear();
         this.proofRetryNeeded = false;
         this.work_request = null;
         this.outstanding_work_lookup = null;
@@ -1045,6 +1084,9 @@ export class TaskManager {
         for (const taskType of ORE_TASK_TYPES) {
             this.syncOreTasks(taskType, work);
         }
+
+        // This read may be what a finished proof was waiting for.
+        this.retryCompletedProofs();
     }
 
     /**

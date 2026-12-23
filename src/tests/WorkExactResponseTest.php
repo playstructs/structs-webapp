@@ -3,8 +3,10 @@
 use App\Manager\WorkManager;
 use App\Manager\PlayerManager;
 use App\Manager\StructManager;
+use App\Manager\TableReadManager;
 use App\Tests\ApiManagerTestCase;
 use Doctrine\DBAL\DriverManager;
+use Symfony\Component\HttpFoundation\Response;
 
 class WorkExactResponseTest extends ApiManagerTestCase
 {
@@ -82,8 +84,8 @@ class WorkExactResponseTest extends ApiManagerTestCase
             $db->executeStatement("INSERT INTO structs.struct_type(id,category,planetary_mining,passive_draw_p) VALUES (990940,'planet','oreMiningRig',10)");
             $db->executeStatement("INSERT INTO structs.planet(id,owner,status,map) VALUES ('2-990940','1-990940','active','{\"land\":[\"5-990940\"]}')");
             $db->executeStatement("INSERT INTO structs.player(id,primary_address,planet_id) VALUES('1-990940','production-fixture','2-990940')");
-            $db->executeStatement("INSERT INTO structs.struct(id,index,type,owner,location_type,location_id,operating_ambit,slot,is_destroyed)
-                VALUES ('5-990940',990940,990940,'1-990940','planet','2-990940','land',0,false)");
+            $db->executeStatement("INSERT INTO structs.struct(id,index,type,owner,location_type,location_id,operating_ambit,slot,is_destroyed,created_at)
+                VALUES ('5-990940',990940,990940,'1-990940','planet','2-990940','land',0,false,to_timestamp(20756 * 86400::bigint))");
             $db->executeStatement("INSERT INTO structs.struct_attribute(id,object_id,object_type,attribute_type,val)
                 VALUES ('1-5-990940','5-990940','struct','status',7)");
             $db->executeStatement("INSERT INTO structs.grid(id,object_id,object_type,attribute_type,val)
@@ -112,11 +114,15 @@ class WorkExactResponseTest extends ApiManagerTestCase
             $db->executeStatement("INSERT INTO structs.grid(id,object_id,object_type,attribute_type,val)
                 VALUES ('4-1-990940','1-990940','player','structsLoad',25010)");
             $this->assertSame([[7, 7], 25010], $this->rig($db));
+            $db->executeStatement("INSERT INTO structs.planet_attribute(id,object_id,object_type,attribute_type,val)
+                VALUES ('14-2-990940','2-990940','planet','oreMiningActiveQuantity',1),('12-2-990940','2-990940','planet','blockStartOreMine',4796000)");
+            $this->assertSame([[7, 7], [25010, 25010], [1, 1]], $this->tables($db));
 
             // Midnight leaves the stored status and power use as they were.
             $db->executeStatement('UPDATE structs.production_clock SET day=20757');
             $this->assertFalse($this->production($db)['online']);
             $this->assertSame([[3, 3], 25000], $this->rig($db));
+            $this->assertSame([[3, 3], [25000, 25000], [0, 0]], $this->tables($db));
             $db->executeStatement('UPDATE structs.production_clock SET day=20756');
 
             $db->executeStatement("UPDATE structs.planet SET location_list_start='9-990941' WHERE id='2-990940'");
@@ -140,6 +146,15 @@ class WorkExactResponseTest extends ApiManagerTestCase
             $db->executeStatement('UPDATE structs.production_clock SET day=20758');
             $production = $this->production($db);
             $this->assertSame([0, 1, true], [$production['progress'], $production['next_step'], $production['progress_reset']]);
+
+            // A replacement has no streak of its own to lose, before or after it is turned on.
+            $db->executeStatement("UPDATE structs.production_slot SET struct_id='' WHERE player_id='1-990940'");
+            $this->assertFalse($this->production($db)['progress_reset']);
+            $db->executeStatement("UPDATE structs.production_slot SET struct_id='5-990940' WHERE player_id='1-990940'");
+            $db->executeStatement("UPDATE structs.struct SET created_at=to_timestamp(20757 * 86400::bigint) WHERE id='5-990940'");
+            $this->assertFalse($this->production($db)['progress_reset']);
+            $db->executeStatement("UPDATE structs.struct SET created_at=to_timestamp(20756 * 86400::bigint) WHERE id='5-990940'");
+            $this->assertTrue($this->production($db)['progress_reset']);
 
             // A run that paid out on its last day has no progress to lose. An
             // earlier payout belongs to an earlier run.
@@ -178,6 +193,32 @@ class WorkExactResponseTest extends ApiManagerTestCase
         $db->executeStatement('RESET search_path');
 
         return [[(int) $one['status'], (int) $listed[0]['status']], (int) $player['structs_load']];
+    }
+
+    /**
+     * @return array{array{int, int}, array{int, int}, array{int, int}} the rig's status, its owner's power use and its
+     *     planet's active quantity from the table reads, by object then by attribute type
+     */
+    private function tables(\Doctrine\DBAL\Connection $db): array
+    {
+        $db->executeStatement('SET LOCAL ROLE structs_webapp');
+        $db->executeStatement('SET LOCAL search_path=cache,public,structs');
+        $manager = new TableReadManager($this->entityManager($db), $this->validator());
+        $read = static function (Response $response, string $id): int {
+            return (int) array_column(json_decode($response->getContent(), true)['data'], 'val', 'id')[$id];
+        };
+        $values = [
+            [$read($manager->structAttributeByObject('5-990940', 1), '1-5-990940'),
+                $read($manager->structAttributeByType('status', 1), '1-5-990940')],
+            [$read($manager->gridByObject('1-990940', 1), '4-1-990940'),
+                $read($manager->gridByAttributeType('structsLoad', 1), '4-1-990940')],
+            [$read($manager->planetAttributeByObject('2-990940', 1), '14-2-990940'),
+                $read($manager->planetAttributeByType('oreMiningActiveQuantity', 1), '14-2-990940')],
+        ];
+        $db->executeStatement('RESET ROLE');
+        $db->executeStatement('RESET search_path');
+
+        return $values;
     }
 
     private function recordPayout(\Doctrine\DBAL\Connection $db, int $day): void

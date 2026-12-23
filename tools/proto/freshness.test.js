@@ -80,7 +80,7 @@ async function catalogTests(){
 }
 async function workTests(){
   const f=fixture();await f.tasks.spawnOutstandingWork();assert.equal(f.tasks.spawned.length,1);
-  f.tasks.processes['5-1']={state:{task_type:'MINE'}};
+  f.tasks.processes['5-1']={state:{task_type:'MINE',isCompleted:()=>false}};
   f.control.rows=[];f.control.workMeta.data_ready=false;
   assert.equal(await f.tasks.spawnOutstandingWork(),false);assert.deepEqual(f.tasks.stopped,[],'Unknown empty list cannot stop active work');
   f.control.workMeta=meta('4795999',['work']);assert.equal(await f.tasks.spawnOutstandingWork(),false);
@@ -100,7 +100,7 @@ async function workTests(){
     late.control.workGate.resolve({success:true,errors:[],data:[row()],meta:meta('4796000',['work'])});
     assert.equal(await read,false);assert.deepEqual(late.tasks.spawned,[]);
   }
-  const hint=fixture();hint.tasks.processes['5-1']={state:{task_type:'MINE'}};hint.state.currentBlockHeight=4796002;
+  const hint=fixture();hint.tasks.processes['5-1']={state:{task_type:'MINE',isCompleted:()=>false}};hint.state.currentBlockHeight=4796002;
   const reconcile=()=>{hint.tasks.requireObservedWork();return hint.tasks.lookUpWork();};
   hint.control.rows=[];await reconcile();
   assert.deepEqual(hint.tasks.stopped,[],'An indexer behind the current block cannot stop active work');
@@ -109,9 +109,14 @@ async function workTests(){
   await reconcile();assert.equal(hint.tasks.spawned[0].step,2);assert.equal(hint.tasks.proofRetryNeeded,false);
   hint.control.workMeta=meta('4796003',['work']);hint.control.rows=[{...row(),deadline:String(Math.floor(Date.now()/1000)-1)}];
   await reconcile();assert.deepEqual(hint.tasks.stopped,['5-1'],'A step past its Daily Reset is not hashed');
-  hint.tasks.stopped=[];hint.tasks.processes['5-1']={state:{task_type:'MINE'}};
+  hint.tasks.stopped=[];hint.tasks.processes['5-1']={state:{task_type:'MINE',isCompleted:()=>false}};
   hint.control.workMeta=meta('4796004',['work']);hint.control.rows=[];
   await reconcile();assert.deepEqual(hint.tasks.stopped,['5-1'],'A closed step stops');
+  const joined=fixture();joined.control.workGate=deferred();const routine=joined.tasks.spawnOutstandingWork();
+  const prompted=joined.tasks.lookUpWork();
+  joined.control.workGate.resolve({success:true,errors:[],data:[row()],meta:meta('4796000',['work'])});await routine;await prompted;
+  assert.equal(joined.control.workReads,1);
+  assert.equal(joined.tasks.proofRetryNeeded,true,'A read already on its way may predate the event, so the next block asks again');
   const ordered=fixture();ordered.control.rows=[row('5-1'),row('5-2')];await ordered.tasks.fetchWork();
   ordered.control.rows.reverse();await ordered.tasks.fetchWork(); // SQL ties can change list order without changing state.
   console.log('Work readiness, exact values, empty/older/conflicting responses, indexer catch-up and session fencing passed.');
@@ -120,8 +125,9 @@ async function refreshTests(){
   const f=fixture();const manager=new WorkRefreshManager(f.state,f.api,f.tasks,{pollMs:100,retryMs:5,maxRetryMs:20});
   manager.start();await manager.request();assert.equal(f.control.catalogReads,1);assert.equal(f.control.workReads,1);
   window.dispatchEvent(new Event(EVENTS.GRASS_CONNECTED));await manager.request();assert.equal(f.control.catalogReads,2);
-  document.visibilityState='hidden';await manager.request();assert.equal(f.control.catalogReads,2);
-  document.visibilityState='visible';document.dispatchEvent(new Event('visibilitychange'));await manager.request();assert.equal(f.control.catalogReads,3);
+  document.visibilityState='hidden';await manager.request();
+  assert.equal(f.control.catalogReads,3,'A hidden page keeps hashing, so it keeps asking what to send');
+  document.visibilityState='visible';document.dispatchEvent(new Event('visibilitychange'));await manager.request();assert.equal(f.control.catalogReads,4);
   f.control.workMeta.data_ready=false;await manager.request();assert.equal(timers.get(manager.session.timer).ms,5);
   await manager.request();assert.equal(timers.get(manager.session.timer).ms,10);
   f.control.workMeta.data_ready=true;await manager.request();assert.equal(manager.session.retry,5);
@@ -136,7 +142,7 @@ async function refreshTests(){
   window.dispatchEvent(new Event(EVENTS.BLOCK_HEIGHT_CHANGED));await monitor.request();
   assert.ok(recovering.control.catalogReads>before);
   assert.equal(recovering.state.structTypes.snapshot_meta.protocol,CHAIN.PROTOCOL);monitor.stop();
-  console.log('Visible polling, reconnect, retry on a new block until the catalog is known, bounded retry and cancellation of late refresh passed.');
+  console.log('Visible and hidden polling, reconnect, retry on a new block until the catalog is known, bounded retry and cancellation of late refresh passed.');
 }
 async function tutorialTests(){
   globals();const api=new SimulatedGuildAPI({structTypes:new StructTypeFactory().parseList(TUTORIAL_STRUCT_TYPES)});

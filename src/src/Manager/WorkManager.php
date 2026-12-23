@@ -74,8 +74,9 @@ class WorkManager
      * Daily extraction and refinement for each of the player's surviving rigs.
      * A lapsed streak reads as zero progress, as a finished run does, so
      * progress_reset reports whether the last solved day went without a payout.
-     * So does a rig that replaced one worked on today, so run_complete reports
-     * whether this rig made the payout.
+     * So does a rig that replaced another, which takes over its solved day but
+     * none of its progress, so both progress_reset and run_complete are only
+     * reported for the rig that did the work.
      *
      * @throws Exception
      */
@@ -86,7 +87,9 @@ class WorkManager
                    CASE WHEN p.kind = 1 THEN 'MINE' ELSE 'REFINE' END AS category,
                    p.required, p.progress, p.solved_today, p.next_step, p.online,
                    p.activation_blocker, p.submission_blocker, p.deadline::text AS deadline, p.work::text AS work,
-                   p.has_solved AND p.day > p.solved_day + 1 AND NOT EXISTS (
+                   s.struct_id IS NOT NULL AND p.has_solved AND p.day > p.solved_day + 1
+                   AND st.created_at < to_timestamp(((p.solved_day + 1) * p.deadline / (p.day + 1))::double precision)
+                   AND NOT EXISTS (
                        SELECT
                        FROM structs.asset_owner o
                        JOIN structs.ledger l ON l.address = o.address
@@ -97,14 +100,13 @@ class WorkManager
                          AND l.time >= to_timestamp((p.solved_day * p.deadline / (p.day + 1))::double precision)
                          AND l.time < to_timestamp(((p.solved_day + 1) * p.deadline / (p.day + 1))::double precision)
                    ) AS progress_reset,
-                   p.solved_today AND p.progress = 0 AND EXISTS (
-                       SELECT
-                       FROM structs.production_slot s
-                       WHERE s.player_id = p.player_id
-                         AND s.kind = p.kind
-                         AND s.struct_id = p.struct_id
-                   ) AS run_complete
+                   p.solved_today AND p.progress = 0 AND s.struct_id IS NOT NULL AS run_complete
             FROM view.production p
+            JOIN structs.struct st ON st.id = p.struct_id
+            LEFT JOIN structs.production_slot s
+                   ON s.player_id = p.player_id
+                  AND s.kind = p.kind
+                  AND s.struct_id = p.struct_id
             WHERE p.player_id = :player_id
               AND p.struct_id IS NOT NULL
               AND p.activation_blocker <> 'destroyed'

@@ -1,6 +1,8 @@
 import {AbstractGrassListener} from "../framework/AbstractGrassListener";
 import {EVENTS} from "../constants/Events";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export class BlockListener extends AbstractGrassListener {
 
   /**
@@ -9,6 +11,8 @@ export class BlockListener extends AbstractGrassListener {
   constructor(gameState) {
     super('BLOCK');
     this.gameState = gameState;
+    /** @type {number|null} UTC day of the latest block, by its own time rather than this device's. */
+    this.day = null;
   }
 
   handler(messageData) {
@@ -18,6 +22,13 @@ export class BlockListener extends AbstractGrassListener {
     ) {
       this.gameState.setCurrentBlockHeight(messageData.height);
       window.dispatchEvent(new CustomEvent(EVENTS.BLOCK_HEIGHT_CHANGED));
+
+      const day = Math.floor(Date.parse(messageData.updated_at) / DAY_MS);
+      const isReset = this.day !== null && day > this.day;
+      this.day = day;
+      if (isReset) {
+        window.dispatchEvent(new CustomEvent(EVENTS.DAILY_RESET));
+      }
     }
   }
 }

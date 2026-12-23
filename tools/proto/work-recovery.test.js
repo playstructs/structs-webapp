@@ -6,10 +6,12 @@ import {SigningQueueManager} from '../../src/js/managers/SigningQueueManager';
 import {TaskManager} from '../../src/js/managers/TaskManager';
 import {TaskStateFactory} from '../../src/js/factories/TaskStateFactory';
 import {TaskProcess} from '../../src/js/models/TaskProcess';
+import {TASK_MANAGER_STATUS} from '../../src/js/constants/TaskManagerStatus';
 import {TX_STATUS} from '../../src/js/models/SigningTransaction';
 import {CHAIN} from '../../src/js/constants/ChainConstants';
 import {signedSubmission} from '../../src/js/util/SignedSubmission';
 import {workMessageIdentity, workSubmissionMatches, workSubmissionCommit} from '../../src/js/util/WorkSubmission';
+import {workProof} from '../../src/js/util/WorkDifficulty';
 import {TEST_MNEMONIC} from './helpers';
 
 let actor,registry,offline;
@@ -35,6 +37,7 @@ function fixture() {
   globalThis.localStorage={get length(){return values.size;},key:i=>[...values.keys()][i]??null,
     getItem:k=>values.get(k)??null,setItem:(k,v)=>{if(control.quota)throw new Error('Quota exceeded');values.set(k,v);},removeItem:k=>values.delete(k)};
   globalThis.window=new EventTarget();globalThis.setInterval=()=>0;
+  control.workers=[];globalThis.Worker=class {constructor(){control.workers.push(this);} postMessage(message){this.message=message;} terminate(){}};
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:{locks:{request:async(name,options,run)=>run({name})}}});
   const game={currentBlockHeight:height,signingAccount:actor,signingClient:offline,keyPlayers:{player:{id:'1-1'}},isSessionCurrent:()=>true};
   const submission={prepare:async tx=>{
@@ -51,7 +54,7 @@ function fixture() {
     transactionHash:tx.submission.hash,blockHash:'A'.repeat(64),height:String(game.currentBlockHeight)} : null};
   const create=()=>{
     const signing={registry,queue:new SigningQueueManager(game,{registry,wsUrl:'ws://proof-fixture',submission})};
-    const tasks=new TaskManager(game,{},signing,factory);
+    const tasks=new TaskManager(game,{},signing,factory);tasks.setManagerStatus(TASK_MANAGER_STATUS.ONLINE);
     return {signing,tasks};
   };
   return {control,game,create,...create()};
@@ -74,7 +77,8 @@ async function identityTests() {
   }
   const f=fixture(),bad=finish(state());bad.result_nonce+='1';candidate(f,bad);f.tasks.submitCompletedProof(bad);
   assert.equal(f.signing.queue.immediateQueue.length,0,'A proof that does not match its challenge is never queued');
-  assert.equal(f.tasks.processes[bad.getPID()],undefined);f.tasks.closeSession();
+  assert.equal(bad.isCompleted(),false);assert.equal(bad.result_hash,workProof(bad.challenge,bad.result_nonce));
+  assert.equal(f.control.workers.length,1,'The work goes on instead');f.tasks.closeSession();
   console.log('All four proof identities bind the challenge, signed bytes and creator.');
 }
 async function recoveryTests() {
@@ -105,14 +109,35 @@ async function retryTests() {
   const f=fixture(),work=candidate(f);f.control.code=7;
   f.tasks.submitCompletedProof(work);await f.signing.queue.transactOnBlock();await tick();
   assert.equal(f.signing.queue.findWorkSubmission(work).status,TX_STATUS.DROPPED);
-  assert.equal(Object.keys(f.tasks.processes).length,0);assert.equal(f.tasks.workHeightFloor,BigInt(height+1));
-  f.tasks.spawn(state());assert.equal(Object.keys(f.tasks.processes).length,0,'Same indexed snapshot cannot retry a rejected proof');
-  f.game.currentBlockHeight++;f.tasks.spawn(state('BUILD',height-10,height+1));
-  assert.equal(Object.keys(f.tasks.processes).length,1,'A newer ready snapshot can restart work');
-  const next=f.tasks.processes['5-1'].state;finish(next);f.control.code=0;f.control.found=true;
-  f.tasks.submitCompletedProof(next);await f.signing.queue.transactOnBlock();await tick();
-  assert.equal(f.control.signed,2);assert.equal(f.control.sent,2);assert.equal(f.signing.queue.findWorkSubmission(next).status,TX_STATUS.SUCCEEDED);
-  f.tasks.closeSession();
+  assert.equal(f.tasks.processes['5-1'].state,work,'A refused proof is kept');assert.equal(f.tasks.workHeightFloor,BigInt(height+1));
+  // Offers the proof on a block, along with the work as indexed by then.
+  const offer=async(tasks,block,rules=block)=>{
+    f.game.currentBlockHeight=block;tasks.spawn(state('BUILD',height-10,rules));tasks.retryCompletedProofs();
+    await tasks.signingClientManager.queue.transactOnBlock();await tick();
+  };
+  await offer(f.tasks,height+1,height);assert.equal(f.control.signed,1,'Same indexed snapshot cannot retry a rejected proof');
+  await offer(f.tasks,height+2);assert.equal(f.control.signed,2,'A newer ready snapshot can');
+  await offer(f.tasks,height+3);assert.equal(f.control.signed,2,'Each refusal doubles the wait');
+  await offer(f.tasks,height+4);assert.equal(f.control.signed,3);
+  f.tasks.closeSession();await tick();
+
+  // The proof outlives a reload, and is sent without hashing for it again.
+  f.control.code=0;f.control.found=true;
+  const reload=f.create();reload.signing.queue.loadPersistedState();
+  await offer(reload.tasks,height+5);
+  const settled=reload.signing.queue.findWorkSubmission(work);
+  assert.equal(settled.status,TX_STATUS.SUCCEEDED);assert.equal(settled.intent.payload.nonce,work.result_nonce);
+  assert.equal(f.control.signed,4);assert.equal(f.control.workers.length,0);
+  assert.equal(Object.keys(reload.tasks.processes).length,0,'An accepted proof ends its work');
+  reload.tasks.closeSession();await tick();
+
+  // A stronger shield can leave a finished proof short of the bar.
+  const raised=fixture(),short=candidate(raised);
+  short.checkResultProof=()=>false;raised.tasks.submitCompletedProof(short);
+  assert.equal(raised.signing.queue.immediateQueue.length,0);assert.equal(short.isCompleted(),false);
+  assert.equal(raised.control.workers.length,1);
+  assert.equal(raised.control.workers[0].message.state.result_nonce,short.result_nonce,'The search goes on from the best proof so far');
+  raised.tasks.closeSession();await tick();
 
   const quota=fixture(),held=candidate(quota);quota.control.quota=true;quota.tasks.submitCompletedProof(held);
   assert.equal(quota.signing.queue.immediateQueue.length,0);assert.equal(quota.tasks.processes['5-1'].state,held);
@@ -128,7 +153,7 @@ async function retryTests() {
   assert.equal(pressure.tasks.processes['5-1'].state,newer,'Settling old work cannot remove a newer anchor');
   pressure.tasks.retryCompletedProofs();assert.equal(pressure.signing.queue.immediateQueue.length,1);
   pressure.tasks.closeSession();await tick();
-  console.log('Definitive failures require newer work; quota/unknown pressure retains candidates without duplicate sends.');
+  console.log('Refused proofs are kept, backed off and sent again on newer work, even after a reload; quota/unknown pressure retains candidates without duplicate sends.');
 }
 async function heldTests() {
   const f=fixture(),work=candidate(f,finish(state('MINE',height-10,height,{submission_blocker:'under_raid'})));

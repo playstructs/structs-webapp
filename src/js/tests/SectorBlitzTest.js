@@ -98,8 +98,8 @@ export class SectorBlitzTest extends DTestSuite {
   });
 
   resultsBlocksTest = new DTest('resultsBlocksTest', function() {
-    // 14 days of 6 second blocks.
-    this.assertEquals(SECTOR_BLITZ.RESULTS_DISPLAY_BLOCKS, 201600);
+    // 14 days of 1.55 second blocks.
+    this.assertEquals(SECTOR_BLITZ.RESULTS_DISPLAY_BLOCKS, 780388);
   });
 
   resultsCopyTest = new DTest('resultsCopyTest', function(params) {

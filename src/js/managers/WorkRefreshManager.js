@@ -83,13 +83,15 @@ export class WorkRefreshManager {
   }
 
   /**
-   * Refresh now, or join the refresh already running.
+   * Refresh now, or join the refresh already running. A hidden page refreshes
+   * too: its workers keep hashing, and a finished proof should not wait for the
+   * player to come back.
    *
    * @return {Promise<void>}
    */
   request() {
     const session = this.session;
-    if (!session || !this.current(session) || document.visibilityState === 'hidden') {
+    if (!session || !this.current(session)) {
       return Promise.resolve();
     }
     if (session.running) return session.running;

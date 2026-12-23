@@ -273,6 +273,7 @@ export class ProductionOffcanvas extends AbstractViewModelComponent {
       EVENTS.PRODUCTION_CHANGED,
       EVENTS.BLOCK_HEIGHT_CHANGED,
       EVENTS.CHARGE_LEVEL_CHANGED,
+      EVENTS.ENERGY_USAGE_CHANGED,
       EVENTS.REFRESH_ACTION_BAR,
       EVENTS.RENDER_STRUCT_HUD,
     ]) {

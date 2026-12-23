@@ -79,9 +79,9 @@ class ResolveManager
         ],
         'provider' => [
             'table' => 'structs.provider',
-            'columns' => 'id, index, substation_id, rate_amount, rate_denom, access_policy,
+            'columns' => 'id, index, substation_id, rate_amount, rate_capacity, rate_denom, access_policy,
                 capacity_minimum, capacity_maximum, duration_minimum, duration_maximum,
-                provider_cancellation_penalty, consumer_cancellation_penalty,
+                provider_cancellation_penalty, consumer_cancellation_penalty, closing, reserve_set_aside,
                 creator, owner, created_at, updated_at',
         ],
         'agreement' => [
