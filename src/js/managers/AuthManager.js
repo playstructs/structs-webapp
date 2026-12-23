@@ -174,6 +174,11 @@ export class AuthManager {
     );
     newPlanetListener.redirectControllerName = 'Auth';
     newPlanetListener.redirectPageName = 'orientation1';
+    // login() starts these only for a player who already has a planet.
+    newPlanetListener.redirectCallback = () => {
+      this.workRefresh?.start();
+      this.production?.start();
+    };
 
     // Needs to be registered first because it listens for planet_id whose creation is trigger by playerCreatedListener.
     this.grassManager.registerListener(newPlanetListener);
