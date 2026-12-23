@@ -13,16 +13,19 @@ export class NewPlanetListener extends AbstractGrassListener {
    * @param {GameState} gameState
    * @param {GuildAPI} guildAPI
    * @param {MapManager} mapManager
+   * @param {StructManager} structManager
    */
   constructor(
     gameState,
     guildAPI,
-    mapManager
+    mapManager,
+    structManager
   ) {
     super(NewPlanetListener.NAME);
     this.gameState = gameState;
     this.guildAPI = guildAPI;
     this.mapManager = mapManager;
+    this.structManager = structManager;
     this.redirectControllerName = 'Fleet';
     this.redirectPageName = 'index';
     this.redirectOptions = {planetCardType: PLANET_CARD_TYPES.ALPHA_BASE_ARRIVED};
@@ -45,7 +48,7 @@ export class NewPlanetListener extends AbstractGrassListener {
       Promise.all([
         this.guildAPI.getPlanet(messageData.planet_id),
         this.guildAPI.getFleetByPlayerId(playerId),
-        this.guildAPI.getStructsByPlayerId(playerId)
+        this.structManager.readStructs(playerId)
       ]).then(([planet, fleet, structs]) => {
 
         // Filter fleet structs to prevent abandoned planetary

@@ -169,7 +169,8 @@ export class AuthManager {
     const newPlanetListener = new NewPlanetListener(
       this.gameState,
       this.guildAPI,
-      this.mapManager
+      this.mapManager,
+      this.structManager
     );
     newPlanetListener.redirectControllerName = 'Auth';
     newPlanetListener.redirectPageName = 'orientation1';
@@ -382,7 +383,8 @@ export class AuthManager {
         const newPlanetListener = new NewPlanetListener(
           this.gameState,
           this.guildAPI,
-          this.mapManager
+          this.mapManager,
+          this.structManager
         );
         newPlanetListener.redirectCallback = () => {
           if (signal?.aborted || this.gameState.signingAccount?.address !== address) return;

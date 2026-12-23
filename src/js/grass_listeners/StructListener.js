@@ -16,10 +16,8 @@ import {UpdateTileStructIdEvent} from "../events/UpdateTileStructIdEvent";
 import {AnimationEventFactory} from "../factories/AnimationEventFactory";
 import {AnimationEvent} from "../events/AnimationEvent";
 import {ANIMATION} from "../constants/AnimationConstants";
+import {RefreshActionBarEvent} from "../events/RefreshActionBarEvent";
 import {RefreshAttackTargetsEvent} from "../events/RefreshAttackTargetsEvent";
-import {ClearAttackTargetsEvent} from "../events/ClearAttackTargetsEvent";
-import {ClearMoveTargetsEvent} from "../events/ClearMoveTargetsEvent";
-import {ClearDefendTargetsEvent} from "../events/ClearDefendTargetsEvent";
 import {StructCountChangedEvent} from "../events/StructCountChangedEvent";
 import {TaskCmdReconcileEvent} from "../events/TaskCmdReconcileEvent";
 import {Struct} from "../models/Struct";
@@ -254,6 +252,18 @@ export class StructListener extends AbstractGrassListener {
       renderStruct = false;
     }
 
+    if (structDestroyed) {
+      // Certain as of now, while the refresh can still take a while. Until it
+      // lands nothing may act with this struct, or target it.
+      structBeforeStatusChange?.addStatusFlag(STRUCT_STATUS_FLAGS.DESTROYED);
+      if (!this.gameState.actionBarLock.isLocked() && this.isActionSourceStruct(messageData.detail.struct_id)) {
+        this.structManager.cancelTargetSelection(mapId);
+      } else if (!this.gameState.actionBarLock.getCurrentAction()) {
+        // The buttons it was offered are still on screen if it is selected.
+        window.dispatchEvent(new RefreshActionBarEvent());
+      }
+    }
+
     const refreshStructPromise = this.structManager.refreshStruct(
       messageData.detail.struct_id,
       mapType,
@@ -286,13 +296,7 @@ export class StructListener extends AbstractGrassListener {
         // Nothing holds the lock during target selection, so a destroyed or sold
         // source struct would otherwise leave the player picking a target for a struct
         // that no longer exists and sending an action the chain will reject.
-        this.gameState.actionBarLock.clearFromNotification();
-
-        if (mapId) {
-          window.dispatchEvent(new ClearAttackTargetsEvent(mapId));
-          window.dispatchEvent(new ClearMoveTargetsEvent(mapId));
-          window.dispatchEvent(new ClearDefendTargetsEvent(mapId));
-        }
+        this.structManager.cancelTargetSelection(mapId);
       }
 
       // A wreck is no longer a target, so any markers up need to say so.

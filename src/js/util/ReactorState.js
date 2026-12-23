@@ -128,30 +128,42 @@ export function reactorState(indexed, context) {
   ) {
     throw new Error('Reactor aggregate mismatch');
   }
-  state.initialAlpha = state.fuel / ALPHA;
-  state.maxAlpha = state.initialAlpha + state.funds / ALPHA;
   return state;
 }
 
 /**
- * Nominal owner power after moving the reactor to targetAlpha, counting only
+ * The next amount up or down from one the player is choosing. Steps are whole
+ * Alpha counted from the bonded amount, and the fraction left at the bottom is
+ * taken out or put back in one go.
+ *
+ * @param {object} state from reactorState()
+ * @param {bigint} fuel in ualpha
+ * @param {boolean} up
+ * @return {bigint} in ualpha
+ */
+export function reactorStep(state, fuel, up) {
+  if (up) {
+    return fuel === 0n ? (state.fuel % ALPHA || ALPHA) : fuel + ALPHA;
+  }
+  return fuel > ALPHA ? fuel - ALPHA : 0n;
+}
+
+/**
+ * Nominal owner power after moving the reactor to targetFuel, counting only
  * the positions that change. It does not predict native share rounding or
  * validator diversity.
  *
  * @param {object} state from reactorState()
- * @param {bigint} targetAlpha
+ * @param {bigint} targetFuel in ualpha
  * @return {bigint}
  */
-export function reactorPreview(state, targetAlpha) {
-  if (typeof targetAlpha !== 'bigint' || targetAlpha < 0n) {
+export function reactorPreview(state, targetFuel) {
+  if (typeof targetFuel !== 'bigint' || targetFuel < 0n) {
     throw new Error('Invalid reactor target');
   }
-  const delta = (targetAlpha - state.initialAlpha) * ALPHA;
+  const delta = targetFuel - state.fuel;
   if (!delta) {
     return state.ownerPower / 1000n;
-  }
-  if (state.fuel + delta < 0n) {
-    throw new Error('Reactor target exceeds the bonded balance');
   }
   const expectedPower = fuel => {
     const power = fuel * state.ratio;

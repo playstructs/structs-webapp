@@ -7,7 +7,7 @@ import {MenuWaitingOptions} from "../../options/MenuWaitingOptions";
 import {MenuWaitingViewModel} from "../generic/MenuWaitingViewModel";
 import {PLAYER_TYPES} from "../../constants/PlayerTypes";
 import {TX_STATUS} from "../../models/SigningTransaction";
-import {reactorPreview, alphaDecimal} from "../../util/ReactorState";
+import {reactorPreview, reactorStep, alphaDecimal} from "../../util/ReactorState";
 import {waitForReactorRefresh} from "../../util/ReactorCompletion";
 import {pollUntil} from "../../util/PollUntil";
 
@@ -34,8 +34,8 @@ export class ManageAlphaViewModel extends AbstractViewModel {
     this.numberFormatter = new NumberFormatter();
     this.systemModal = new SystemModal();
 
-    this.infusedAlpha = null;
-    this.alphaToInfuse = null;
+    /** @type {bigint|null} what the player is choosing to have infused, in ualpha */
+    this.targetFuel = null;
     this.joinInfusionMinimum = '';
     this.state = null;
     this.ready = false;
@@ -60,26 +60,23 @@ export class ManageAlphaViewModel extends AbstractViewModel {
    */
   calculateEnergy() {
     try {
-      return this.state ? this.numberFormatter.formatExact(reactorPreview(this.state, this.alphaToInfuse)) : '';
+      return this.state ? this.numberFormatter.formatExact(reactorPreview(this.state, this.targetFuel)) : '';
     } catch {
       return '';
     }
   }
 
   /**
-   * The most alpha the player can have infused: what is already in the
-   * reactor plus what is in their wallet.
-   *
-   * @return {bigint|null}
+   * @return {string} the exact Alpha at the current target
    */
-  getMaxAlphaToInfuse() {
-    return this.state?.maxAlpha ?? null;
+  targetDisplay() {
+    return this.targetFuel === null ? '' : alphaDecimal(this.targetFuel);
   }
 
   /**
    * Whether the reactor can be moved to the target, given the loaded state.
    *
-   * @param {bigint} target in Alpha
+   * @param {bigint} target in ualpha
    * @return {boolean}
    */
   canTarget(target) {
@@ -88,7 +85,6 @@ export class ManageAlphaViewModel extends AbstractViewModel {
         !this.ready
         || this.transferring
         || this.signal?.aborted
-        || target > this.state.maxAlpha
       ) {
         return false;
       }
@@ -100,11 +96,37 @@ export class ManageAlphaViewModel extends AbstractViewModel {
   }
 
   /**
-   * @param {bigint} target in Alpha
+   * @param {bigint} target in ualpha
    * @return {boolean} whether the target keeps the infusion at or above the guild minimum
    */
   targetMeetsMinimum(target) {
-    return this.state && this.state.fuel + (target - this.state.initialAlpha) * 1000000n >= this.state.minimum;
+    return this.state && target >= this.state.minimum;
+  }
+
+  /**
+   * @return {bigint|null} the target one step up, or null when it can't go there
+   */
+  nextUp() {
+    const target = this.ready ? reactorStep(this.state, this.targetFuel, true) : null;
+    return target !== null && this.canTarget(target) ? target : null;
+  }
+
+  /**
+   * @return {bigint|null} the target one step down, or null when it can't go there
+   */
+  nextDown() {
+    if (!this.ready || this.targetFuel === 0n) return null;
+    const target = reactorStep(this.state, this.targetFuel, false);
+    return this.canTarget(target) && this.targetMeetsMinimum(target) ? target : null;
+  }
+
+  /**
+   * @return {boolean} whether there is a change that can be saved
+   */
+  canSave() {
+    return this.canTarget(this.targetFuel)
+      && this.targetMeetsMinimum(this.targetFuel)
+      && this.targetFuel !== this.state.fuel;
   }
 
   /**
@@ -125,8 +147,7 @@ export class ManageAlphaViewModel extends AbstractViewModel {
         if (ownerChanged()) return null;
         this.infusion = infusion;
         this.state = state;
-        this.infusedAlpha = state.initialAlpha;
-        this.alphaToInfuse = state.initialAlpha;
+        this.targetFuel = state.fuel;
         this.joinInfusionMinimum = alphaDecimal(state.minimum);
         this.ready = true;
         this.postToggleRender();
@@ -145,7 +166,7 @@ export class ManageAlphaViewModel extends AbstractViewModel {
     const errorElm = document.querySelector('.manage-alpha-error');
     const ctaBtns = document.querySelector('.manage-alpha-cta-btns');
 
-    if (this.alphaToInfuse !== null && this.canTarget(this.alphaToInfuse + 1n)) {
+    if (this.nextUp() !== null) {
       addBtn.classList.remove('sui-mod-disabled');
       addBtn.disabled = false;
     } else {
@@ -153,11 +174,7 @@ export class ManageAlphaViewModel extends AbstractViewModel {
       addBtn.disabled = true;
     }
 
-    if (
-      this.alphaToInfuse !== null
-      && this.canTarget(this.alphaToInfuse - 1n)
-      && this.targetMeetsMinimum(this.alphaToInfuse - 1n)
-    ) {
+    if (this.nextDown() !== null) {
       subtractBtn.classList.remove('sui-mod-disabled');
       subtractBtn.disabled = false;
     } else {
@@ -165,27 +182,20 @@ export class ManageAlphaViewModel extends AbstractViewModel {
       subtractBtn.disabled = true;
     }
 
-    if (
-      this.alphaToInfuse !== this.infusedAlpha
-      && this.canTarget(this.alphaToInfuse)
-      && this.targetMeetsMinimum(this.alphaToInfuse)
-    ) {
+    if (this.canSave()) {
       ctaBtns.classList.remove('hidden');
     } else {
       ctaBtns.classList.add('hidden');
     }
 
-    if (
-      this.ready
-      && this.state.fuel + (this.alphaToInfuse - this.state.initialAlpha) * 1000000n <= this.state.minimum
-    ) {
+    if (this.ready && this.targetFuel <= this.state.minimum) {
       errorElm.classList.remove('hidden');
     } else {
       errorElm.classList.add('hidden');
     }
 
     document.querySelector('.manage-alpha-error span').innerText = `The Guild Minimum is ${this.joinInfusionMinimum} Alpha Matter.`;
-    alphaInfusedValue.innerText = this.alphaToInfuse?.toString() ?? '';
+    alphaInfusedValue.innerText = this.targetDisplay();
     energyValue.innerHTML = `${this.calculateEnergy()}`;
   }
 
@@ -194,16 +204,12 @@ export class ManageAlphaViewModel extends AbstractViewModel {
    * indexer to show it before returning to the reactor page.
    */
   async save() {
-    if (
-      !this.canTarget(this.alphaToInfuse)
-      || !this.targetMeetsMinimum(this.alphaToInfuse)
-      || this.alphaToInfuse === this.infusedAlpha
-    ) {
+    if (!this.canSave()) {
       return;
     }
     this.transferring = true;
     const state = this.state;
-    const delta = this.alphaToInfuse - this.infusedAlpha;
+    const delta = this.targetFuel - state.fuel;
     const direction = delta > 0n ? 'infuse' : 'defuse';
     const amount = delta > 0n ? delta : -delta;
     const account = this.gameState.signingAccount.address;
@@ -263,13 +269,7 @@ export class ManageAlphaViewModel extends AbstractViewModel {
     document.getElementById(this.subtractBtnId).addEventListener('click', (event) => {
       event.preventDefault();
 
-      if (
-        this.alphaToInfuse !== null
-        && this.canTarget(this.alphaToInfuse - 1n)
-        && this.targetMeetsMinimum(this.alphaToInfuse - 1n)
-      ) {
-        this.alphaToInfuse--;
-      }
+      this.targetFuel = this.nextDown() ?? this.targetFuel;
 
       this.postToggleRender();
     });
@@ -277,9 +277,7 @@ export class ManageAlphaViewModel extends AbstractViewModel {
     document.getElementById(this.addBtnId).addEventListener('click', (event) => {
       event.preventDefault();
 
-      if (this.alphaToInfuse !== null && this.canTarget(this.alphaToInfuse + 1n)) {
-        this.alphaToInfuse++;
-      }
+      this.targetFuel = this.nextUp() ?? this.targetFuel;
 
       this.postToggleRender();
     });
@@ -288,15 +286,11 @@ export class ManageAlphaViewModel extends AbstractViewModel {
       MenuPage.router.goto('Guild', 'reactor');
     });
     document.getElementById(this.saveChangesBtnId).addEventListener('click', () => {
-      if (
-        !this.canTarget(this.alphaToInfuse)
-        || !this.targetMeetsMinimum(this.alphaToInfuse)
-        || this.alphaToInfuse === this.infusedAlpha
-      ) {
+      if (!this.canSave()) {
         return;
       }
 
-      document.getElementById(this.systemModal.messageId).innerHTML = (this.alphaToInfuse > this.infusedAlpha)
+      document.getElementById(this.systemModal.messageId).innerHTML = (this.targetFuel > this.state.fuel)
         ? this.infusionWarning
         : this.defusionWarning;
 
@@ -341,7 +335,7 @@ export class ManageAlphaViewModel extends AbstractViewModel {
               this.alphaInfusedId,
               'sui-icon-alpha-matter',
               'Alpha to infuse',
-              this.alphaToInfuse?.toString() ?? ''
+              this.targetDisplay()
             )
           }
           ${

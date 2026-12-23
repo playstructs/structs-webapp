@@ -788,6 +788,13 @@ export class MapTileSelectionComponent extends AbstractViewModelComponent {
       return;
     }
 
+    // The lock holds the struct as it was when the action was opened.
+    const actingStruct = this.structManager.getStructById(this.gameState.actionBarLock.getActionSourceStruct()?.id);
+    if (!actingStruct || actingStruct.isDestroyed()) {
+      this.structManager.cancelTargetSelection(this.mapId);
+      return;
+    }
+
     if (currentAction === STRUCT_ACTIONS.MOVE) {
       if (tile.classList.contains('focus-move')) {
         await this.handleMoveTargetClick(tile);

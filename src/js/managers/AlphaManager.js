@@ -44,30 +44,30 @@ export class AlphaManager {
   }
 
   /**
-   * @param {number} alphaAmount
+   * @param {bigint} amount in ualpha
    * @param {object} context reactor state from getReactorState()
    * @param {AbortSignal} [signal]
    */
-  async infuse(alphaAmount, context, signal = undefined) {
-    return this.queueReactorChange('infuse', alphaAmount, context, signal);
+  async infuse(amount, context, signal = undefined) {
+    return this.queueReactorChange('infuse', amount, context, signal);
   }
 
   /**
-   * @param {number} alphaAmount
+   * @param {bigint} amount in ualpha
    * @param {object} context reactor state from getReactorState()
    * @param {AbortSignal} [signal]
    */
-  async defuse(alphaAmount, context, signal = undefined) {
-    return this.queueReactorChange('defuse', alphaAmount, context, signal);
+  async defuse(amount, context, signal = undefined) {
+    return this.queueReactorChange('defuse', amount, context, signal);
   }
 
   /**
    * @param {string} direction 'infuse' or 'defuse'
-   * @param {number} alphaAmount
+   * @param {bigint} amount in ualpha
    * @param {object} context
    * @param {AbortSignal} [signal]
    */
-  async queueReactorChange(direction, alphaAmount, context, signal) {
+  async queueReactorChange(direction, amount, context, signal) {
     const ownerId = this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id;
     if (context?.ownerId !== ownerId) {
       throw new Error('Reactor owner changed');
@@ -79,7 +79,7 @@ export class AlphaManager {
       guildId: context.guildId,
       reactorId: context.reactorId,
       direction,
-      amount: this.convertAlphaToUAlpha(alphaAmount),
+      amount: amount.toString(),
     }, signal);
   }
 

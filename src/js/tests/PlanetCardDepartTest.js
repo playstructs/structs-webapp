@@ -385,9 +385,8 @@ export class PlanetCardDepartTest extends DTestSuite {
     const never = {then: () => {}};
     const listener = new NewPlanetListener(gameState, {
       getPlanet: (id) => { fetched = id; return new Promise(() => {}); },
-      getFleetByPlayerId: () => never,
-      getStructsByPlayerId: () => never
-    }, null);
+      getFleetByPlayerId: () => never
+    }, null, {readStructs: () => never});
 
     listener.handler({
       category: 'player_consensus',

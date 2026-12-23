@@ -15,6 +15,9 @@ import {RenderStructHUDEvent} from "../events/RenderStructHUDEvent";
 import {ShowStructStillEvent} from "../events/ShowStructStillEvent";
 import {Fleet} from "../models/Fleet";
 import {AnimationEventFactory} from "../factories/AnimationEventFactory";
+import {ClearAttackTargetsEvent} from "../events/ClearAttackTargetsEvent";
+import {ClearDefendTargetsEvent} from "../events/ClearDefendTargetsEvent";
+import {ClearMoveTargetsEvent} from "../events/ClearMoveTargetsEvent";
 
 export class StructManager {
 
@@ -32,6 +35,44 @@ export class StructManager {
     this.guildAPI = guildAPI;
     this.signingClientManager = signingClientManager;
     this.animationEventFactory = new AnimationEventFactory();
+
+    // Answers can arrive out of order. Reads are numbered as they are sent, and
+    // the newest one used for a struct outlives it, so that an older answer
+    // can't bring back a struct that has since gone.
+    this.lastRead = 0;
+    /** @type {Map<string, number>} */
+    this.newestReads = new Map();
+  }
+
+  /**
+   * @param {string} structId
+   * @param {number} read
+   * @param {Struct|null} answer
+   * @return {boolean} whether the answer is older than what is already known
+   */
+  isOutdatedRead(structId, read, answer) {
+    return read < (this.newestReads.get(structId) ?? 0)
+      // Nothing comes back from being destroyed.
+      || (!!answer && !answer.isDestroyed() && !!this.getStructById(structId)?.isDestroyed());
+  }
+
+  /**
+   * Loads all of a player's structs, keeping whatever was learned about any of
+   * them while the answer was on its way.
+   *
+   * @param {string} playerId
+   * @return {Promise<Struct[]>}
+   */
+  async readStructs(playerId) {
+    const read = ++this.lastRead;
+    const structs = await this.guildAPI.getStructsByPlayerId(playerId);
+    return structs.map(struct => {
+      if (this.isOutdatedRead(struct.id, read, struct)) {
+        return this.getStructById(struct.id);
+      }
+      this.newestReads.set(struct.id, read);
+      return struct;
+    }).filter(Boolean);
   }
 
   /**
@@ -119,7 +160,9 @@ export class StructManager {
    * @return {boolean}
    */
   isSwept(struct) {
+    // The block is not known until the struct is read again after the event.
     return struct.isDestroyed()
+      && struct.destroyed_block !== null
       && struct.destroyed_block + this.gameState.settings.get(SETTING.STRUCT_SWEEP_DELAY) <= this.gameState.currentBlockHeight;
   }
 
@@ -490,7 +533,17 @@ export class StructManager {
     const oldStruct = this.getStructById(structId);
     const wasOnline = oldStruct ? oldStruct.isOnline() : null;
 
-    const struct = await this.guildAPI.getStruct(structId);
+    const read = ++this.lastRead;
+    let struct = await this.guildAPI.getStruct(structId);
+
+    if (this.isOutdatedRead(structId, read, struct)) {
+      // Carry on with what a later read found, since the pending build and the
+      // drawing below belong to this call. A wreck keeps its running animations.
+      struct = this.getStructById(structId);
+      renderStruct = renderStruct && !struct?.isDestroyed();
+    } else {
+      this.newestReads.set(structId, read);
+    }
 
     // A slow answer can still hold a wreck that has been swept since.
     if (!struct || this.isSwept(struct)) {
@@ -584,6 +637,21 @@ export class StructManager {
     }
 
     return struct;
+  }
+
+  /**
+   * Ends target selection for a struct that can no longer act.
+   *
+   * @param {string|null} mapId
+   */
+  cancelTargetSelection(mapId) {
+    this.gameState.actionBarLock.clearFromNotification();
+
+    if (mapId) {
+      window.dispatchEvent(new ClearAttackTargetsEvent(mapId));
+      window.dispatchEvent(new ClearMoveTargetsEvent(mapId));
+      window.dispatchEvent(new ClearDefendTargetsEvent(mapId));
+    }
   }
 
   /**

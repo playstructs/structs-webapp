@@ -40,9 +40,10 @@ export class InvalidTargetClickTest extends DTestSuite {
    *
    * @param {string} currentAction see STRUCT_ACTIONS
    * @param {object} tile
+   * @param {string} sourceId 5-8 is a wreck, and an empty ID is a struct that is gone
    * @return {{click: function(): void, calls: string[]}}
    */
-  static givenTargetSelectionMode(currentAction, tile) {
+  static givenTargetSelectionMode(currentAction, tile, sourceId = '5-1') {
     const calls = [];
     const sharedWindow = global.window;
 
@@ -55,13 +56,14 @@ export class InvalidTargetClickTest extends DTestSuite {
       actionBarLock: {
         isLocked: () => false,
         getCurrentAction: () => currentAction,
-        getActionSourceStruct: () => ({id: '5-1'}),
+        getActionSourceStruct: () => ({id: sourceId}),
         clear: () => calls.push('clear')
       }
     };
 
     const structManager = {
-      getStructById: (structId) => structId ? {id: structId, isDestroyed: () => structId === '5-8'} : null
+      getStructById: (structId) => structId ? {id: structId, isDestroyed: () => structId === '5-8'} : null,
+      cancelTargetSelection: () => calls.push('cancel')
     };
 
     const tileSelection = new MapTileSelectionComponent(gameState, null, structManager, [], null, null, null, null, null);
@@ -90,6 +92,23 @@ export class InvalidTargetClickTest extends DTestSuite {
       calls: calls
     };
   }
+
+  // The lock still holds the struct as it was, alive, until a refresh lands.
+  lostSourceCancelsInsteadOfActingTest = new DTest('lostSourceCancelsInsteadOfActingTest', function(params) {
+    const {click, calls} = InvalidTargetClickTest.givenTargetSelectionMode(
+      params.action,
+      InvalidTargetClickTest.createTile(params.tile),
+      params.sourceId
+    );
+
+    click();
+
+    this.assertEquals(calls.join(','), 'cancel');
+  }, () => ['5-8', ''].flatMap(sourceId => [
+    {sourceId, action: STRUCT_ACTIONS.MOVE, tile: {classes: ['focus-move']}},
+    {sourceId, action: STRUCT_ACTIONS.DEFENSE_SET, tile: {structId: '5-2', playerId: '1-1'}},
+    {sourceId, action: STRUCT_ACTIONS.ATTACK_PRIMARY_WEAPON, tile: {structId: '5-9', playerId: '1-2'}},
+  ]));
 
   emptyTileInMoveModeDoesNothingTest = new DTest('emptyTileInMoveModeDoesNothingTest', function() {
     const {click, calls} = InvalidTargetClickTest.givenTargetSelectionMode(

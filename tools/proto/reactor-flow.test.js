@@ -16,7 +16,7 @@ import {ManageAlphaViewModel} from '../../src/js/view_models/guild/ManageAlphaVi
 import {ReactorViewModel} from '../../src/js/view_models/guild/ReactorViewModel';
 import {MenuPage} from '../../src/js/framework/MenuPage';
 import {MenuPageRouter} from '../../src/js/framework/MenuPageRouter';
-import {reactorState, reactorPreview, reactorOwnerPower, alphaDecimal} from '../../src/js/util/ReactorState';
+import {reactorState, reactorPreview, reactorStep, reactorOwnerPower, alphaDecimal} from '../../src/js/util/ReactorState';
 import {readReactorSnapshot} from '../../src/js/managers/ReactorSnapshot';
 import {reactorCommit, reactorRefreshReady} from '../../src/js/util/ReactorCompletion';
 import {signedSubmission} from '../../src/js/util/SignedSubmission';
@@ -69,10 +69,10 @@ async function postgresVaultSnapshot() {
   }};
   const state=await readReactorSnapshot(rpc,indexed,indexed.player_id,'0-991087');
   assert.equal(indexed.positions_meta.vault_provisioned,false);
-  assert.equal(state.fuel,18014398509481988n);assert.equal(state.maxAlpha,18014398514n);
+  assert.equal(state.fuel,18014398509481988n);assert.equal(state.funds,5000000n);
   assert.equal(state.positions[0].isVault,true);assert.equal(state.positions[0].fuel,9007199254740995n);
   assert.equal(state.ownerPower,1n,'Stored applied power is distinct from native stake');
-  assert.equal(reactorPreview(state,state.initialAlpha+1n),4503599627870n);
+  assert.equal(reactorPreview(state,state.fuel+1000000n),4503599627870n);
   console.log('Captured restricted-role PostgreSQL/PHP unprovisioned-vault response passed the actual API factory and native reactor preview adapter.');
 }
 const intent = direction => ({kind:'reactor_change',version:1,ownerId:'1-1',guildId:'0-1',reactorId:'3-1',direction,amount:'2000000'});
@@ -80,7 +80,7 @@ let registry, signer, offline;
 
 async function signedChange(change) {
   const tx = SigningTransaction.create({intent:change,isAction:false,retryLimit:0,accountAddress:signer.address,enqueuedAtBlock:4796000});
-  const legs = change.direction==='defuse' ? [{address:address(1),isVault:true,amount:'1000000'},{address:address(2),isVault:false,amount:'1000000'}]
+  const legs = change.direction==='defuse' ? [{address:address(1),isVault:true,amount:'1000000'},{address:address(2),isVault:false,amount:(BigInt(change.amount)-1000000n).toString()}]
     : [{address:address(1),isVault:true,amount:change.amount}];
   tx.messages = legs.map(leg=>({typeUrl:change.direction==='defuse'?'/structs.structs.MsgReactorDefuse':'/structs.structs.MsgReactorInfuse',
     payload:{ownerId:leg.isVault?'1-1':'',delegatorAddress:leg.isVault?'':leg.address,validatorAddress:validator,amount:{denom:'ualpha',amount:leg.amount}}}));
@@ -104,25 +104,32 @@ async function mathAndNativeSnapshot() {
   assert.equal(formatter.formatExact('999999999999999999999'),'999E');
   assert.equal(formatter.formatExact('9007199254740993'),'9P');
   const data=indexed(),state=reactorState(data,context());
-  assert.equal(state.initialAlpha,4n);assert.equal(state.maxAlpha,6n);
-  assert.equal(reactorPreview(state,4n),2000n);assert.equal(reactorPreview(state,5n),2500n);
-  assert.equal(reactorPreview(state,2n),1000n);
+  assert.equal(state.fuel,4000000n);assert.equal(state.funds,2999999n);
+  assert.equal(reactorPreview(state,4000000n),2000n);assert.equal(reactorPreview(state,5000000n),2500n);
+  assert.equal(reactorPreview(state,2000000n),1000n);
   const gated=reactorState(data,{...context(),ratio:0n});
-  assert.equal(reactorPreview(gated,4n),2000n,'Current applied power remains authoritative');
-  assert.equal(reactorPreview(gated,5n),1500n,'Only the changed vault gets the live zero ratio');
-  assert.equal(reactorPreview(reactorState(data,{...context(),commission:'0'}),5n),3500n);
-  assert.equal(reactorPreview(reactorState(data,{...context(),commission:'1'}),5n),1500n);
+  assert.equal(reactorPreview(gated,4000000n),2000n,'Current applied power remains authoritative');
+  assert.equal(reactorPreview(gated,5000000n),1500n,'Only the changed vault gets the live zero ratio');
+  assert.equal(reactorPreview(reactorState(data,{...context(),commission:'0'}),5000000n),3500n);
+  assert.equal(reactorPreview(reactorState(data,{...context(),commission:'1'}),5000000n),1500n);
   const held=indexed();held.positions[1].unbonding_entries=7;
-  assert.equal(reactorPreview(reactorState(held,context()),2n),1000n);
+  assert.equal(reactorPreview(reactorState(held,context()),2000000n),1000n);
   held.positions[0].unbonding_entries=7;
-  assert.throws(()=>reactorPreview(reactorState(held,context()),3n),/cover/);
+  assert.throws(()=>reactorPreview(reactorState(held,context()),3000000n),/cover/);
   const empty=indexed();Object.assign(empty.positions[1],{fuel_p:'0',power_p:'0',owner_power_p:'0',commission:null,recorded_owner_id:null,stored_fuel_p:null});
   empty.fuel_p='3000000';empty.owner_power_p='1500000';empty.power_p='3000000';
-  assert.equal(reactorPreview(reactorState(empty,context()),4n),2000n,'A proved absent vault infusion can receive its first deposit');
+  assert.equal(reactorPreview(reactorState(empty,context()),4000000n),2000n,'A proved absent vault infusion can receive its first deposit');
   for (const patch of [{fuel_p:null},{owner_power_p:'2000001'},{positions_meta:{height:'4796001',complete:true,power_ready:true}}]) {
     assert.throws(()=>reactorState({...indexed(),...patch},context()));
   }
-  assert.throws(()=>reactorPreview(state,7n),/spendable/);
+  assert.throws(()=>reactorPreview(state,7000000n),/spendable/);
+  // Steps are whole Alpha from the bonded amount, and the last fraction goes with them.
+  const steps=(state,from,up,count)=>Array.from({length:count},()=>from=reactorStep(state,from,up));
+  assert.deepEqual(steps({fuel:1500000n},1500000n,false,3),[500000n,0n,0n]);
+  assert.deepEqual(steps({fuel:1500000n},0n,true,3),[500000n,1500000n,2500000n]);
+  assert.deepEqual(steps({fuel:2000000n},2000000n,false,2),[1000000n,0n]);
+  assert.deepEqual(steps({fuel:0n},0n,true,2),[1000000n,2000000n]);
+  assert.deepEqual(steps({fuel:300000n},300000n,false,1),[0n]);
   const large=indexed();
   large.positions=Array.from({length:1000},(_,i)=>{
     const bytes=new Uint8Array(20);new DataView(bytes.buffer).setUint32(16,i+10000);
@@ -131,8 +138,8 @@ async function mathAndNativeSnapshot() {
   });
   large.fuel_p='9007199254740993000000';large.owner_power_p='4503599627370496500000';
   const largeState=reactorState(large,context());
-  assert.equal(largeState.initialAlpha,9007199254740993n);assert.equal(largeState.maxAlpha,9007199254740995n);
-  assert.equal(reactorPreview(largeState,largeState.initialAlpha),4503599627370496500n);
+  assert.equal(largeState.fuel,9007199254740993000000n);
+  assert.equal(reactorPreview(largeState,largeState.fuel),4503599627370496500n);
   const control={jailed:false,status:3,funds:'2999999',guild:'0-1',validator,wrongDenom:false};
   const rpc={chainId:CHAIN.ID,height:'4796000',request:async(service,method,bytes)=>{
     if(service==='structs.structs.Query') {
@@ -193,14 +200,14 @@ function dom() {
 async function flow() {
   globalThis.localStorage=memoryStorage();globalThis.window=new EventTarget();
   Object.defineProperty(globalThis.navigator,'locks',{configurable:true,value:{request:async(n,o,run)=>run({})}});
-  const element=dom(),control={sends:0,committed:true,reject:false,reads:0,sets:0,ready:true};
+  const element=dom(),control={sends:0,committed:true,reject:false,reads:0,sets:0,ready:true,intents:[]};
   const state={currentBlockHeight:4796000,signingAccount:signer,signingClient:{},thisGuild:{id:'0-1',reactor_ratio:'1000'},
     keyPlayers:{player:{id:'1-1',player:{alpha:'999999'},setPlayer(p){control.sets++;this.player=p;}}}};
   const api={getInfusionByPlayerId:async(owner,options)=>{
     assert.equal(owner,'1-1');assert.equal(options.timeoutMs,5000);control.reads++;
     const data=indexed();data.positions_meta.complete=control.ready;return data;
   },getPlayer:async(owner,options)=>{assert.equal(owner,'1-1');assert.equal(options.timeoutMs,16000);return player();}};
-  const submit={prepare:async tx=>(await signedChange(tx.intent)).submission,
+  const submit={prepare:async tx=>{control.intents.push(tx.intent);return (await signedChange(tx.intent)).submission;},
     assertSendable:()=>{},send:async tx=>{control.sends++;return {stage:'check_tx',code:control.reject?9:0,transactionHash:tx.submission.hash};},
     find:async tx=>control.committed?{stage:'committed',code:0,chainId:CHAIN.ID,height:'4796000',txIndex:1,blockHash:'A'.repeat(64),transactionHash:tx.submission.hash}:null};
   const queue=new SigningQueueManager(state,{registry,wsUrl:'reactor-flow-fixture',submission:submit});
@@ -214,7 +221,8 @@ async function flow() {
   router.registerController({name:'Guild',reactor(){},manageAlpha(data){view=new ManageAlphaViewModel(state,api,alpha,data);view.render();}});
   router.registerController({name:'Generic',menuWaiting(){}});
   router.goto('Guild','reactor');router.goto('Guild','manageAlpha',indexed());await pause(10);
-  assert.equal(view.ready,true);assert.equal(view.infusedAlpha,4n);assert.equal(view.getMaxAlphaToInfuse(),6n,'Cached wealth never sets the funding limit');
+  assert.equal(view.ready,true);assert.equal(view.targetFuel,4000000n);
+  assert.equal(view.canTarget(6000000n),true);assert.equal(view.canTarget(7000000n),false,'Cached wealth never sets the funding limit');
   const click=id=>{for(const fn of element(id).handlers.click??[]) fn({preventDefault(){}});};
   return {state,api,alpha,queue,submit,control,router,element,click,get view(){return view;}};
 }
@@ -275,23 +283,33 @@ async function main() {
     assert.equal(reactorRefreshReady(rounded,player(),committed,4796000),true,'Readiness never assumes requested delta equals native result');
   }
   const success=await flow();success.click('manage-alpha-subtract');success.click('manage-alpha-subtract');
-  assert.equal(success.view.alphaToInfuse,2n);assert.equal(success.element('manage-alpha-energy-value').innerHTML,'1k');
+  assert.equal(success.view.targetFuel,2000000n);assert.equal(success.element('manage-alpha-energy-value').innerHTML,'1k');
   const pending=success.view.save();success.view.save();await success.queue.transactOnBlock();await pending;
   assert.equal(success.control.sends,1);assert.equal(success.router.currentPage,'reactor');assert.equal(success.control.sets,1);
 
-  const rejected=await flow();rejected.control.reject=true;rejected.view.alphaToInfuse=2n;
+  // The half Alpha that whole steps leave behind goes out with the last of them.
+  const fraction=await flow();const half=indexed();
+  half.fuel_p='1500000';half.owner_power_p='750000';half.power_p='1500000';half.positions=[{...half.positions[1],fuel_p:'1500000',power_p:'1500000',owner_power_p:'750000'}];
+  fraction.view.state=reactorState(half,context());fraction.view.targetFuel=1500000n;fraction.view.postToggleRender();
+  const shown=()=>fraction.element('manage-alpha-alpha-infused-value').innerText;
+  assert.equal(shown(),'1.5');fraction.click('manage-alpha-subtract');assert.equal(shown(),'0.5');
+  fraction.click('manage-alpha-subtract');assert.equal(shown(),'0');assert.equal(fraction.element('manage-alpha-subtract').disabled,true);
+  const fractionWait=fraction.view.save();await fraction.queue.transactOnBlock();await fractionWait;
+  assert.deepEqual(fraction.control.intents.map(({direction,amount})=>[direction,amount]),[['defuse','1500000']]);
+
+  const rejected=await flow();rejected.control.reject=true;rejected.view.targetFuel=2000000n;
   const rejectedWait=rejected.view.save();await rejected.queue.transactOnBlock();await rejectedWait;await pause(10);
   assert.equal(rejected.router.currentPage,'manageAlpha');assert.equal(rejected.router.lastPage,'reactor');assert.equal(rejected.view.ready,true);
   rejected.router.goto('Guild','reactor');
 
-  const unknown=await flow();unknown.control.committed=false;unknown.view.alphaToInfuse=2n;
+  const unknown=await flow();unknown.control.committed=false;unknown.view.targetFuel=2000000n;
   const unknownWait=unknown.view.save();await unknown.queue.transactOnBlock();assert.equal(unknown.router.currentPage,'menuWaiting');
   const restored=new SigningQueueManager(unknown.state,{registry,wsUrl:'reactor-flow-fixture',submission:unknown.submit});restored.loadPersistedState();
   await restored.reconcilePending();assert.equal(unknown.control.sends,1);assert.equal(restored.unresolved.size,1);
   unknown.router.goto('Guild','reactor');await unknownWait;unknown.control.committed=true;await restored.reconcilePending();
   assert.equal(unknown.control.sets,0,'A departed observer cannot apply state or navigate');assert.equal(unknown.control.sends,1);
 
-  const delayed=await flow();delayed.control.ready=false;delayed.view.alphaToInfuse=2n;
+  const delayed=await flow();delayed.control.ready=false;delayed.view.targetFuel=2000000n;
   const delayedWait=delayed.view.save();await delayed.queue.transactOnBlock();await pause(10);
   assert.equal(delayed.router.currentPage,'menuWaiting');assert.equal(delayed.control.sets,0);
   delayed.router.goto('Guild','reactor');await delayedWait;
@@ -309,12 +327,15 @@ async function main() {
   assert.equal(abandoned.ready,false,'Late native reads never populate a departed view');
 
   const notificationLag=await flow();notificationLag.state.currentBlockHeight=4795999;
-  assert.equal(notificationLag.view.canTarget(5n),true,'A verified snapshot outranks delayed block notifications');
+  assert.equal(notificationLag.view.canTarget(5000000n),true,'A verified snapshot outranks delayed block notifications');
   notificationLag.router.goto('Guild','reactor');
 
   const display=new ReactorViewModel({thisGuild:{id:'0-1'}},{});display.infusion={power_p:'9007199254740993000',preview_commission:'0.999999999999999999'};
-  assert.equal(display.rawDisplay('power_p',1000n),'9P');assert.equal(display.commissionDisplay(),'99%');
-  display.infusion.power_p=null;assert.equal(display.rawDisplay('power_p',1000n),'');
+  assert.equal(display.powerDisplay(),'9P');assert.equal(display.commissionDisplay(),'99%');
+  display.infusion.power_p=null;assert.equal(display.powerDisplay(),'');
+  Object.assign(display.infusion,{fuel_p:'1500000',defusing_p:'1234567890',join_infusion_minimum_p:null});
+  assert.equal(display.alphaDisplay('fuel_p'),'1.5');assert.equal(display.alphaDisplay('defusing_p'),'1234.56789');
+  assert.equal(display.alphaDisplay('join_infusion_minimum_p'),'');
   console.log('Reactor controls passed: exact native preview context, per-position rounding/health, vault limits, real Alpha/queue/view signing flow, whole-group committed correlation, rejection, unknown/reload, missed notifications, delayed indexing and navigation cleanup. No chain broadcast.');
 }
 main().then(()=>{process.exitCode=0;},error=>{console.error(error);process.exitCode=1;});

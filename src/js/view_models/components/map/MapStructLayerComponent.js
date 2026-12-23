@@ -4,6 +4,7 @@ import {Player} from "../../../models/Player";
 import {Struct} from "../../../models/Struct";
 import {GenericMapLayerComponent} from "./GenericMapLayerComponent";
 import {PLAYER_TYPES} from "../../../constants/PlayerTypes";
+import {STRUCT_ACTIONS} from "../../../constants/StructConstants";
 import {AttackTargetUtil} from "../../../util/AttackTargetUtil";
 import {MapStructViewerComponent} from "../MapStructViewerComponent";
 import {Planet} from "../../../models/Planet";
@@ -271,15 +272,26 @@ export class MapStructLayerComponent extends GenericMapLayerComponent {
    *
    * Target validity is not fixed for as long as the player is choosing one: a
    * struct entering or leaving stealth mode changes which weapons can reach it,
-   * and the player is otherwise left looking at markers that no longer match
-   * what a click will do.
+   * one can be destroyed, and another can take its tile. The player is otherwise
+   * left looking at markers that no longer match what a click will do.
    */
-  refreshAttackTargets() {
+  refreshTargetMarkers() {
     // Both planet maps stay mounted while only one is on screen, and markers
     // are only ever drawn on the one the player is looking at. The other map
     // has nothing to correct, and repainting it against the attacker's reach
     // would strand invalid-selection marks it has no way to clear.
     if (this.mapId !== this.gameState.getActiveMapId()) {
+      return;
+    }
+
+    // The lock is held once a target is picked, and the markers have gone by then.
+    if (this.gameState.actionBarLock.isLocked()) {
+      return;
+    }
+
+    if (this.gameState.actionBarLock.getCurrentAction() === STRUCT_ACTIONS.DEFENSE_SET) {
+      this.clearDefendTargets();
+      this.showDefendTargets();
       return;
     }
 
@@ -365,6 +377,7 @@ export class MapStructLayerComponent extends GenericMapLayerComponent {
     this.addWindowEventListener(EVENTS.RENDER_STRUCT, (event) => {
       if (event.mapId === this.mapId) {
         this.renderStructFromStruct(event.struct, event.animationToAutoplay);
+        this.refreshTargetMarkers();
       }
     });
 
@@ -377,6 +390,7 @@ export class MapStructLayerComponent extends GenericMapLayerComponent {
     this.addWindowEventListener(EVENTS.CLEAR_STRUCT_TILE, (event) => {
       if (event.mapId === this.mapId) {
         this.clearTile(event.tileType, event.ambit, event.slot, event.playerId, event.structId);
+        this.refreshTargetMarkers();
       }
     });
 
@@ -400,7 +414,7 @@ export class MapStructLayerComponent extends GenericMapLayerComponent {
 
     this.addWindowEventListener(EVENTS.REFRESH_ATTACK_TARGETS, (event) => {
       if (event.mapId === this.mapId) {
-        this.refreshAttackTargets();
+        this.refreshTargetMarkers();
       }
     });
 

@@ -112,8 +112,12 @@ function fixture(height=4796000) {
 async function main() {
   const wallet=await DirectSecp256k1HdWallet.fromMnemonic(TEST_MNEMONIC,{prefix:'structs'});
   [signer]=await wallet.getAccounts();registry=new Registry([...defaultRegistryTypes,...msgTypes]);offline=await SigningStargateClient.offline(wallet,{registry});
-  for(const patch of [{amount:'0'},{amount:'1'},{amount:1000000},{amount:(1n<<256n).toString()},{direction:'migrate'},
+  for(const patch of [{amount:'0'},{direction:'infuse',amount:'1500000'},{amount:1000000},{amount:(1n<<256n).toString()},{direction:'migrate'},
       {ownerId:'0-1'},{reactorId:'3-0'},{guildId:'0-18446744073709551616'},{extra:1}]) assert.throws(()=>reactorIntent({...baseIntent(),...patch}));
+  // Only a withdrawal may take out the fraction of an Alpha that is left.
+  assert.equal(reactorIntent({...baseIntent(),amount:'1500000'}).amount,'1500000');
+  const fraction=fixture();fraction.tx.intent=reactorIntent({...baseIntent(),amount:'4500000'});
+  assert.deepEqual((await fraction.submission.prepare(fraction.tx)).reactor.legs.map(leg=>leg.amount).sort(),['1000000','1500000','2000000']);
   const lagging=fixture();lagging.control.latestSequence=3n; // Signer committed after the indexed height.
   await assert.rejects(lagging.submission.prepare(lagging.tx),/predates the signing account sequence/);
   assert.equal(lagging.control.signed,0);

@@ -258,7 +258,8 @@ export class PlanetCardBuilder {
       const newPlanetListener = new NewPlanetListener(
         this.gameState,
         this.guildAPI,
-        this.mapManager
+        this.mapManager,
+        this.structManager
       );
 
       this.grassManager.registerListener(newPlanetListener);

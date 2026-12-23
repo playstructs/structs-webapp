@@ -2,6 +2,7 @@ import {DTest, DTestSuite} from "../framework/DTestFramework";
 import {StructListener} from "../grass_listeners/StructListener";
 import {DestroyedStructManager} from "../managers/DestroyedStructManager";
 import {StructManager} from "../managers/StructManager";
+import {GameState} from "../models/GameState";
 import {KeyPlayer} from "../models/KeyPlayer";
 import {Struct} from "../models/Struct";
 import {AttackTargetUtil} from "../util/AttackTargetUtil";
@@ -9,10 +10,11 @@ import {ActionBarComponent} from "../view_models/components/hud/ActionBarCompone
 import {MapStructHUDLayerComponent} from "../view_models/components/map/MapStructHUDLayerComponent";
 import {MapStructLayerComponent} from "../view_models/components/map/MapStructLayerComponent";
 import {MapTileSelectionComponent} from "../view_models/components/map/MapTileSelectionComponent";
+import {RefreshAttackTargetsEvent} from "../events/RefreshAttackTargetsEvent";
 import {EVENTS} from "../constants/Events";
 import {MAP_COL_DIVIDER, MAP_TYPES} from "../constants/MapConstants";
 import {PLAYER_TYPES} from "../constants/PlayerTypes";
-import {STRUCT_STATUS_FLAGS} from "../constants/StructConstants";
+import {STRUCT_ACTIONS, STRUCT_STATUS_FLAGS} from "../constants/StructConstants";
 
 const DESTROYED_AT = 4796001;
 const WRECK = STRUCT_STATUS_FLAGS.MATERIALIZED | STRUCT_STATUS_FLAGS.BUILT | STRUCT_STATUS_FLAGS.DESTROYED;
@@ -64,10 +66,11 @@ export class DestroyedStructTest extends DTestSuite {
       previewAttackerStructs: {},
       [MAP_TYPES.ALPHA_BASE]: {mapId: 'wreck-test-map'},
       structTypes: {getStructTypeById: () => ({is_command: false, type: 'Stealth Bomber'})},
-      actionBarLock: {isLocked: () => false},
+      actionBarLock: {isLocked: () => false, getCurrentAction: () => '', getActionSourceStruct: () => null},
       animations,
       animationEventQueue: {isPlaying: false, enqueue: event => animations.push(event), isStructAnimating: () => false},
-      removeStruct: id => delete keyPlayers[PLAYER_TYPES.PLAYER].structs[id],
+      removeStruct: GameState.prototype.removeStruct,
+      removePendingBuild: () => {},
       setStruct: struct => keyPlayers[PLAYER_TYPES.PLAYER].structs[struct.id] = struct,
       getActiveMapId: () => 'wreck-test-map',
     };
@@ -90,7 +93,9 @@ export class DestroyedStructTest extends DTestSuite {
     const sharedDocument = global.document;
     const tiles = [0, 1, 2].map(() => {
       const attributes = {'data-struct-id': shownStructId};
+      const classes = new Set();
       return {
+        classList: {add: name => classes.add(name), remove: name => classes.delete(name), contains: name => classes.has(name)},
         innerHTML: 'ship',
         getAttribute: name => attributes[name],
         setAttribute: (name, value) => attributes[name] = value,
@@ -105,7 +110,13 @@ export class DestroyedStructTest extends DTestSuite {
       dispatchEvent: event => handlers.filter(([type]) => type === event.type).forEach(([, handler]) => handler(event)),
     };
     global.document = {
-      getElementById: id => ({querySelector: () => tiles[names.indexOf(id)], querySelectorAll: () => []}),
+      getElementById: id => {
+        const tile = tiles[names.indexOf(id)];
+        const matches = selector => selector.endsWith('.mod-invalid-selection')
+          ? tile.classList.contains('mod-invalid-selection')
+          : selector.endsWith('[data-struct-id^="5"]') && tile.getAttribute('data-struct-id').startsWith('5');
+        return {querySelector: () => tile, querySelectorAll: selector => matches(selector) ? [tile] : []};
+      },
     };
     try {
       const place = [[MAP_COL_DIVIDER], {id: '2-1'}, null, null, null, null];
@@ -182,6 +193,115 @@ export class DestroyedStructTest extends DTestSuite {
     this.assertEquals(gameState.keyPlayers[PLAYER_TYPES.PLAYER].structs['5-90'], undefined);
   });
 
+  /**
+   * @param {object} world
+   * @return {function(Struct|null): void[]} one per read made, each answering it
+   */
+  static holdAnswers({structManager}) {
+    const answers = [];
+    structManager.guildAPI = {
+      getStruct: () => new Promise(resolve => answers.push(resolve)),
+      getStructsByPlayerId: () => new Promise(resolve => answers.push(resolve)),
+    };
+    return answers;
+  }
+
+  // Read while it was alive, answered once a replacement is in its slot.
+  lateLivingAnswerDoesNotBringTheShipBackTest = new DTest('lateLivingAnswerDoesNotBringTheShipBackTest', async function() {
+    for (const [all, swept] of [[false, true], [false, false], [true, true], [true, false]]) {
+      const world = DestroyedStructTest.givenStructs([DestroyedStructTest.makeStruct('5-90', ONLINE)], DESTROYED_AT);
+      const {gameState, structManager} = world;
+      const structs = gameState.keyPlayers[PLAYER_TYPES.PLAYER].structs;
+      // Other tests draw on the shared window while this one waits.
+      gameState[MAP_TYPES.ALPHA_BASE] = {mapId: 'late-answer-map'};
+      const answers = DestroyedStructTest.holdAnswers(world);
+      const refresh = () => structManager.refreshStruct('5-90', MAP_TYPES.ALPHA_BASE, false, false);
+
+      const early = all ? structManager.readStructs('1-1') : refresh();
+      const afterDeath = refresh();
+      answers[1](DestroyedStructTest.makeStruct('5-90', WRECK));
+      await afterDeath;
+      this.assertEquals(structs['5-90'].isDestroyed(), true);
+
+      if (swept) {
+        delete structs['5-90'];
+        structs['5-100'] = DestroyedStructTest.makeStruct('5-100', ONLINE);
+      }
+      const drawn = [];
+      const onEvent = event => { if (event.mapId === 'late-answer-map') drawn.push(event.structId); };
+      window.addEventListener(EVENTS.UPDATE_TILE_STRUCT_ID, onEvent);
+      const living = DestroyedStructTest.makeStruct('5-90', ONLINE);
+      answers[0](all ? [living] : living);
+      const answer = [await early].flat()[0] ?? null;
+      window.removeEventListener(EVENTS.UPDATE_TILE_STRUCT_ID, onEvent);
+
+      this.assertEquals(answer?.isDestroyed() ?? null, swept ? null : true);
+      this.assertEquals(Object.keys(structs).join(), swept ? '5-100' : '5-90');
+      this.assertEquals(swept ? drawn.length : 0, 0);
+    }
+  });
+
+  // Built and switched on are reported back to back, and only the first ends the build.
+  overtakenAnswerStillEndsItsBuildTest = new DTest('overtakenAnswerStillEndsItsBuildTest', async function() {
+    const world = DestroyedStructTest.givenStructs([], DESTROYED_AT);
+    const {gameState, structManager} = world;
+    const ended = [];
+    gameState.removePendingBuild = (tileType, ambit, slot) => ended.push(`${ambit}${slot}`);
+    const answers = DestroyedStructTest.holdAnswers(world);
+
+    const built = structManager.refreshStruct('5-90', MAP_TYPES.ALPHA_BASE, true, false);
+    const online = structManager.refreshStruct('5-90', MAP_TYPES.ALPHA_BASE, false, false);
+    answers[1](DestroyedStructTest.makeStruct('5-90', ONLINE));
+    await online;
+    this.assertEquals(ended.length, 0);
+    answers[0](DestroyedStructTest.makeStruct('5-90', ONLINE & ~STRUCT_STATUS_FLAGS.ONLINE));
+
+    this.assertEquals((await built).isOnline(), true);
+    this.assertEquals(ended.join(), 'SPACE0');
+    this.assertEquals(gameState.keyPlayers[PLAYER_TYPES.PLAYER].structs['5-90'].isOnline(), true);
+  });
+
+  sweepUpdatesTheDeployedCountTest = new DTest('sweepUpdatesTheDeployedCountTest', function() {
+    const wreck = DestroyedStructTest.makeStruct('5-90', WRECK);
+    const world = DestroyedStructTest.givenStructs([wreck, DestroyedStructTest.makeStruct('5-91', ONLINE, {slot: 1})], DESTROYED_AT + 5);
+    const manager = new DestroyedStructManager(world.gameState, world.structManager);
+    manager.track(PLAYER_TYPES.PLAYER, wreck);
+    const counts = [];
+    const onCount = event => counts.push(world.structManager.getStructCountByPlayerType(event.playerType));
+
+    DestroyedStructTest.withMapLayers(world, '5-90', () => {
+      window.addEventListener(EVENTS.STRUCT_COUNT_CHANGED, onCount);
+      manager.sweep();
+    });
+
+    this.assertEquals(counts.join(), '1+0');
+  });
+
+  // A tile stayed marked as undefendable after its wreck made way for a new ship.
+  defendMarkersFollowTheTileTest = new DTest('defendMarkersFollowTheTileTest', function() {
+    const ship = DestroyedStructTest.makeStruct('5-90', ONLINE);
+    const world = DestroyedStructTest.givenStructs([ship], DESTROYED_AT + 5);
+    world.gameState.actionBarLock.getCurrentAction = () => STRUCT_ACTIONS.DEFENSE_SET;
+    const manager = new DestroyedStructManager(world.gameState, world.structManager);
+
+    DestroyedStructTest.withMapLayers(world, '5-90', tiles => {
+      const isMarked = () => tiles[0].classList.contains('mod-invalid-selection');
+      const refresh = () => window.dispatchEvent(new RefreshAttackTargetsEvent('wreck-test-map'));
+
+      refresh();
+      this.assertEquals(isMarked(), false);
+
+      ship.addStatusFlag(STRUCT_STATUS_FLAGS.DESTROYED);
+      ship.destroyed_block = DESTROYED_AT;
+      refresh();
+      this.assertEquals(isMarked(), true);
+
+      manager.track(PLAYER_TYPES.PLAYER, ship);
+      manager.sweep();
+      this.assertEquals(isMarked(), false);
+    });
+  });
+
   // The chain reports a cloaked attacker's reveal and death as one change.
   cloakedAttackerKilledByACounterIsDestroyedTest = new DTest('cloakedAttackerKilledByACounterIsDestroyedTest', async function() {
     const attacker = DestroyedStructTest.makeStruct('5-90', 151);
@@ -189,7 +309,8 @@ export class DestroyedStructTest extends DTestSuite {
     let targeting = true;
     gameState.actionBarLock = {
       isLocked: () => false,
-      getActionSourceStruct: () => attacker,
+      getCurrentAction: () => targeting ? STRUCT_ACTIONS.ATTACK_PRIMARY_WEAPON : '',
+      getActionSourceStruct: () => targeting ? attacker : null,
       clearFromNotification: () => targeting = false,
     };
     structManager.refreshStruct = async () => DestroyedStructTest.makeStruct('5-90', 163);
@@ -203,6 +324,9 @@ export class DestroyedStructTest extends DTestSuite {
     new StructListener(gameState, null, structManager).handleStructStatus('structs.planet.2-1', {
       category: 'struct_status', subject: 'structs.planet.2-1', detail: {struct_id: '5-90', status_old: 151, status: 163},
     });
+    // Nothing has been read back yet, and it already can't act.
+    this.assertEquals(targeting, false);
+    this.assertEquals(attacker.isDestroyed(), true);
     // Microtasks only: a timer would let other suites' leftovers fire.
     for (let turn = 0; turn < 20; turn++) {
       await Promise.resolve();

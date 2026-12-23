@@ -42,7 +42,8 @@ export class AbandonedPlanetaryStructTest extends DTestSuite {
     return {
       keyPlayers: keyPlayers,
       currentBlockHeight: 100,
-      settings: {get: () => 5}
+      settings: {get: () => 5},
+      removeStruct: () => null
     };
   }
 
