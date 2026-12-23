@@ -150,6 +150,7 @@ class WorkExactResponseTest extends ApiManagerTestCase
             $this->recordStatus($db, 20756 * 86400 + 60, 990939, 7);
             $this->recordStatus($db, 20757 * 86400, 990940, 7);
             $this->assertFalse($this->production($db)['progress_reset'], 'Built that day to replace the rig that made the step');
+            // Turned on the day before too, so this left its stored status at 7.
             $this->recordStatus($db, 20757 * 86400 - 1, 990940, 7);
             $production = $this->production($db);
             $this->assertSame([0, 1, true], [$production['progress'], $production['next_step'], $production['progress_reset']]);
@@ -224,10 +225,16 @@ class WorkExactResponseTest extends ApiManagerTestCase
         return $values;
     }
 
+    /**
+     * The indexer logs every status event here, but leaves one that changes
+     * nothing out of stat_struct_status.
+     */
     private function recordStatus(\Doctrine\DBAL\Connection $db, int $time, int $structIndex, int $status): void
     {
-        $db->executeStatement('INSERT INTO structs.stat_struct_status(time,object_index,value,block_height)
-            VALUES(to_timestamp(:time::bigint),:index,:status,4796001)', ['time' => $time, 'index' => $structIndex, 'status' => $status]);
+        $db->executeStatement("INSERT INTO structs.struct_lifecycle(chain_id,block_height,phase,tx_index,msg_index,event_index,
+                block_time,struct_id,action,status,detail)
+            VALUES('production-fixture',:time::bigint,1,0,0,:index::int,to_timestamp(:time::bigint),'5-' || :index::int,'status',:status::int,'{}')",
+            ['time' => $time, 'index' => $structIndex, 'status' => $status]);
     }
 
     private function recordPayout(\Doctrine\DBAL\Connection $db, int $day): void

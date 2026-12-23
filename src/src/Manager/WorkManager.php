@@ -78,6 +78,9 @@ class WorkManager
      * none of its progress, so both progress_reset and run_complete are only
      * reported for the rig that did the work. That is the one that was online on
      * the solved day, since once the day is solved no other can be turned on.
+     * The lifecycle log is read for that, as it keeps every status the chain set.
+     * Turning a rig back on after the reset can leave its stored status as it was,
+     * and the status statistics only keep changes.
      *
      * @throws Exception
      */
@@ -91,11 +94,12 @@ class WorkManager
                    s.struct_id IS NOT NULL AND p.has_solved AND p.day > p.solved_day + 1
                    AND EXISTS (
                        SELECT
-                       FROM structs.stat_struct_status h
-                       WHERE h.object_index = st.index
-                         AND h.time >= to_timestamp((p.solved_day * p.deadline / (p.day + 1))::double precision)
-                         AND h.time < to_timestamp(((p.solved_day + 1) * p.deadline / (p.day + 1))::double precision)
-                         AND (h.value & 4) <> 0
+                       FROM structs.struct_lifecycle h
+                       WHERE h.struct_id = st.id
+                         AND h.block_time >= to_timestamp((p.solved_day * p.deadline / (p.day + 1))::double precision)
+                         AND h.block_time < to_timestamp(((p.solved_day + 1) * p.deadline / (p.day + 1))::double precision)
+                         AND h.action = 'status'
+                         AND h.status % 8 >= 4
                    )
                    AND NOT EXISTS (
                        SELECT
