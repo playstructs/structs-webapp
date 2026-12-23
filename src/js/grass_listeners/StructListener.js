@@ -186,6 +186,23 @@ export class StructListener extends AbstractGrassListener {
       renderStruct = false;
 
     } else if (
+      (messageData.detail.status_old & STRUCT_STATUS_FLAGS.DESTROYED) === 0
+      && (messageData.detail.status & STRUCT_STATUS_FLAGS.DESTROYED) > 0
+    ) {
+      // Checked ahead of stealth: a cloaked struct that attacks and dies to a
+      // counter loses HIDDEN and gains DESTROYED in one transition, and has no
+      // decloaking left to animate.
+      //
+      // The destroy animation enqueued by handleStructAttack drives the visual
+      // teardown, and DestroyedStructManager clears the tile after the sweep
+      // delay. Re-rendering the viewer here would destroy the receive-damage
+      // animations mid-flight (their 'complete' listeners die with the lottie
+      // instance), stalling the animation queue so the destroy animation never
+      // dequeues.
+      renderStruct = false;
+      structDestroyed = true;
+
+    } else if (
       (messageData.detail.status_old & STRUCT_STATUS_FLAGS.BUILT) === 0
       && (messageData.detail.status & STRUCT_STATUS_FLAGS.BUILT) > 0
     ) {
@@ -212,19 +229,6 @@ export class StructListener extends AbstractGrassListener {
         mapId
       );
       this.gameState.animationEventQueue.enqueue(stealthAnimationEvent);
-
-    } else if (
-      (messageData.detail.status_old & STRUCT_STATUS_FLAGS.DESTROYED) === 0
-      && (messageData.detail.status & STRUCT_STATUS_FLAGS.DESTROYED) > 0
-    ) {
-      // The destroy animation enqueued by handleStructAttack drives the visual
-      // teardown, and DestroyedStructManager clears the tile after the sweep
-      // delay. Re-rendering the viewer here would destroy the receive-damage
-      // animations mid-flight (their 'complete' listeners die with the lottie
-      // instance), stalling the animation queue so the destroy animation never
-      // dequeues.
-      renderStruct = false;
-      structDestroyed = true;
 
     } else if (
       (messageData.detail.status_old & STRUCT_STATUS_FLAGS.MATERIALIZED) === 0
@@ -289,6 +293,11 @@ export class StructListener extends AbstractGrassListener {
           window.dispatchEvent(new ClearMoveTargetsEvent(mapId));
           window.dispatchEvent(new ClearDefendTargetsEvent(mapId));
         }
+      }
+
+      // A wreck is no longer a target, so any markers up need to say so.
+      if (structDestroyed && mapId) {
+        window.dispatchEvent(new RefreshAttackTargetsEvent(mapId));
       }
 
       // Only kill build tasks for the player's own structs

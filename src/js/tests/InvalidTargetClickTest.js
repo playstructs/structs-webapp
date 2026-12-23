@@ -60,7 +60,11 @@ export class InvalidTargetClickTest extends DTestSuite {
       }
     };
 
-    const tileSelection = new MapTileSelectionComponent(gameState, null, null, [], null, null, null, null, null);
+    const structManager = {
+      getStructById: (structId) => structId ? {id: structId, isDestroyed: () => structId === '5-8'} : null
+    };
+
+    const tileSelection = new MapTileSelectionComponent(gameState, null, structManager, [], null, null, null, null, null);
     tileSelection.handleMoveTargetClick = async () => calls.push('move');
     tileSelection.handleDefendTargetClick = async () => calls.push('defend');
     tileSelection.handleAttackTargetClick = async () => calls.push('attack');
@@ -140,6 +144,18 @@ export class InvalidTargetClickTest extends DTestSuite {
     click();
 
     this.assertEquals(calls.join(','), 'defend');
+  });
+
+  // A wreck keeps its tile until it is swept.
+  friendlyWreckInDefendModeDoesNothingTest = new DTest('friendlyWreckInDefendModeDoesNothingTest', function() {
+    const {click, calls} = InvalidTargetClickTest.givenTargetSelectionMode(
+      STRUCT_ACTIONS.DEFENSE_SET,
+      InvalidTargetClickTest.createTile({structId: '5-8', playerId: '1-1'})
+    );
+
+    click();
+
+    this.assertEquals(calls.join(','), '');
   });
 
   unreachableStructInAttackModeDoesNothingTest = new DTest('unreachableStructInAttackModeDoesNothingTest', function() {

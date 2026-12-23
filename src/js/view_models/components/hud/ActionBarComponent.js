@@ -692,7 +692,7 @@ export class ActionBarComponent extends AbstractViewModelComponent {
 
   /**
    * The daily work of the player's own extractor or refinery. The tutorial's
-   * simulated session has no daily steps.
+   * simulated session has no daily steps, and neither does a wreck.
    *
    * @param {Struct} struct
    * @param {StructType} structType
@@ -703,6 +703,7 @@ export class ActionBarComponent extends AbstractViewModelComponent {
       this.gameState.spectatorMode
       || !this.gameState.persistenceEnabled
       || struct.owner !== this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id
+      || struct.isDestroyed()
     ) {
       return null;
     }
@@ -1071,6 +1072,8 @@ export class ActionBarComponent extends AbstractViewModelComponent {
   isActionAvailable(struct, actionCharge = 0, isOnlineAction = true, requiresPower = true) {
     // A spectator is watching other players' structs: every action shows, greyed out.
     return !this.gameState.spectatorMode
+      // A wreck keeps its built flag, and is offline like a struct that can be turned on.
+      && !struct.isDestroyed()
       && (struct.isOnline() === isOnlineAction)
       && !this.gameState.actionBarLock.isLocked()
       && struct.owner === this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id

@@ -1,3 +1,4 @@
+import {SETTING} from "../constants/SettingConstants";
 import {Struct} from "../models/Struct";
 import {StructType} from "../models/StructType";
 import {MAP_TILE_TYPES} from "../constants/MapConstants";
@@ -110,7 +111,22 @@ export class StructManager {
   }
 
   /**
-   * Get a struct by its owner, and it's position on planet or in fleet
+   * Whether the chain has already removed a destroyed struct and freed its slot,
+   * which it does at the start of the block STRUCT_SWEEP_DELAY blocks later. A
+   * replacement can be built in that same block.
+   *
+   * @param {Struct} struct
+   * @return {boolean}
+   */
+  isSwept(struct) {
+    return struct.isDestroyed()
+      && struct.destroyed_block + this.gameState.settings.get(SETTING.STRUCT_SWEEP_DELAY) <= this.gameState.currentBlockHeight;
+  }
+
+  /**
+   * Get a struct by its owner, and it's position on planet or in fleet. A wreck
+   * is only returned while nothing has replaced it.
+   *
    * @param {string} playerId - The id of the struct owner
    * @param {string} locationType - "fleet" or "planet"
    * @param {string} locationId - Fleet ID or Planet ID
@@ -143,7 +159,7 @@ export class StructManager {
       ...Object.values(this.gameState.previewAttackerStructs)
     ];
 
-    return allStructs.find(struct =>
+    const structsAtPosition = allStructs.filter(struct =>
       struct.owner === playerId
       && struct.location_type === locationType
       && struct.location_id === locationId
@@ -151,7 +167,9 @@ export class StructManager {
       && `${struct.slot}` === `${slot}`
       && this.isCommandStruct(struct) === isCommandSlot
       && this.isStructOnPlanet(struct, mapPlanetId, fleet)
-    ) || null;
+    );
+
+    return structsAtPosition.find(struct => !struct.isDestroyed()) ?? structsAtPosition[0] ?? null;
   }
 
   /**
@@ -336,9 +354,6 @@ export class StructManager {
    */
   removeStructFromMap(struct, mapId) {
     const tileType = this.getTileTypeFromStruct(struct);
-    const ambit = struct.operating_ambit.toUpperCase();
-    const slot = struct.slot;
-    const playerId = struct.owner;
 
     // Kill the build task worker
     window.dispatchEvent(new TaskCmdKillEvent(struct.id));
@@ -346,8 +361,23 @@ export class StructManager {
     this.gameState.removeStruct(struct.id);
 
     if (tileType) {
-      this.gameState.removePendingBuild(tileType, ambit, slot, playerId);
+      this.gameState.removePendingBuild(tileType, struct.operating_ambit.toUpperCase(), struct.slot, struct.owner);
     }
+
+    this.clearStructTile(struct, mapId);
+  }
+
+  /**
+   * Empties the tile of a struct that is gone, unless another already has it.
+   *
+   * @param {Struct} struct
+   * @param {string|null} mapId
+   */
+  clearStructTile(struct, mapId) {
+    const tileType = this.getTileTypeFromStruct(struct);
+    const ambit = struct.operating_ambit.toUpperCase();
+    const slot = struct.slot;
+    const playerId = struct.owner;
 
     // Clear the struct layer tile
     window.dispatchEvent(new ClearStructTileEvent(
@@ -355,7 +385,8 @@ export class StructManager {
       tileType,
       ambit,
       slot,
-      playerId
+      playerId,
+      struct.id
     ));
 
     // Clear the tile selection's data-struct-id
@@ -365,7 +396,8 @@ export class StructManager {
       ambit,
       slot,
       playerId,
-      ''  // Empty string to clear the struct ID
+      '',  // Empty string to clear the struct ID
+      struct.id
     ));
 
     if (
@@ -460,7 +492,8 @@ export class StructManager {
 
     const struct = await this.guildAPI.getStruct(structId);
 
-    if (!struct) {
+    // A slow answer can still hold a wreck that has been swept since.
+    if (!struct || this.isSwept(struct)) {
       // A ship sold to a Fleet Depot is gone at once. Destroyed structs are left
       // to DestroyedStructManager, which waits for their animations.
       const known = this.getStructById(structId);

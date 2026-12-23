@@ -131,7 +131,7 @@ class StructManager
                 FROM setting
                 WHERE name = \'STRUCT_SWEEP_DELAY\'
                 LIMIT 1
-              ) >= (
+              ) > (
                 SELECT height::BIGINT 
                 FROM current_block
                 LIMIT 1
@@ -222,7 +222,7 @@ class StructManager
                 FROM setting
                 WHERE name = \'STRUCT_SWEEP_DELAY\'
                 LIMIT 1
-              ) >= (
+              ) > (
                 SELECT height::BIGINT 
                 FROM current_block
                 LIMIT 1

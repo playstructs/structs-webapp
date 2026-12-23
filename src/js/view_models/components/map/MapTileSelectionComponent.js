@@ -619,11 +619,16 @@ export class MapTileSelectionComponent extends AbstractViewModelComponent {
    * @param {number} slot
    * @param {string} playerId
    * @param {string} structId
+   * @param {string|null} replacedStructId when given, a tile that already holds another struct is left alone
    */
-  updateTileStructId(tileType, ambit, slot, playerId, structId) {
+  updateTileStructId(tileType, ambit, slot, playerId, structId, replacedStructId = null) {
     const selector = this.buildTileSelector(tileType, ambit, slot, playerId);
     const tileElement = document.getElementById(this.containerId).querySelector(selector);
     if (tileElement) {
+      const heldStructId = tileElement.getAttribute('data-struct-id');
+      if (replacedStructId && heldStructId && heldStructId !== replacedStructId) {
+        return;
+      }
       tileElement.setAttribute('data-struct-id', structId);
     }
   }
@@ -795,8 +800,12 @@ export class MapTileSelectionComponent extends AbstractViewModelComponent {
       const playerId = tile.getAttribute('data-player-id');
       const defendingStruct = this.gameState.actionBarLock.getActionSourceStruct();
 
-      // A friendly struct other than the defending struct itself
-      const isValidTarget = structId
+      const protectedStruct = this.structManager.getStructById(structId);
+
+      // A friendly struct other than the defending struct itself. A wreck keeps
+      // its tile until it is swept, but can no longer be defended.
+      const isValidTarget = protectedStruct
+        && !protectedStruct.isDestroyed()
         && structId !== defendingStruct.id
         && playerId === this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id;
 
@@ -853,7 +862,8 @@ export class MapTileSelectionComponent extends AbstractViewModelComponent {
           event.ambit,
           event.slot,
           event.playerId,
-          event.structId
+          event.structId,
+          event.replacedStructId
         );
       }
     });

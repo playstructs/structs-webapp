@@ -8,8 +8,9 @@ export class UpdateTileStructIdEvent extends CustomEvent {
    * @param {number} slot
    * @param {string} playerId
    * @param {string} structId
+   * @param {string|null} replacedStructId when given, a tile that already holds another struct is left alone
    */
-  constructor(mapId, tileType, ambit, slot, playerId, structId) {
+  constructor(mapId, tileType, ambit, slot, playerId, structId, replacedStructId = null) {
     super(EVENTS.UPDATE_TILE_STRUCT_ID);
     this.mapId = mapId;
     this.tileType = tileType;
@@ -17,6 +18,7 @@ export class UpdateTileStructIdEvent extends CustomEvent {
     this.slot = slot;
     this.playerId = playerId;
     this.structId = structId;
+    this.replacedStructId = replacedStructId;
   }
 }
 

@@ -208,7 +208,7 @@ export class MapStructLayerComponent extends GenericMapLayerComponent {
   }
 
   /**
-   * Mark enemy structs as invalid selections when entering defend mode.
+   * Mark enemy structs and wrecks as invalid selections when entering defend mode.
    */
   showDefendTargets() {
     const container = document.getElementById(this.containerId);
@@ -216,6 +216,11 @@ export class MapStructLayerComponent extends GenericMapLayerComponent {
     const tiles = container.querySelectorAll(`.map-struct-layer-tile[data-side="right"][data-player-id^="1"]:not([data-player-id="${playerId}"])`);
     tiles.forEach(tile => {
       tile.classList.add('mod-invalid-selection');
+    });
+    container.querySelectorAll('.map-struct-layer-tile[data-struct-id^="5"]').forEach(tile => {
+      if (this.structManager.getStructById(tile.getAttribute('data-struct-id'))?.isDestroyed()) {
+        tile.classList.add('mod-invalid-selection');
+      }
     });
   }
 
@@ -371,7 +376,7 @@ export class MapStructLayerComponent extends GenericMapLayerComponent {
 
     this.addWindowEventListener(EVENTS.CLEAR_STRUCT_TILE, (event) => {
       if (event.mapId === this.mapId) {
-        this.clearTile(event.tileType, event.ambit, event.slot, event.playerId);
+        this.clearTile(event.tileType, event.ambit, event.slot, event.playerId, event.structId);
       }
     });
 
