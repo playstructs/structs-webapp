@@ -30,7 +30,9 @@ if (diagnostics.length) {
     entry:Object.fromEntries(suites.map(name=>[name,path.join(__dirname,`${name}.test.js`)])),
     output:{path:temporary,filename:'[name].cjs',chunkFilename:'[name].[contenthash].js'},
     resolve:{extensions:['.js','.ts','.json'],modules:[modules,'node_modules']},
-    module:{rules:[{test:/\.ts$/,loader:path.join(modules,'ts-loader'),options:{transpileOnly:true,
+    // Leave `new Worker(new URL(...))` alone: the suites supply their own Worker,
+    // and the real worker is bundled separately below.
+    module:{parser:{javascript:{worker:false,url:false}},rules:[{test:/\.ts$/,loader:path.join(modules,'ts-loader'),options:{transpileOnly:true,
       compiler:path.join(__dirname,'node_modules/typescript'),configFile:path.join(root,'src/tsconfig.json')}}]}};
   const workerConfig = {mode:'production',target:'webworker',devtool:false,context:root,
     entry:path.join(root,'src/js/workers/TaskWorker.js'),

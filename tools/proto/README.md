@@ -12,10 +12,10 @@ metadata, saved intents and device consents from one are refused, so it must be
 deployed together with the chain upgrade (block 4,796,000) and the matching
 `structs-pg` migrations.
 
-Mining, refining, building and raiding are paused. v0.24.0 replaced the proof
-of work these actions need, and `TaskManager.canProveWork()` returns false until
-the new proofs are supported, so no browser hashes for a proof the chain would
-refuse. The tutorial is unaffected.
+Mining, refining, building, raiding and Fleet Depot sales use v0.24.0's proof of
+work: a 32-byte challenge followed by an 8-byte big-endian nonce, scored by the
+first eight bytes of the digest. `WorkDifficulty`, `NonceHasher` and
+`FleetDepotWork` hold the rules.
 
 From the repository root:
 
@@ -68,11 +68,10 @@ The existing reactor, provider-create and agreement-open builders accept the
 optional `options.ownerId` without changing their prior positional
 arguments. Empty leaves the protocol's default/retained selector; explicit owner
 selects its vault. `queueMsgVaultSend(ownerId, recipientOwnerId, amount, options)`
-is registered. These builders do not independently establish protocol activation,
-current permission/spendability, atomic withdrawal eligibility or broadcast
-recovery. Those existing flow adapters must be completed before rollout. No new
-UI is added. Legacy guild-create consent/work
-fields remain decodable; callers must leave them empty.
+is registered. The reactor builders send one message with no preview; screens use
+the reactor and funding flows, which also establish spendable funds and atomic
+withdrawals. `queueMsgGuildCreate` no longer takes the old charter proof and
+consent fields: they remain decodable, but v0.24.0 refuses them.
 
 ## Query snapshots and connection ownership
 
@@ -415,8 +414,10 @@ preflight, not a reservation: only verified inclusion establishes success.
 Failures before sending cannot produce a send; ambiguous broadcasts retain
 their exact durable bytes and are never recreated automatically.
 
-The explicit allowlist in `GameplayIntent` covers these unchanged controls,
-not every generated message or unused low-level builder. Old generic queued
+The explicit allowlist in `GameplayIntent` covers these controls and the messages
+in the next section. Every `queueMsg…` builder uses it, except address registration,
+which has its own flow. Anything queued with plain `enqueueImmediate` or
+`enqueueAction` is refused when it is sent. Old generic queued
 payloads are not silently stamped with the current release. Clients should use the migrated
 economic/device adapters and reviewed gameplay methods; adding another method
 requires reviewing its funding, authority and state semantics first.
@@ -427,7 +428,7 @@ node tools/proto/verify-release.cjs /path/to/structsd /tmp/structs-gameplay-tx.j
 node tools/proto/verify-gameplay-release.cjs /path/to/structsd
 ```
 
-The gameplay suite drives all 17 real builders and exact signing/simulation,
+The gameplay suite drives every allowlisted builder and exact signing/simulation,
 including reload, authority changes, expiry while signing, charge ordering and
 uncertain outcomes. The release check uses real signed app transactions and
 native simulation on disposable in-memory chains: build proofs, a refinery
@@ -435,6 +436,50 @@ switched on and its last daily step paid out to the vault, stale challenges,
 destroyed state, charge and dynamic name permissions. Its daily steps use a small
 work value, since a real one takes minutes. No running testnet state is changed.
 Rendered-browser acceptance remains a separate release gate.
+
+### Messages without a screen
+
+Every message players can send in v0.24.0 has a builder on `SigningClientManager`
+that takes the same prepared, simulated path, including those no screen uses yet:
+Fleet Depots, guilds and their banks, memberships, energy, providers and permissions.
+`MessageRules` refuses inputs the chain can never accept before they are queued;
+rules that depend on chain state are left to the signed simulation, including
+that an agreement's capacity is a whole multiple of its provider's rate capacity.
+
+- **Depot purchases:** `queueMsgFleetDepotBuy` delivers one ship to the signer's
+  fleet. `queueMsgFleetDepotImport` sends the same message to buy for a depot.
+- **Depot sales:** call `proveFleetDepotSale(structId, signal)` first and pass its
+  result to `queueMsgFleetDepotSell`. It needs 600 million to 2.4 billion hashes,
+  so it takes minutes. The proof lasts 3,600 blocks and names neither the depot
+  nor the price, so a refused sale can be retried with it. It is not saved: a
+  reload starts again.
+- **Repeat until done:** `queueMsgProviderDelete` closes at most 32 agreements at a
+  time. Repeat `queueMsgProviderRecoverBalance` while its response says
+  `incomplete`.
+- **IBC:** `queueMsgVaultIBCTransfer` sends vouchers only, since the release
+  approves no route for native Alpha.
+- **Not free:** the vault IBC transfer, `queueMsgGuildCreate` and
+  `queueMsgReactorRestart` pay ordinary gas. A node that sets a minimum gas price
+  refuses the zero fee every transaction here uses.
+- **Guild owners who are not members** pass `options.guildId` to
+  `queueMsgGuildUpdateEntryRank` and `queueMsgPlayerUpdateGuildRank`.
+- **Joining by proxy:** `queueMsgGuildMembershipJoinProxy` needs the joining
+  address's own signature over `GUILD<guild id>ADDRESS<address>NONCE<nonce>`.
+
+```sh
+node tools/proto/verify-market-release.cjs /path/to/structsd
+```
+
+The release check runs `market-messages.json` (what v0.24.0 added or changed) and
+`management-messages.json` (the rest), the exact bytes these builders produce,
+through the pinned app in order: each is simulated, included in a block and checked
+against the state it should have changed. A reactor restart is only checked for
+acceptance, since it leaves nothing of its own to read. The gameplay suite fails if
+a builder stops producing those bytes. After a deliberate change, write new files
+with `STRUCTS_MESSAGES_DIR=tools/proto` and rerun the check. The message-rules suite
+covers the refused inputs.
+The fleet-depot suite reproduces the release's own sale proof with the production
+hashing worker.
 
 ### Catalog/work freshness and proof recovery
 
@@ -460,7 +505,7 @@ The production suite covers the Extractor and Refinery menus and the reads behin
 them: a lagging indexer, late and failed replies, the Daily Reset and logout.
 The freshness and work-recovery suites exercise these paths with the real API
 parsers, task/queue managers and offline signed transactions. Together with the
-existing checks, `test:proto` runs every `*.test.js` file here (26 suites). It
+existing checks, `test:proto` runs every `*.test.js` file here (28 suites). It
 runs all of them even after a failure, lists the failed suites, and a suite whose
 main promise never settles fails. These are controlled fixtures, not
 live broadcasts or full end-to-end browser acceptance. The legacy `src/js/tests`

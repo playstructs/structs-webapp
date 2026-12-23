@@ -7,6 +7,13 @@ import {TaskStateChangedEvent} from "../events/TaskStateChangedEvent";
 import {workUint64} from "../util/WorkDifficulty";
 
 
+/**
+ * @return {Worker} an idle hashing worker
+ */
+export function createTaskWorker() {
+  return new Worker(new URL(/* webpackChunkName: "workers/TaskWorker" */ '../workers/TaskWorker.js', import.meta.url));
+}
+
 export class TaskProcess {
 
   /**
@@ -31,7 +38,7 @@ export class TaskProcess {
     }
 
     this.clearWorker();
-    const worker = new Worker(new URL(/* webpackChunkName: "workers/TaskWorker" */ '../workers/TaskWorker.js', import.meta.url));
+    const worker = createTaskWorker();
     this.worker = worker;
     this.workerRevision++;
 

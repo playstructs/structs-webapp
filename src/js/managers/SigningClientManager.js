@@ -12,6 +12,7 @@ import {ChainQueryClient} from "../api/ChainQueryClient";
 import {OwnedRpcClient} from "../api/OwnedRpcClient";
 import {validateSigningSnapshot} from "../util/ChainProtocol";
 import {SigningSubmission} from "./SigningSubmission";
+import {proveDepotSale} from "./FleetDepotSaleProof";
 
 /** Floor between unforced probes, so an idle player barely touches the node. */
 const PROBE_INTERVAL_MS = 5 * 60 * 1000;
@@ -23,7 +24,7 @@ const PROBE_INTERVAL_MS = 5 * 60 * 1000;
  *
  * Each queueMsg* builds a plain, JSON-serializable payload (NO `creator` — it
  * is injected at broadcast time from the transaction's accountAddress) and
- * delegates to enqueueImmediate / enqueueAction. The returned Promise resolves
+ * delegates to the queue, which prepares it at send time. The returned Promise resolves
  * when the transaction reaches a terminal state (succeeded / dropped /
  * cancelled); callers must check `tx.status` before acting on success.
  */
@@ -376,28 +377,180 @@ export class SigningClientManager {
    * @param {string} toAddress
    * @param {Array<{denom: string, amount: string}>} amount
    * @param {object} [options]
+   * @param {string} [options.fromOwnerId] Owner of the source vault, needed for a first withdrawal from a vault funded before it was provisioned.
    */
   async queueMsgPlayerSend(fromAddress, toAddress, amount, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgPlayerSend',
-      {fromAddress, toAddress, amount},
+      {fromAddress, toAddress, amount, fromOwnerId: options.fromOwnerId ?? ''},
       options,
     );
     return this.queue.whenSettled(id);
   }
 
   /**
-   * Owner-to-owner transfer; protocol and spendability are checked before enqueue.
+   * Owner-to-owner transfer. Owners are players, guilds, or a guild and its own Fleet Depot.
    *
    * @param {string} ownerId
    * @param {string} recipientOwnerId
-   * @param {{denom: string, amount: string}} amount
+   * @param {Array<{denom: string, amount: string}>} amount
    * @param {object} [options]
    */
   async queueMsgVaultSend(ownerId, recipientOwnerId, amount, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgVaultSend',
       {ownerId, recipientOwnerId, amount},
+      options,
+    );
+    return this.queue.whenSettled(id);
+  }
+
+  /**
+   * Sends an IBC voucher from a vault to another chain. v0.24.0 approves no
+   * route for native Alpha.
+   *
+   * @param {string} ownerId
+   * @param {string} sourceChannel
+   * @param {string} receiver
+   * @param {{denom: string, amount: string}} amount
+   * @param {object} timeout absolute deadline on the receiving chain; a height or a timestamp is required
+   * @param {string|number} [timeout.height]
+   * @param {string|number} [timeout.revision]
+   * @param {string} [timeout.timestamp] Unix nanoseconds
+   * @param {object} [options]
+   * @param {string} [options.packetMemo]
+   */
+  async queueMsgVaultIBCTransfer(ownerId, sourceChannel, receiver, amount, timeout, options = {}) {
+    const id = this.queue.enqueueGameplayImmediate(
+      '/structs.structs.MsgVaultIBCTransfer',
+      {
+        ownerId,
+        sourceChannel,
+        receiver,
+        amount,
+        timeoutHeight: timeout.height ?? '0',
+        timeoutRevision: timeout.revision ?? '0',
+        timeoutTimestamp: timeout.timestamp ?? '0',
+        packetMemo: options.packetMemo ?? '',
+      },
+      options,
+    );
+    return this.queue.whenSettled(id);
+  }
+
+  /**
+   * @param {string} depotId
+   * @param {string|number} typeId ship type, 2 to 13
+   * @param {string|number} bid what the depot pays per ship; zero closes buying
+   * @param {string|number} ask what the depot charges per ship; zero closes selling
+   * @param {string|number} maximum most ships of this type the depot will hold
+   * @param {object} [options]
+   */
+  async queueMsgFleetDepotUpdateListing(depotId, typeId, bid, ask, maximum, options = {}) {
+    const id = this.queue.enqueueGameplayImmediate(
+      '/structs.structs.MsgFleetDepotUpdateListing',
+      {depotId, typeId, bid, ask, maximum},
+      options,
+    );
+    return this.queue.whenSettled(id);
+  }
+
+  /**
+   * Buys one ship, delivered to the signing player's fleet.
+   *
+   * @param {string} depotId
+   * @param {string|number} typeId
+   * @param {string} denom the depot guild's token
+   * @param {string|number} maximumTotal
+   * @param {string} operatingAmbit
+   * @param {string|number} slot
+   * @param {object} [options]
+   */
+  async queueMsgFleetDepotBuy(depotId, typeId, denom, maximumTotal, operatingAmbit, slot, options = {}) {
+    const id = this.queue.enqueueGameplayImmediate(
+      '/structs.structs.MsgFleetDepotBuy',
+      {
+        depotId,
+        typeId,
+        denom,
+        maximumTotal,
+        deliveryMode: 'fleet',
+        operatingAmbit: AMBIT_ENUM[operatingAmbit.toUpperCase()],
+        slot,
+        quantity: '1',
+      },
+      options,
+    );
+    return this.queue.whenSettled(id);
+  }
+
+  /**
+   * Buys ships from one Fleet Depot for another. The receiving depot pays.
+   *
+   * @param {string} depotId
+   * @param {string|number} typeId
+   * @param {string} denom the selling depot guild's token
+   * @param {string|number} maximumTotal
+   * @param {string} recipientDepotId
+   * @param {string|number} quantity
+   * @param {object} [options]
+   */
+  async queueMsgFleetDepotImport(depotId, typeId, denom, maximumTotal, recipientDepotId, quantity, options = {}) {
+    const id = this.queue.enqueueGameplayImmediate(
+      '/structs.structs.MsgFleetDepotBuy',
+      {depotId, typeId, denom, maximumTotal, deliveryMode: 'depot', recipientDepotId, quantity},
+      options,
+    );
+    return this.queue.whenSettled(id);
+  }
+
+  /**
+   * Hashes the proof {@link queueMsgFleetDepotSell} needs, which takes minutes.
+   * Signing out stops it.
+   *
+   * @param {string} structId
+   * @param {AbortSignal} [signal] stops the hashing
+   * @return {Promise<{referenceHeight: string, expiresAt: string, proof: string, nonce: string}>}
+   */
+  async proveFleetDepotSale(structId, signal = undefined) {
+    if (!this.chainQuery) throw new Error('Chain connection unavailable');
+    return proveDepotSale(
+      this.chainQuery,
+      this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id,
+      structId,
+      signal ? AbortSignal.any([signal, this.sessionSignal]) : this.sessionSignal,
+    );
+  }
+
+  /**
+   * @param {string} depotId
+   * @param {string} structId
+   * @param {string} denom the depot guild's token
+   * @param {string|number} minimumTotal
+   * @param {{referenceHeight: string, proof: string, nonce: string}} saleProof from {@link proveFleetDepotSale}
+   * @param {object} [options]
+   */
+  async queueMsgFleetDepotSell(depotId, structId, denom, minimumTotal, saleProof, options = {}) {
+    const {referenceHeight, proof, nonce} = saleProof;
+    const id = this.queue.enqueueGameplayImmediate(
+      '/structs.structs.MsgFleetDepotSell',
+      {depotId, structId, denom, minimumTotal, referenceHeight, proof, nonce},
+      options,
+    );
+    return this.queue.whenSettled(id);
+  }
+
+  /**
+   * Destroys stock an underpowered depot can no longer protect.
+   *
+   * @param {string} depotId
+   * @param {string|number} typeId
+   * @param {object} [options]
+   */
+  async queueMsgFleetDepotSabotage(depotId, typeId, options = {}) {
+    const id = this.queue.enqueueGameplayImmediate(
+      '/structs.structs.MsgFleetDepotSabotage',
+      {depotId, typeId},
       options,
     );
     return this.queue.whenSettled(id);
@@ -446,11 +599,12 @@ export class SigningClientManager {
   /**
    * @param {string} addressToRevoke
    * @param {object} [options]
+   * @param {string[]} [options.priorityDenoms] Up to 100 balances to rescue first, when the address holds more than one sweep can move.
    */
   async queueMsgAddressRevoke(addressToRevoke, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgAddressRevoke',
-      {address: addressToRevoke},
+      {address: addressToRevoke, priorityDenoms: options.priorityDenoms ?? []},
       options,
     );
     return this.queue.whenSettled(id);
@@ -492,7 +646,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgPlanetUpdateName(planetId, name, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgPlanetUpdateName',
       {planetId, name},
       options,
@@ -553,7 +707,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgAllocationCreate(controller, sourceObjectId, allocationType, power, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgAllocationCreate',
       {controller, sourceObjectId, allocationType, power},
       options,
@@ -566,7 +720,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgAllocationDelete(allocationId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgAllocationDelete',
       {allocationId},
       options,
@@ -580,7 +734,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgAllocationUpdate(allocationId, power, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgAllocationUpdate',
       {allocationId, power},
       options,
@@ -594,7 +748,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgAllocationTransfer(allocationId, controller, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgAllocationTransfer',
       {allocationId, controller},
       options,
@@ -609,7 +763,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildBankMint(amountAlpha, amountToken, guildId = '', options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildBankMint',
       {amountAlpha, amountToken, guildId},
       options,
@@ -625,7 +779,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildBankRedeem(amountToken, minAmountAlpha, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildBankRedeem',
       {amountToken, minAmountAlpha},
       options,
@@ -640,7 +794,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildBankConfiscateAndBurn(address, amountToken, guildId = '', options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildBankConfiscateAndBurn',
       {address, amountToken, guildId},
       options,
@@ -659,7 +813,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildBankConvert(guildId, amountAlpha, minAmountToken, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildBankConvert',
       {guildId, amountAlpha, minAmountToken},
       options,
@@ -679,7 +833,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildBankConvertToken(amountToken, guildId, minAmountToken, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildBankConvertToken',
       {amountToken, guildId, minAmountToken},
       options,
@@ -688,48 +842,19 @@ export class SigningClientManager {
   }
 
   /**
-   * Founds a guild, either by solving the chain-global charter proof-of-work
-   * (proof + nonce) or by spending a reactor's one-time entitlement (both
-   * empty). The signer is the solver; founderPlayerId is who ends up owning the
-   * guild, and defaults to the signer when empty. The consent fields are only
-   * needed when founding on behalf of another player.
+   * Founds a guild owned by the signer, who pays 2 Alpha from their vault and
+   * leaves the guild they are in. v0.24.0 refuses the old charter proof and
+   * founding on behalf of another player, so neither can be asked for here.
    *
    * @param {string} reactorId
    * @param {string} endpoint
-   * @param {string} entrySubstationId
-   * @param {string} [proof]
-   * @param {string} [nonce]
-   * @param {string} [founderPlayerId]
-   * @param {string} [address]
-   * @param {string} [proofPubKey]
-   * @param {string} [proofSignature]
+   * @param {string} [entrySubstationId]
    * @param {object} [options]
    */
-  async queueMsgGuildCreate(
-    reactorId,
-    endpoint,
-    entrySubstationId,
-    proof = '',
-    nonce = '',
-    founderPlayerId = '',
-    address = '',
-    proofPubKey = '',
-    proofSignature = '',
-    options = {}
-  ) {
-    const id = this.queue.enqueueImmediate(
+  async queueMsgGuildCreate(reactorId, endpoint, entrySubstationId = '', options = {}) {
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildCreate',
-      {
-        reactorId,
-        endpoint,
-        entrySubstationId,
-        proof,
-        nonce,
-        founderPlayerId,
-        address,
-        proofPubKey,
-        proofSignature,
-      },
+      {reactorId, endpoint, entrySubstationId},
       options,
     );
     return this.queue.whenSettled(id);
@@ -741,7 +866,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildUpdateEntrySubstationId(guildId, entrySubstationId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildUpdateEntrySubstationId',
       {guildId, entrySubstationId},
       options,
@@ -755,7 +880,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildUpdateOwnerId(guildId, owner, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildUpdateOwnerId',
       {guildId, owner},
       options,
@@ -769,7 +894,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildUpdateEndpoint(guildId, endpoint, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildUpdateEndpoint',
       {guildId, endpoint},
       options,
@@ -783,7 +908,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildUpdatePrimaryReactor(guildId, reactorId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildUpdatePrimaryReactor',
       {guildId, reactorId},
       options,
@@ -800,7 +925,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildUpdateBankConvertInFee(guildId, bankConvertInFee, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildUpdateBankConvertInFee',
       {guildId, bankConvertInFee},
       options,
@@ -817,7 +942,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildUpdateBankConvertOutFee(guildId, bankConvertOutFee, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildUpdateBankConvertOutFee',
       {guildId, bankConvertOutFee},
       options,
@@ -831,7 +956,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildUpdateName(guildId, name, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildUpdateName',
       {guildId, name},
       options,
@@ -845,7 +970,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildUpdatePfp(guildId, pfp, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildUpdatePfp',
       {guildId, pfp},
       options,
@@ -859,7 +984,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildUpdateJoinInfusionMinimum(guildId, joinInfusionMinimum, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildUpdateJoinInfusionMinimum',
       {guildId, joinInfusionMinimum},
       options,
@@ -873,7 +998,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildUpdateJoinInfusionMinimumBypassByInvite(guildId, guildJoinBypassLevel, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildUpdateJoinInfusionMinimumBypassByInvite',
       {guildId, guildJoinBypassLevel},
       options,
@@ -887,7 +1012,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildUpdateJoinInfusionMinimumBypassByRequest(guildId, guildJoinBypassLevel, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildUpdateJoinInfusionMinimumBypassByRequest',
       {guildId, guildJoinBypassLevel},
       options,
@@ -898,11 +1023,61 @@ export class SigningClientManager {
   /**
    * @param {string|number} newEntryRank
    * @param {object} [options]
+   * @param {string} [options.guildId] Needed by an owner who is not a member; otherwise the signer's own guild.
    */
   async queueMsgGuildUpdateEntryRank(newEntryRank, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildUpdateEntryRank',
-      {newEntryRank},
+      {newEntryRank, guildId: options.guildId ?? ''},
+      options,
+    );
+    return this.queue.whenSettled(id);
+  }
+
+  /**
+   * @param {string} guildId
+   * @param {string|number} basePrice
+   * @param {string|number} stepIncrease
+   * @param {string|number} minimumRank best rank on sale; zero turns purchases off
+   * @param {boolean} joinByRankPurchaseEnabled
+   * @param {object} [options]
+   */
+  async queueMsgGuildUpdateRankPurchase(guildId, basePrice, stepIncrease, minimumRank, joinByRankPurchaseEnabled, options = {}) {
+    const id = this.queue.enqueueGameplayImmediate(
+      '/structs.structs.MsgGuildUpdateRankPurchase',
+      {guildId, basePrice, stepIncrease, minimumRank, joinByRankPurchaseEnabled},
+      options,
+    );
+    return this.queue.whenSettled(id);
+  }
+
+  /**
+   * @param {string} guildId
+   * @param {string|number} targetRank
+   * @param {string|number} maxPrice in the guild's token
+   * @param {string|number} expectedRank the rank the price was quoted from
+   * @param {object} [options]
+   */
+  async queueMsgGuildRankPurchase(guildId, targetRank, maxPrice, expectedRank, options = {}) {
+    const id = this.queue.enqueueGameplayImmediate(
+      '/structs.structs.MsgGuildRankPurchase',
+      {guildId, targetRank, maxPrice, expectedRank},
+      options,
+    );
+    return this.queue.whenSettled(id);
+  }
+
+  /**
+   * @param {string} guildId
+   * @param {string|number} targetRank
+   * @param {string|number} maxPrice in the guild's token
+   * @param {string} expectedGuildId the guild being left, or empty when the player has none
+   * @param {object} [options]
+   */
+  async queueMsgGuildMembershipJoinByRankPurchase(guildId, targetRank, maxPrice, expectedGuildId, options = {}) {
+    const id = this.queue.enqueueGameplayImmediate(
+      '/structs.structs.MsgGuildMembershipJoinByRankPurchase',
+      {guildId, targetRank, maxPrice, expectedGuildId},
       options,
     );
     return this.queue.whenSettled(id);
@@ -915,7 +1090,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildMembershipInvite(guildId, playerId, substationId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildMembershipInvite',
       {guildId, playerId, substationId},
       options,
@@ -930,7 +1105,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildMembershipInviteApprove(guildId, playerId, substationId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildMembershipInviteApprove',
       {guildId, playerId, substationId},
       options,
@@ -944,7 +1119,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildMembershipInviteDeny(guildId, playerId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildMembershipInviteDeny',
       {guildId, playerId},
       options,
@@ -958,7 +1133,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildMembershipInviteRevoke(guildId, playerId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildMembershipInviteRevoke',
       {guildId, playerId},
       options,
@@ -974,7 +1149,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildMembershipJoin(guildId, playerId, substationId, infusionId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildMembershipJoin',
       {guildId, playerId, substationId, infusionId},
       options,
@@ -993,7 +1168,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildMembershipJoinProxy(address, substationId, proofPubKey, proofSignature, playerName, playerPfp, playerPfpClientRenderAttributes, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildMembershipJoinProxy',
       {address, substationId, proofPubKey, proofSignature, playerName, playerPfp, playerPfpClientRenderAttributes},
       options,
@@ -1007,7 +1182,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildMembershipKick(guildId, playerId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildMembershipKick',
       {guildId, playerId},
       options,
@@ -1022,7 +1197,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildMembershipRequest(guildId, playerId, substationId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildMembershipRequest',
       {guildId, playerId, substationId},
       options,
@@ -1037,7 +1212,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildMembershipRequestApprove(guildId, playerId, substationId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildMembershipRequestApprove',
       {guildId, playerId, substationId},
       options,
@@ -1051,7 +1226,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildMembershipRequestDeny(guildId, playerId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildMembershipRequestDeny',
       {guildId, playerId},
       options,
@@ -1065,7 +1240,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgGuildMembershipRequestRevoke(guildId, playerId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgGuildMembershipRequestRevoke',
       {guildId, playerId},
       options,
@@ -1080,7 +1255,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgPermissionGrantOnObject(objectId, playerId, permissions, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgPermissionGrantOnObject',
       {objectId, playerId, permissions},
       options,
@@ -1094,7 +1269,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgPermissionGrantOnAddress(address, permissions, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgPermissionGrantOnAddress',
       {address, permissions},
       options,
@@ -1109,7 +1284,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgPermissionRevokeOnObject(objectId, playerId, permissions, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgPermissionRevokeOnObject',
       {objectId, playerId, permissions},
       options,
@@ -1123,7 +1298,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgPermissionRevokeOnAddress(address, permissions, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgPermissionRevokeOnAddress',
       {address, permissions},
       options,
@@ -1138,7 +1313,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgPermissionSetOnObject(objectId, playerId, permissions, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgPermissionSetOnObject',
       {objectId, playerId, permissions},
       options,
@@ -1152,7 +1327,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgPermissionSetOnAddress(address, permissions, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgPermissionSetOnAddress',
       {address, permissions},
       options,
@@ -1168,7 +1343,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgPermissionGuildRankSet(objectId, guildId, permission, rank, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgPermissionGuildRankSet',
       {objectId, guildId, permission, rank},
       options,
@@ -1183,7 +1358,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgPermissionGuildRankRevoke(objectId, guildId, permission, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgPermissionGuildRankRevoke',
       {objectId, guildId, permission},
       options,
@@ -1196,7 +1371,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgPlayerUpdatePrimaryAddress(primaryAddress, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgPlayerUpdatePrimaryAddress',
       {primaryAddress},
       options,
@@ -1208,11 +1383,12 @@ export class SigningClientManager {
    * @param {string} playerId
    * @param {string|number} guildRank
    * @param {object} [options]
+   * @param {string} [options.guildId] Needed by an owner who is not a member; otherwise the signer's own guild.
    */
   async queueMsgPlayerUpdateGuildRank(playerId, guildRank, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgPlayerUpdateGuildRank',
-      {playerId, guildRank},
+      {playerId, guildRank, guildId: options.guildId ?? ''},
       options,
     );
     return this.queue.whenSettled(id);
@@ -1238,7 +1414,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgPlayerUpdatePfp(playerId, pfp, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgPlayerUpdatePfp',
       {playerId, pfp},
       options,
@@ -1252,7 +1428,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgPlayerUpdatePfpClientRenderAttributes(playerId, pfpClientRenderAttributes, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgPlayerUpdatePfpClientRenderAttributes',
       {playerId, pfpClientRenderAttributes},
       options,
@@ -1279,7 +1455,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgStructDeactivateBatch(structIds, options = {}) {
-    const id = this.queue.enqueueAction(
+    const id = this.queue.enqueueGameplayAction(
       '/structs.structs.MsgStructDeactivateBatch',
       {structId: structIds},
       0,
@@ -1294,7 +1470,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgStructTrash(structId, chargeCost, options = {}) {
-    const id = this.queue.enqueueAction(
+    const id = this.queue.enqueueGameplayAction(
       '/structs.structs.MsgStructTrash',
       {structId},
       chargeCost,
@@ -1326,7 +1502,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgStructGeneratorInfuse(structId, infuseAmount, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgStructGeneratorInfuse',
       {structId, infuseAmount},
       options,
@@ -1340,7 +1516,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgSubstationCreate(owner, allocationId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgSubstationCreate',
       {owner, allocationId},
       options,
@@ -1354,7 +1530,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgSubstationUpdateName(substationId, name, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgSubstationUpdateName',
       {substationId, name},
       options,
@@ -1368,9 +1544,51 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgSubstationUpdatePfp(substationId, pfp, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgSubstationUpdatePfp',
       {substationId, pfp},
+      options,
+    );
+    return this.queue.whenSettled(id);
+  }
+
+  /**
+   * @param {string} substationId
+   * @param {string|number} connectionCapacityMaximum most milliwatts one connection may use; zero removes the limit
+   * @param {object} [options]
+   */
+  async queueMsgSubstationUpdateConnectionCapacityMaximum(substationId, connectionCapacityMaximum, options = {}) {
+    const id = this.queue.enqueueGameplayImmediate(
+      '/structs.structs.MsgSubstationUpdateConnectionCapacityMaximum',
+      {substationId, connectionCapacityMaximum},
+      options,
+    );
+    return this.queue.whenSettled(id);
+  }
+
+  /**
+   * @param {string} depotId
+   * @param {string} substationId
+   * @param {object} [options]
+   */
+  async queueMsgSubstationFleetDepotConnect(depotId, substationId, options = {}) {
+    const id = this.queue.enqueueGameplayImmediate(
+      '/structs.structs.MsgSubstationFleetDepotConnect',
+      {depotId, substationId},
+      options,
+    );
+    return this.queue.whenSettled(id);
+  }
+
+  /**
+   * @param {string} depotId
+   * @param {string} substationId the substation it is expected to be on
+   * @param {object} [options]
+   */
+  async queueMsgSubstationFleetDepotDisconnect(depotId, substationId, options = {}) {
+    const id = this.queue.enqueueGameplayImmediate(
+      '/structs.structs.MsgSubstationFleetDepotDisconnect',
+      {depotId, substationId},
       options,
     );
     return this.queue.whenSettled(id);
@@ -1382,7 +1600,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgSubstationDelete(substationId, migrationSubstationId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgSubstationDelete',
       {substationId, migrationSubstationId},
       options,
@@ -1396,7 +1614,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgSubstationAllocationConnect(allocationId, destinationId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgSubstationAllocationConnect',
       {allocationId, destinationId},
       options,
@@ -1409,7 +1627,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgSubstationAllocationDisconnect(allocationId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgSubstationAllocationDisconnect',
       {allocationId},
       options,
@@ -1423,7 +1641,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgSubstationPlayerConnect(substationId, playerId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgSubstationPlayerConnect',
       {substationId, playerId},
       options,
@@ -1436,7 +1654,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgSubstationPlayerDisconnect(playerId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgSubstationPlayerDisconnect',
       {playerId},
       options,
@@ -1450,7 +1668,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgSubstationPlayerMigrate(substationId, playerId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgSubstationPlayerMigrate',
       {substationId, playerId},
       options,
@@ -1466,7 +1684,7 @@ export class SigningClientManager {
    * @param {string} [options.ownerId] Explicit v0.22 vault owner; empty preserves the retained-address/default selector.
    */
   async queueMsgAgreementOpen(providerId, duration, capacity, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgAgreementOpen',
       {providerId, duration, capacity, ownerId: options.ownerId ?? ''},
       options,
@@ -1479,7 +1697,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgAgreementClose(agreementId, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgAgreementClose',
       {agreementId},
       options,
@@ -1493,7 +1711,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgAgreementCapacityIncrease(agreementId, capacityIncrease, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgAgreementCapacityIncrease',
       {agreementId, capacityIncrease},
       options,
@@ -1507,7 +1725,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgAgreementCapacityDecrease(agreementId, capacityDecrease, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgAgreementCapacityDecrease',
       {agreementId, capacityDecrease},
       options,
@@ -1521,7 +1739,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgAgreementDurationIncrease(agreementId, durationIncrease, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgAgreementDurationIncrease',
       {agreementId, durationIncrease},
       options,
@@ -1541,9 +1759,10 @@ export class SigningClientManager {
    * @param {string|number} durationMaximum
    * @param {object} [options]
    * @param {string} [options.ownerId] Explicit v0.22 vault owner; empty preserves the retained-address/default selector.
+   * @param {string|number} [options.rateCapacity] Milliwatts one rate payment covers per block; zero means 1. Agreements must buy whole multiples.
    */
   async queueMsgProviderCreate(substationId, rate, accessPolicy, providerCancellationPenalty, consumerCancellationPenalty, capacityMinimum, capacityMaximum, durationMinimum, durationMaximum, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgProviderCreate',
       {
         substationId,
@@ -1556,6 +1775,7 @@ export class SigningClientManager {
         durationMinimum,
         durationMaximum,
         ownerId: options.ownerId ?? '',
+        rateCapacity: options.rateCapacity ?? '0',
       },
       options,
     );
@@ -1568,7 +1788,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgProviderWithdrawBalance(providerId, destinationAddress, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgProviderWithdrawBalance',
       {providerId, destinationAddress},
       options,
@@ -1582,7 +1802,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgProviderUpdateCapacityMinimum(providerId, newMinimumCapacity, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgProviderUpdateCapacityMinimum',
       {providerId, newMinimumCapacity},
       options,
@@ -1596,7 +1816,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgProviderUpdateCapacityMaximum(providerId, newMaximumCapacity, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgProviderUpdateCapacityMaximum',
       {providerId, newMaximumCapacity},
       options,
@@ -1610,7 +1830,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgProviderUpdateDurationMinimum(providerId, newMinimumDuration, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgProviderUpdateDurationMinimum',
       {providerId, newMinimumDuration},
       options,
@@ -1624,7 +1844,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgProviderUpdateDurationMaximum(providerId, newMaximumDuration, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgProviderUpdateDurationMaximum',
       {providerId, newMaximumDuration},
       options,
@@ -1638,7 +1858,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgProviderUpdateAccessPolicy(providerId, accessPolicy, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgProviderUpdateAccessPolicy',
       {providerId, accessPolicy},
       options,
@@ -1647,12 +1867,31 @@ export class SigningClientManager {
   }
 
   /**
+   * Closes one batch of agreements. Repeat until the provider is gone.
+   *
+   * @param {string} providerId
+   * @param {object} [options]
+   * @param {number} [options.batchSize] Agreements to close, 1 to 32; zero means 32.
+   */
+  async queueMsgProviderDelete(providerId, options = {}) {
+    const id = this.queue.enqueueGameplayImmediate(
+      '/structs.structs.MsgProviderDelete',
+      {providerId, batchSize: options.batchSize ?? 0},
+      options,
+    );
+    return this.queue.whenSettled(id);
+  }
+
+  /**
+   * Returns what a deleted provider still holds, one batch at a time. Repeat
+   * while the settled MsgProviderRecoverBalanceResponse says `incomplete`.
+   *
    * @param {string} providerId
    * @param {object} [options]
    */
-  async queueMsgProviderDelete(providerId, options = {}) {
-    const id = this.queue.enqueueImmediate(
-      '/structs.structs.MsgProviderDelete',
+  async queueMsgProviderRecoverBalance(providerId, options = {}) {
+    const id = this.queue.enqueueGameplayImmediate(
+      '/structs.structs.MsgProviderRecoverBalance',
       {providerId},
       options,
     );
@@ -1667,7 +1906,7 @@ export class SigningClientManager {
    * @param {string} [options.ownerId] Explicit v0.22 vault owner; empty preserves the retained-address/default selector.
    */
   async queueMsgReactorInfuse(delegatorAddress, validatorAddress, amount, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgReactorInfuse',
       {delegatorAddress, validatorAddress, amount, ownerId: options.ownerId ?? ''},
       options,
@@ -1684,7 +1923,7 @@ export class SigningClientManager {
    * @param {string} [options.ownerId] Explicit v0.22 vault owner; empty preserves the retained-address/default selector.
    */
   async queueMsgReactorBeginMigration(delegatorAddress, validatorSrcAddress, validatorDstAddress, amount, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgReactorBeginMigration',
       {delegatorAddress, validatorSrcAddress, validatorDstAddress, amount, ownerId: options.ownerId ?? ''},
       options,
@@ -1700,7 +1939,7 @@ export class SigningClientManager {
    * @param {string} [options.ownerId] Explicit v0.22 vault owner; empty preserves the retained-address/default selector.
    */
   async queueMsgReactorDefuse(delegatorAddress, validatorAddress, amount, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgReactorDefuse',
       {delegatorAddress, validatorAddress, amount, ownerId: options.ownerId ?? ''},
       options,
@@ -1717,7 +1956,7 @@ export class SigningClientManager {
    * @param {string} [options.ownerId] Explicit v0.22 vault owner; empty preserves the retained-address/default selector.
    */
   async queueMsgReactorCancelDefusion(delegatorAddress, validatorAddress, amount, creationHeight, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgReactorCancelDefusion',
       {delegatorAddress, validatorAddress, amount, creationHeight, ownerId: options.ownerId ?? ''},
       options,
@@ -1734,7 +1973,7 @@ export class SigningClientManager {
    * @param {object} [options]
    */
   async queueMsgReactorRestart(validatorAddress, options = {}) {
-    const id = this.queue.enqueueImmediate(
+    const id = this.queue.enqueueGameplayImmediate(
       '/structs.structs.MsgReactorRestart',
       {validatorAddress},
       options,
