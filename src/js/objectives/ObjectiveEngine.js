@@ -532,7 +532,7 @@ export class ObjectiveEngine {
     const read = (async () => {
       let failed = false;
       try {
-        const facts = await this.guildAPI.getObjectiveFacts({signal: lifecycle.signal});
+        const facts = await this.guildAPI.getObjectiveFacts(this.store.playerId, {signal: lifecycle.signal});
         if (lifecycle.signal.aborted) {
           return;
         }
@@ -596,7 +596,7 @@ export class ObjectiveEngine {
   async readFactsUntilDone(lifecycle) {
     for (let attempt = 0; !lifecycle.signal.aborted; attempt++) {
       try {
-        const facts = await this.guildAPI.getObjectiveFacts({signal: lifecycle.signal});
+        const facts = await this.guildAPI.getObjectiveFacts(this.store.playerId, {signal: lifecycle.signal});
         return lifecycle.signal.aborted ? null : facts;
       } catch (error) {
         if (lifecycle.signal.aborted) {

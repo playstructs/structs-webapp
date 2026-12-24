@@ -1,6 +1,7 @@
 import {DTest, DTestSuite} from "../framework/DTestFramework";
 import {ObjectiveStateStore} from "../objectives/ObjectiveStateStore";
 import {encode} from "../objectives/ObjectiveStateMerge";
+import {GuildAPI} from "../api/GuildAPI";
 
 const NOW_MS = 1764600000000;
 
@@ -239,8 +240,8 @@ export class ObjectiveStateStoreTest extends DTestSuite {
     const answers = [];
     const requests = [];
     const store = new ObjectiveStateStore({
-      guildAPI: {getObjectiveState: options => {
-        requests.push(options);
+      guildAPI: {getObjectiveState: (playerId, options) => {
+        requests.push({playerId, ...options});
         return new Promise(resolve => answers.push(resolve));
       }},
       storage,
@@ -255,6 +256,7 @@ export class ObjectiveStateStoreTest extends DTestSuite {
     store.start('1-101');
     store.start('1-202');
     this.assertEquals(requests[0].signal.aborted, true);
+    this.assertArrayEquals(requests.map(request => request.playerId), ['1-101', '1-202']);
 
     answers[0]({state: {v: 1, e: 0, s: {intro: 1764599000000}}});
     answers[1]({state: {v: 1, e: 0, s: {'fact.mined': 1764599500000}}});
@@ -265,5 +267,63 @@ export class ObjectiveStateStoreTest extends DTestSuite {
     this.assertEquals(store.getState().s.intro, undefined);
     this.assertEquals(store.getState().s['fact.mined'], 1764599500000);
     this.assertEquals(JSON.parse(storage.getItem('objectiveState:1-202')).state.s.intro, undefined);
+  });
+
+  playersBehindOneUrlCacheNeverShareAReviewTest = new DTest('playersBehindOneUrlCacheNeverShareAReviewTest', async function() {
+    // A host's proxy that answers any GET it has seen before, whoever is asking.
+    const cache = new Map();
+    const saved = {
+      '1-101': {v: 1, e: 0, s: {arrival: 1764599000000, intro: 1764599000000}},
+      '1-202': {v: 1, e: 0},
+    };
+    const facts = {'1-101': {mined: 1764599500000}, '1-202': {mined: null}};
+    const start = async signedIn => {
+      const guildAPI = new GuildAPI();
+      guildAPI.ajax = {get: async url => {
+        if (!cache.has(url)) {
+          const data = url.includes('/objective-facts') ? facts[signedIn] : {state: saved[signedIn], revision: 1};
+          cache.set(url, {success: true, errors: [], data});
+        }
+        return cache.get(url);
+      }};
+      const store = new ObjectiveStateStore({
+        guildAPI,
+        storage: new MemoryStorage(),
+        now: () => NOW_MS,
+        timers: new ManualTimers(),
+        win: null,
+        doc: null,
+      });
+      await store.start(signedIn);
+      return {store, history: await guildAPI.getObjectiveFacts(signedIn)};
+    };
+
+    const first = await start('1-101');
+    const second = await start('1-202');
+
+    this.assertEquals(first.store.getState().s.arrival, 1764599000000);
+    this.assertEquals(first.history.mined, 1764599500000);
+    this.assertEquals(encode(second.store.getState()), '{"e":0,"v":1}');
+    this.assertEquals(second.history.mined, null);
+  });
+
+  everyWriteNamesThePlayerItBelongsToTest = new DTest('everyWriteNamesThePlayerItBelongsToTest', async function() {
+    const {store} = loadedStore();
+    const urls = [];
+    store.guildAPI = new GuildAPI();
+    store.guildAPI.ajax = {put: async url => {
+      urls.push(url);
+      return {success: true, errors: [], data: {state: {v: 1, e: 0}, revision: 1}};
+    }};
+    store.fetchFn = async url => urls.push(url);
+    store.apply({s: {intro: 1764599000000}});
+
+    await store.push();
+    store.flushOnExit();
+
+    this.assertArrayEquals(urls.map(url => url.split('/player/')[1]), [
+      'objective-state?player_id=1-101',
+      'objective-state?player_id=1-101',
+    ]);
   });
 }

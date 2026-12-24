@@ -1220,14 +1220,14 @@ export class ObjectivesTest extends DTestSuite {
     document.getElementById = () => null;
     try {
       // 1. The read fails (offline), a retry is scheduled, and a GRASS reconnect reads again at once.
-      let store = open();
+      let store = Object.assign(open(), {playerId: '1-101'});
       const calls = [];
       let fail = true;
       const timers = manualTimers();
       let engine = new ObjectiveEngine({
         gameState, store, timers,
-        guildAPI: {getObjectiveFacts: options => {
-          calls.push(options);
+        guildAPI: {getObjectiveFacts: (playerId, options) => {
+          calls.push({playerId, ...options});
           return fail ? Promise.reject(new Error('offline')) : Promise.resolve(mined);
         }},
         director: {refresh() {}, enqueueSequence() {}},
@@ -1237,6 +1237,7 @@ export class ObjectivesTest extends DTestSuite {
       await settle();
       this.assertEquals(calls.length, 1);
       this.assertEquals(!!calls[0]?.signal, true);
+      this.assertEquals(calls[0].playerId, '1-101');
       this.assertArrayEquals(timers.pending.map(timer => timer.delay), [5000]);
       this.assertEquals(has(store.state, 'alpha.extract-ore', 'c'), false);
 

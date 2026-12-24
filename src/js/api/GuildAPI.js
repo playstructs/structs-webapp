@@ -352,12 +352,14 @@ export class GuildAPI {
   }
 
   /**
-   * The logged-in player's Performance Review state.
+   * The logged-in player's Performance Review state. The URL names them so that no
+   * cache can answer with another player's, and the server refuses anyone else.
    *
+   * @param {string} playerId
    * @return {Promise<{state: object, revision: number}>}
    */
-  async getObjectiveState(options = {}) {
-    const jsonResponse = await this.ajax.get(`${this.apiUrl}/player/objective-state`, options);
+  async getObjectiveState(playerId, options = {}) {
+    const jsonResponse = await this.ajax.get(`${this.apiUrl}/player/objective-state?player_id=${playerId}`, options);
     const response = this.guildAPIResponseFactory.make(jsonResponse);
     this.handleResponseFailure(response);
     return response.data;
@@ -366,11 +368,12 @@ export class GuildAPI {
   /**
    * Merges the given state into the logged-in player's saved state.
    *
+   * @param {string} playerId
    * @param {object} state
    * @return {Promise<{state: object, revision: number}>} the merged state
    */
-  async putObjectiveState(state, options = {}) {
-    const jsonResponse = await this.ajax.put(`${this.apiUrl}/player/objective-state`, {state}, options);
+  async putObjectiveState(playerId, state, options = {}) {
+    const jsonResponse = await this.ajax.put(`${this.apiUrl}/player/objective-state?player_id=${playerId}`, {state}, options);
     const response = this.guildAPIResponseFactory.make(jsonResponse);
     this.handleResponseFailure(response);
     return response.data;
@@ -380,10 +383,11 @@ export class GuildAPI {
    * When the logged-in player first mined, refined, seized ore and infused a
    * Guild Reactor (epoch ms or null), and every struct type they have owned.
    *
+   * @param {string} playerId
    * @return {Promise<{mined: ?number, refined: ?number, seized: ?number, reactor_infused: ?number, struct_types: Object<string, number>}>}
    */
-  async getObjectiveFacts(options = {}) {
-    const jsonResponse = await this.ajax.get(`${this.apiUrl}/player/objective-facts`, options);
+  async getObjectiveFacts(playerId, options = {}) {
+    const jsonResponse = await this.ajax.get(`${this.apiUrl}/player/objective-facts?player_id=${playerId}`, options);
     const response = this.guildAPIResponseFactory.make(jsonResponse);
     this.handleResponseFailure(response);
     return response.data;

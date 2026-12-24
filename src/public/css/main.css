@@ -2139,19 +2139,31 @@ a.production-tip:visited {
   height: 0;
 }
 
-/* The beacon is 24x30 of its 128px tile: drawn at 4x and cropped to it. */
+/*
+ * The beacon is 24x30 of its 128px tile, drawn at 4x and laid out at that size. The
+ * antenna reaches 8px above and 7px right of it as it spins, so the crop is that much
+ * larger and negative margins take the difference back.
+ */
 .briefing-beacon-art {
-  width: 96px;
-  height: 120px;
+  width: 124px;
+  height: 152px;
+  margin: -32px -28px 0 16px;
   overflow: hidden;
   flex-shrink: 0;
+}
+
+/* Stacked on a phone held upright, the art centers over the card. */
+@media only screen and (max-width: 500px) {
+  .briefing-beacon-art {
+    margin-left: 0;
+  }
 }
 
 .briefing-beacon-art img {
   width: 512px;
   max-width: none;
   height: 512px;
-  margin: -196px 0 0 -208px;
+  margin: -164px 0 0 -208px;
   image-rendering: pixelated;
 }
 
@@ -2171,9 +2183,9 @@ a.production-tip:visited {
 .briefing-beacon-text {
   box-sizing: border-box;
   width: 228px;
-  padding: var(--spacing-md) 7px;
+  padding: 8px 7px 7px;
   border: 1px solid var(--accent-disabled);
-  margin-top: -1px;
+  border-top: 0;
   color: var(--text-hint);
 }
 

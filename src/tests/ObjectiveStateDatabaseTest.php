@@ -31,7 +31,7 @@ class ObjectiveStateDatabaseTest extends ApiManagerTestCase
             $manager = new ObjectiveStateManager($this->entityManager($db));
             $security = $this->security('1-990971');
 
-            $empty = json_decode($manager->getState($security)->getContent(), true);
+            $empty = json_decode($manager->getState(new Request(), $security)->getContent(), true);
             $this->assertSame(0, $empty['data']['revision']);
 
             $first = $manager->putState($this->put(['s' => ['intro' => 1764599000000]]), $security);
@@ -50,7 +50,7 @@ class ObjectiveStateDatabaseTest extends ApiManagerTestCase
                 (int) $db->fetchOne("SELECT (state->'s'->>'fact.mined')::bigint FROM player_objective_state WHERE player_id = '1-990971'")
             );
 
-            $facts = json_decode($manager->getFacts($security)->getContent(), true);
+            $facts = json_decode($manager->getFacts(new Request(), $security)->getContent(), true);
             $this->assertTrue($facts['success']);
             $this->assertNull($facts['data']['mined']);
 
@@ -110,7 +110,7 @@ class ObjectiveStateDatabaseTest extends ApiManagerTestCase
 
             $db->executeStatement('SET LOCAL ROLE structs_webapp');
             $manager = new ObjectiveStateManager($this->entityManager($db));
-            $facts = json_decode($manager->getFacts($this->security('1-990972'))->getContent(), true);
+            $facts = json_decode($manager->getFacts(new Request(), $this->security('1-990972'))->getContent(), true);
 
             $this->assertSame(['Tank' => strtotime($finishedAt) * 1000], $facts['data']['struct_types']);
         } finally {
