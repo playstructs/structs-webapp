@@ -9,7 +9,7 @@ export class APIReadinessTest extends DTestSuite {
   }
 
   preservesUnavailableMetadataTest = new DTest('preservesUnavailableMetadataTest', function() {
-    const meta = {height: null, indexed_height: '3353000', protocol: 'v0.22.0', data_ready: false};
+    const meta = {height: null, indexed_height: '4796000', protocol: 'v0.24.0', data_ready: false};
     const response = new GuildAPIResponseFactory().make({success: true, errors: [], data: [], meta, total: 0});
     this.assertEquals(response.meta, meta);
     this.assertEquals(response.meta.height, null);
@@ -21,7 +21,7 @@ export class APIReadinessTest extends DTestSuite {
 
   preservesRawGridValuesBeforeDisplayConversionTest = new DTest('preservesRawGridValuesBeforeDisplayConversionTest', function() {
     const raw = '18446744073709551615';
-    const meta = {height: '3353000', protocol: 'v0.22.0', data_ready: true};
+    const meta = {height: '4796000', protocol: 'v0.24.0', data_ready: true};
     const player = new PlayerFactory().make({load: raw, structs_load: '0', capacity: raw,
       connection_capacity: raw, ore: '9007199254740993', pfp_client_render_attributes: null}, meta);
     this.assertEquals(player.capacity_p, raw);
@@ -32,11 +32,11 @@ export class APIReadinessTest extends DTestSuite {
     this.assertEquals(typeof player.capacity, 'number');
     const restored = JSON.parse(JSON.stringify(player));
     this.assertEquals(restored.capacity_p, raw);
-    this.assertEquals(restored.snapshot_meta.height, '3353000');
+    this.assertEquals(restored.snapshot_meta.height, '4796000');
   });
 
   preservesExactReactorPositionsAndUnknownTest = new DTest('preservesExactReactorPositionsAndUnknownTest', function() {
-    const meta = {height: '3353000', protocol: 'v0.22.0', data_ready: true};
+    const meta = {height: '4796000', protocol: 'v0.24.0', data_ready: true};
     const raw = {fuel_p: '18446744073709551616', defusing_p: null, power_p: '3', owner_power_p: '1',
       positions_meta: {complete: false}, positions: [{address: 'vault', is_vault: true, fuel_p: '18446744073709551616'}]};
     const infusion = new InfusionFactory().make(raw, meta);
@@ -46,7 +46,7 @@ export class APIReadinessTest extends DTestSuite {
     this.assertEquals(infusion.owner_power_p, '1');
     this.assertEquals(infusion.positions_meta.complete, false);
     const restored = new InfusionFactory().make(JSON.parse(JSON.stringify(infusion)));
-    this.assertEquals(restored.snapshot_meta.height, '3353000');
+    this.assertEquals(restored.snapshot_meta.height, '4796000');
     this.assertEquals(restored.positions[0].fuel_p, raw.fuel_p);
     this.assertEquals(new InfusionFactory().make(null, meta).snapshot_meta, meta);
   });

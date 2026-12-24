@@ -262,7 +262,7 @@ export class CheatsheetContentBuilder extends SUICheatsheetContentBuilder {
     }
 
     const difficultyTarget = parseInt(structType.build_difficulty);
-    const estInMS = this.difficultyEstimator.getTimeRemainingEstimate(difficultyTarget, 1, 1);
+    const estInMS = this.difficultyEstimator.getBuildTimeEstimate(difficultyTarget);
     const estimatedBuildTime = this.numberFormatter.formatMilliseconds(estInMS);
 
     return `
@@ -625,11 +625,9 @@ export class CheatsheetContentBuilder extends SUICheatsheetContentBuilder {
    * @return {string}
    */
   renderExtractorActive(dataset) {
-    let oreExtracting = 0;
     let timeRemaining = '';
 
     if (dataset.estTime) {
-      oreExtracting = 1;
       timeRemaining = `<div>${dataset.estTime} Est. time remaining.</div>`;
     }
 
@@ -638,7 +636,7 @@ export class CheatsheetContentBuilder extends SUICheatsheetContentBuilder {
       null,
       null,
       `
-        <div>${oreExtracting} Ore extracting.</div>
+        <div>Extraction step in progress.</div>
         ${timeRemaining}
       `
     );
@@ -653,7 +651,7 @@ export class CheatsheetContentBuilder extends SUICheatsheetContentBuilder {
       'Ore Ready',
       null,
       null,
-      `${dataset.oreReady} Ore remains to be refined.`
+      `${dataset.oreReady} Ore is ready to be Refined.`
     );
   }
 
@@ -662,11 +660,9 @@ export class CheatsheetContentBuilder extends SUICheatsheetContentBuilder {
    * @return {string}
    */
   renderRefineryActive(dataset) {
-    let oreRefining = 0;
     let timeRemaining = '';
 
     if (dataset.estTime) {
-      oreRefining = 1;
       timeRemaining = `<div>${dataset.estTime} Est. time remaining.</div>`;
     }
 
@@ -675,7 +671,7 @@ export class CheatsheetContentBuilder extends SUICheatsheetContentBuilder {
       null,
       null,
       `
-        <div>${oreRefining} Ore refining.</div>
+        <div>Refinement step in progress.</div>
         ${timeRemaining}
       `
     );
@@ -875,6 +871,30 @@ export class CheatsheetContentBuilder extends SUICheatsheetContentBuilder {
         break;
       case 'refinery-active':
         html = this.renderRefineryActive(dataset);
+        break;
+      case 'extraction-menu':
+        html = this.renderer.renderContentHTML(
+          'Extraction Menu',
+          null,
+          null,
+          `Extract Alpha Ore from the planet.`
+        );
+        break;
+      case 'refinement-menu':
+        html = this.renderer.renderContentHTML(
+          'Refinement Menu',
+          null,
+          null,
+          `Refines Ore into Alpha Matter.`
+        );
+        break;
+      case 'production-cooldown':
+        html = this.renderer.renderContentHTML(
+          'Cooldown',
+          null,
+          null,
+          `Equipment is on cooldown. Return tomorrow.`
+        );
         break;
       case 'icon-unpowered':
         html = this.renderer.renderContentHTML(

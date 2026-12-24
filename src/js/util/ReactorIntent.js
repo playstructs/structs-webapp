@@ -16,6 +16,8 @@ export function reactorIntent(value) {
     if (!isObjectId(value[name],prefix)) throw new Error('Invalid reactor identity');
   }
   const amount = exactAlphaAmount(value.amount);
-  if (amount === 0n || amount % 1000000n !== 0n) throw new Error('Reactor change must be positive whole Alpha');
+  if (amount === 0n) throw new Error('Reactor change must be positive');
+  // A withdrawal may take the last fraction of an Alpha out with it.
+  if (value.direction === 'infuse' && amount % 1000000n !== 0n) throw new Error('Reactor infusion must be whole Alpha');
   return Object.freeze({...value});
 }

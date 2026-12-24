@@ -57,12 +57,6 @@ export class AlphaRefreshManager {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') refresh();
     }, options);
-    window.addEventListener(EVENTS.BLOCK_HEIGHT_CHANGED, () => {
-      if (!this.current(session)) return;
-      const snapshot = keyPlayer.alphaSnapshot;
-      keyPlayer.expireFunds(this.gameState.currentBlockHeight);
-      if (snapshot && !keyPlayer.alphaSnapshot) this.request();
-    }, options);
     window.addEventListener(EVENTS.SIGNING_TRANSACTION_SETTLED, event => {
       if (
         event.accountAddress === account
@@ -122,7 +116,6 @@ export class AlphaRefreshManager {
         /* A malformed invalidation is still a reason to fetch. */
       }
     }
-    if (session.height) session.keyPlayer.expireFunds(session.height);
     session.revision++;
     session.dirty = true;
     this.schedule(session, this.coalesceMs);

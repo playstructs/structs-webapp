@@ -49,7 +49,7 @@ async function main() {
   const memory = new Map();
   globalThis.localStorage = {getItem:key=>memory.get(key)??null,setItem:(key,value)=>memory.set(key,value),removeItem:key=>memory.delete(key)};
   globalThis.window = new EventTarget();
-  const state = {signingAccount:{address:'creator-fixture'},currentBlockHeight:3353000};
+  const state = {signingAccount:{address:'creator-fixture'},currentBlockHeight:4796000,keyPlayers:{player:{id:'1-1'}}};
   const queue = new SigningQueueManager(state,{registry,wsUrl:'ws://fixture'});
   const id = queue.enqueueImmediate(rankType,{playerId:'1-1',guildRank:max});
   const saved = JSON.parse(memory.get(queue.getStorageKey()));
@@ -74,12 +74,12 @@ async function main() {
   await manager.queueMsgReactorBeginMigration('', 'validator','validator-dest',amount,{ownerId:'0-1'});
   await manager.queueMsgReactorCancelDefusion('', 'validator',amount,'9223372036854775807',{ownerId:'1-1'});
   await manager.queueMsgProviderCreate('4-1',{denom:'ualpha',amount:'2'},0,'0.1','0.2','1',max,'1','9007199254740993',{ownerId:'0-1'});
-  await manager.queueMsgAgreementOpen('5-1','9007199254740993',max,{ownerId:'1-1'});
+  await manager.queueMsgAgreementOpen('10-1','9007199254740993',max,{ownerId:'1-1'});
   await manager.queueMsgGuildCreate('3-1','endpoint','4-1');
   await manager.queueMsgGuildUpdateBankConvertInFee('0-1','0.000000000000000001');
   await manager.queueMsgGuildUpdateBankConvertOutFee('0-1','0.999999999999999999');
   const persisted = JSON.parse(memory.get(queue.getStorageKey())).immediateQueue;
-  const messages = persisted.map(json=>SigningTransaction.fromJSON(json).toCosmosMsg(registry));
+  const messages = persisted.map(json=>{const tx=SigningTransaction.fromJSON(json);return tx.encodeMessage(registry,tx.intent??tx.message);});
   const decoded = messages.map(message=>registry.decode({typeUrl:message.typeUrl,value:registry.encode(message)}));
   assert.equal(decoded[1].recipientOwnerId,'1-2');
   assert.equal(decoded[2].ownerId,'1-1');
@@ -91,7 +91,7 @@ async function main() {
   assert.equal(decoded[7].capacityMaximum,max);
   assert.equal(decoded[7].ownerId,'0-1');
   assert.equal(decoded[7].providerCancellationPenalty,'100000000000000000');
-  assert.equal(persisted[7].message.payload.providerCancellationPenalty,'0.1');
+  assert.equal(persisted[7].intent.payload.providerCancellationPenalty,'0.1');
   assert.equal(decoded[8].duration,'9007199254740993');
   assert.equal(decoded[8].ownerId,'1-1');
   for (const name of ['proof','nonce','founderPlayerId','address','proofPubKey','proofSignature']) assert.equal(decoded[9][name],'');
@@ -109,7 +109,7 @@ async function main() {
   assert.equal(signed.signatures[0].length,64);
   assert.equal(TxBody.decode(signed.bodyBytes).messages.length,messages.length);
   if (process.env.STRUCTS_WIRE_FIXTURE) fs.writeFileSync(process.env.STRUCTS_WIRE_FIXTURE,JSON.stringify({
-    release:'96cea3a322c406b46ca1feb880dc4497ebd9353f',
+    release:'0cc3a0b9ec0974dcfd668ab862f9ab562ec0575d',
     signed_tx:Buffer.from(TxRaw.encode(signed).finish()).toString('base64'),
     messages:messages.map(message=>{
       const expected = registry.lookupType(message.typeUrl).toJSON(message.value);

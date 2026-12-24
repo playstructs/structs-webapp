@@ -64,7 +64,7 @@ class ConsistentReadTest extends TestCase
         });
     }
 
-    /** Actual commits on two connections: an old value cannot acquire H's stamp. */
+    /** Actual commits on two connections: an old value cannot acquire the next block's stamp. */
     public function testCommittedBlockBetweenDataAndMetadataUsesOneSnapshot(): void
     {
         $url = getenv('INTEGRATION_DATABASE_URL');
@@ -78,11 +78,14 @@ class ConsistentReadTest extends TestCase
             'sync_state.sync_cursor',
             'structs.api_refresh_state',
             'sync_state.economy_contract',
+            'sync_state.v024_contract',
+            'sync_state.v024_event',
+            'structs.production_clock',
         ];
         $saved = [];
         $address = 'api-consistent-read-fixture';
         try {
-            // Save and replace the shared boundary tables with a v0.21 state at 3352999.
+            // Save and replace the shared boundary tables with a complete state at 4796000.
             $writer->beginTransaction();
             $writer->executeStatement("SELECT pg_advisory_xact_lock(hashtext('structs.api_work_refresh'))");
             foreach ($tables as $table) {
@@ -91,27 +94,28 @@ class ConsistentReadTest extends TestCase
             }
             $writer->executeStatement(
                 "INSERT INTO sync_state.sync_cursor(chain_id,last_height,last_block_time,tip_height,status)
-                VALUES('structstestnet-111',3352999,'2026-10-29T12:00:00Z',3352999,'current')"
+                VALUES('structstestnet-111',4796000,'2026-10-29T12:00:00Z',4796000,'current')"
             );
             $writer->executeStatement(
                 "INSERT INTO structs.current_block(chain,height,tip_height,status)
-                VALUES('structstestnet-111',3352999,3352999,'current')"
+                VALUES('structstestnet-111',4796000,4796000,'current')"
             );
             $writer->executeStatement(
                 "INSERT INTO structs.api_refresh_state(model,source_height,source_time,inventory_authority)
-                VALUES('inventory',3352999,'2026-10-29T12:00:00Z','current-claims-v1')"
+                VALUES('inventory',4796000,'2026-10-29T12:00:00Z','current-claims-v1')"
             );
             $writer->executeStatement(
                 "INSERT INTO structs.api_inventory(owner_type,owner_id,denom,balance)
                 VALUES('address',:address,'ualpha',18446744073709551616)",
                 ['address' => $address]
             );
+            ReadinessFixture::economyCoverage($writer);
             $writer->commit();
             $reader->executeStatement('SET ROLE structs_webapp');
             $query = "SELECT balance::text FROM structs.api_inventory
                 WHERE owner_type='address' AND owner_id=:address AND denom='ualpha'";
 
-            // The writer commits block 3353000 between the reader's data and metadata reads.
+            // The writer commits block 4796001 between the reader's data and metadata reads.
             $old = ConsistentRead::run($reader, function () use ($reader, $writer, $query, $address) {
                 $data = $reader->fetchOne($query, ['address' => $address]);
                 $writer->beginTransaction();
@@ -123,12 +127,12 @@ class ConsistentReadTest extends TestCase
                 );
                 $writer->executeStatement(
                     "UPDATE sync_state.sync_cursor
-                    SET last_height=3353000,last_block_time='2026-10-29T12:00:05Z',tip_height=3353000"
+                    SET last_height=4796001,last_block_time='2026-10-29T12:00:05Z',tip_height=4796001"
                 );
-                $writer->executeStatement('UPDATE structs.current_block SET height=3353000,tip_height=3353000');
+                $writer->executeStatement('UPDATE structs.current_block SET height=4796001,tip_height=4796001');
                 $writer->executeStatement(
                     "UPDATE structs.api_refresh_state
-                    SET source_height=3353000,source_time='2026-10-29T12:00:05Z'"
+                    SET source_height=4796001,source_time='2026-10-29T12:00:05Z'"
                 );
                 ReadinessFixture::economyCoverage($writer);
                 $writer->commit();
@@ -136,16 +140,16 @@ class ConsistentReadTest extends TestCase
                 return [$data, ResponseMetaUtil::snapshotMeta($reader, 'inventory')];
             });
             $this->assertSame('18446744073709551616', $old[0]);
-            $this->assertSame('3352999', $old[1]['height']);
-            $this->assertSame('v0.21.0', $old[1]['protocol']);
+            $this->assertSame('4796000', $old[1]['height']);
+            $this->assertSame('v0.24.0', $old[1]['protocol']);
             $this->assertTrue($old[1]['data_ready']);
             $new = ConsistentRead::run($reader, fn () => [
                 $reader->fetchOne($query, ['address' => $address]),
                 ResponseMetaUtil::snapshotMeta($reader, 'inventory'),
             ]);
             $this->assertSame('18446744073709551617', $new[0]);
-            $this->assertSame('3353000', $new[1]['height']);
-            $this->assertSame('v0.22.0', $new[1]['protocol']);
+            $this->assertSame('4796001', $new[1]['height']);
+            $this->assertSame('v0.24.0', $new[1]['protocol']);
             $this->assertTrue($new[1]['transaction_ready']);
 
             // Same data can remain present while its completeness marker is absent.

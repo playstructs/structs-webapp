@@ -7,7 +7,6 @@ import {EVENTS} from "../constants/Events";
 import {MenuPage} from "../framework/MenuPage";
 import {HUD_IDS} from "../constants/HUDConstants";
 import {MAP_CONTAINER_IDS} from "../constants/MapConstants";
-import {MENU_PAGE_ROUTER_MODES} from "../constants/MenuPageRouterModes";
 import {ClearMoveTargetsEvent} from "../events/ClearMoveTargetsEvent";
 import {ClearAttackTargetsEvent} from "../events/ClearAttackTargetsEvent";
 import {ClearDefendTargetsEvent} from "../events/ClearDefendTargetsEvent";
@@ -123,23 +122,7 @@ export class HUDViewModel extends AbstractViewModel {
       HUD_IDS.ACTION_BAR_RAID_ENEMY
     );
 
-    HUDViewModel.bottomLeftActionBar.profileClickHandler = function () {
-      const allowedControllers = [
-        'Fleet',
-        'Guild',
-        'Journal',
-        'Account',
-      ];
-      if (!allowedControllers.includes(MenuPage.router.currentController)) {
-        MenuPage.router.goto('Fleet', 'index');
-      } else {
-        if (MenuPage.router.mode !== MENU_PAGE_ROUTER_MODES.DEFAULT) {
-          MenuPage.router.enableDefaultMode();
-        }
-        MenuPage.router.goto(MenuPage.router.currentController, MenuPage.router.currentPage, MenuPage.router.currentOptions);
-      }
-      MenuPage.open();
-    };
+    HUDViewModel.bottomLeftActionBar.profileClickHandler = () => MenuPage.openAtStart();
 
     HUDViewModel.bottomRightActionBarAlphaBase.profileClickHandler = () => {
       MenuPage.router.enablePreviewMode();

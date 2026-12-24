@@ -44,7 +44,7 @@ func main() {
 	must(err)
 	var f fixture
 	must(json.Unmarshal(data, &f))
-	if f.Release != "96cea3a322c406b46ca1feb880dc4497ebd9353f" {
+	if f.Release != "0cc3a0b9ec0974dcfd668ab862f9ab562ec0575d" {
 		panic("wrong fixture release")
 	}
 	wire, err := base64.StdEncoding.DecodeString(f.SignedTx)
@@ -99,33 +99,34 @@ func main() {
 	fmt.Println("verified offline signature with release SDK; no broadcast")
 	if f.TimeoutHeight == "0" {
 		if body.TimeoutHeight != 0 {
-			panic("unexpected post-upgrade expiry")
+			panic("unexpected expiry")
 		}
-		fmt.Println("verified post-upgrade signed body has no legacy timeout")
+		fmt.Println("verified signed body has no timeout")
 		return
 	}
 	if f.TimeoutHeight != "" {
-		if f.TimeoutHeight != "3352999" || body.TimeoutHeight != 3352999 {
-			panic("wrong signed upgrade expiry")
+		if f.TimeoutHeight != fmt.Sprint(body.TimeoutHeight) {
+			panic("wrong signed expiry")
 		}
+		limit := int64(body.TimeoutHeight)
 		interfaces := codecTypes.NewInterfaceRegistry()
 		cryptoCodec.RegisterInterfaces(interfaces)
 		structsTypes.RegisterInterfaces(interfaces)
 		config := authTx.NewTxConfig(codec.NewProtoCodec(interfaces), authTx.DefaultSignModes)
 		decoded, err := config.TxDecoder()(wire)
 		must(err)
-		for _, height := range []int64{3352999, 3353000} {
+		for _, height := range []int64{limit, limit + 1} {
 			reached := false
 			_, err := ante.NewTxTimeoutHeightDecorator().AnteHandle(sdk.Context{}.WithBlockHeight(height), decoded, false,
 				func(ctx sdk.Context, _ sdk.Tx, _ bool) (sdk.Context, error) { reached = true; return ctx, nil })
-			if height == 3352999 && (err != nil || !reached) {
-				panic("H-1 was incorrectly expired")
+			if height == limit && (err != nil || !reached) {
+				panic("the last valid block was incorrectly expired")
 			}
-			if height == 3353000 && (!errors.Is(err, sdkerrors.ErrTxTimeoutHeight) || reached) {
-				panic("H was not expired")
+			if height > limit && (!errors.Is(err, sdkerrors.ErrTxTimeoutHeight) || reached) {
+				panic("the next block was not expired")
 			}
 		}
-		fmt.Println("verified actual queued signed body with SDK timeout decorator: H-1 passes, H expires; no handler/broadcast claim")
+		fmt.Println("verified actual queued signed body with SDK timeout decorator: its last block passes, the next expires; no handler/broadcast claim")
 	}
 }
 

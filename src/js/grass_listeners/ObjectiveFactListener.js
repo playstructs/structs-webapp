@@ -1,5 +1,6 @@
 import {AbstractGrassListener} from "../framework/AbstractGrassListener";
 import {PLAYER_TYPES} from "../constants/PlayerTypes";
+import {TASK_TYPES} from "../constants/TaskTypes";
 
 /** Ledger facts the Performance Review completes objectives from. */
 export const OBJECTIVE_FACTS = {
@@ -8,6 +9,21 @@ export const OBJECTIVE_FACTS = {
   SEIZED: 'seized',
   REACTOR_INFUSED: 'reactor-infused',
 };
+
+/** The ledger fact that a finished run of daily steps leaves, by TASK_TYPES. */
+export const RUN_FACTS = {
+  [TASK_TYPES.MINE]: OBJECTIVE_FACTS.MINED,
+  [TASK_TYPES.REFINE]: OBJECTIVE_FACTS.REFINED,
+};
+
+/**
+ * @param {string} category see ORE_TASK_TYPES
+ * @param {number} step counted from 1
+ * @return {string} the fact that the player has done this daily step
+ */
+export function stepFact(category, step) {
+  return `${category.toLowerCase()}-step-${step}`;
+}
 
 /**
  * Reactor infusions are staking delegations, so their ledger counterparty is the

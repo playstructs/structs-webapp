@@ -29,13 +29,13 @@ import {TEST_MNEMONIC} from './helpers';
 const address = n => toBech32('structs',new Uint8Array(20).fill(n));
 const baseIntent = () => ({kind:'generator_fund',version:1,ownerId:'1-1',structId:'5-1',amount:'3000000'});
 let signer, registry, offline;
-function fixture(height=3353000) {
+function fixture(height=4796000) {
   const control = {height,permissions:'32',actor:'1-1',signed:0,simulated:0,gas:4000000n,funds:'5000000',
     fundsReady:true,provisioned:true,owner:'1-1',online:true,destroyed:false,locationType:objectType.planet,
     locationId:'2-1',generation:techPowerGeneration.smallGenerator,rate:'2',planetStatus:planetStatus.active,
     queryError:null,lateHeight:null,requests:[],mutateIndexed:data=>data,mutateResponse:(method,data)=>data};
   const meta = () => {
-    const h=String(control.height),protocol=control.height<3353000?CHAIN.LEGACY_PROTOCOL:CHAIN.PROTOCOL;
+    const h=String(control.height),protocol=CHAIN.PROTOCOL;
     return {chain_id:CHAIN.ID,height:h,indexed_height:h,observed_tip:h,api_contract:CHAIN.API_CONTRACT,
       activation_height:CHAIN.UPGRADE_HEIGHT,cache_epoch:`${CHAIN.API_CONTRACT}:${protocol}`,protocol,observed_protocol:protocol,
       data_ready:true,transaction_ready:true,required_models:['inventory'],models:{inventory:{ready:true,height:h}},inventory_authority:'current-claims-v1'};
@@ -78,7 +78,7 @@ function fixture(height=3353000) {
       if(method==='Vault') return encode(method,Structs.QueryVaultResponse,{ownerId:'1-1',address:address(1),provisioned:control.provisioned});
     }
     if(service==='cosmos.bank.v1beta1.Query') {
-      assert.deepEqual(QuerySpendableBalanceByDenomRequest.decode(bytes),{address:address(control.height<3353000?2:1),denom:'ualpha'});
+      assert.deepEqual(QuerySpendableBalanceByDenomRequest.decode(bytes),{address:address(1),denom:'ualpha'});
       return encode(method,QuerySpendableBalanceByDenomResponse,{balance:{denom:'ualpha',amount:control.funds}});
     }
     if(service==='cosmos.tx.v1beta1.Service') {
@@ -111,7 +111,7 @@ function fixture(height=3353000) {
 }
 
 function indexedGenerator(f) {
-  return {struct_id:'5-1',source_address:address(f.control.height<3353000?2:1),snapshot_meta:f.meta(),
+  return {struct_id:'5-1',source_address:address(1),snapshot_meta:f.meta(),
     positions_ready:true,fuel_p:'13000000',power_p:'20000000',source_exists:true,source_fuel_p:'2000000',
     source_power_p:'6000000',source_ratio_p:'3',source_commission:'0',source_generator_disabled:false,source_recorded_owner_id:'1-1'};
 }
@@ -141,7 +141,7 @@ async function previewTests() {
       {source_fuel_p:'18446744073709551615'},{source_power_p:'20000001',source_ratio_p:'0'}]) {
     await assert.rejects(()=>read({...indexed,...patch}));
   }
-  const stale={...indexed,snapshot_meta:{...indexed.snapshot_meta,height:'3352999',indexed_height:'3352999'}};
+  const stale={...indexed,snapshot_meta:{...indexed.snapshot_meta,height:'4795999',indexed_height:'4795999'}};
   await assert.rejects(()=>read(stale));
   await assert.rejects(()=>read(indexed,'1-9'));
   f.control.funds=((1n<<255n)-1n).toString();
@@ -150,8 +150,6 @@ async function previewTests() {
   assert.ok(Number.isSafeInteger(Number(maximum.maxAlpha)),'The native bound fits the existing whole-unit input');
   const poisonedRate={...indexed,source_fuel_p:'18446744073709551615',fuel_p:'18446744073709551615',source_ratio_p:'0',source_power_p:'0',power_p:'0'};
   assert.equal((await read(poisonedRate)).data.maxAlpha,'0','A new nominal rate cannot overflow existing fuel');
-  f.control.height=3352999;
-  assert.equal((await read(indexedGenerator(f))).data.source,address(2));
 
   const api=new GuildAPI(),abort=new AbortController();let url,options,data=large;
   api.ajax.get=async(u,o)=>{url=u;options=o;return {success:true,errors:[],data,meta:large.snapshot_meta};};
@@ -165,18 +163,18 @@ async function previewTests() {
 }
 
 async function managerPreviewTests() {
-  for (const height of [3352999,3353000]) {
-    const f=fixture(height),state=f.manager.gameState,abort=new AbortController();
+  {
+    const height=4796000,f=fixture(height),state=f.manager.gameState,abort=new AbortController();
     state.currentBlockHeight=height;state.keyPlayers={[PLAYER_TYPES.PLAYER]:{id:'1-1'}};
     const alpha=new AlphaManager(state,f.manager);
     const fetch=async(id,source,options)=>{
-      assert.equal(id,'5-1');assert.equal(source,address(height<3353000?2:1));
+      assert.equal(id,'5-1');assert.equal(source,address(1));
       assert.equal(options.signal,abort.signal);assert.equal(options.timeoutMs,5000);
       return indexedGenerator(f);
     };
     state.guildAPI.getGeneratorSnapshot=fetch;
     const current=await alpha.getGeneratorState('5-1',abort.signal);
-    assert.equal(current.source,address(height<3353000?2:1));assert.equal(current.maxAlpha,'5');
+    assert.equal(current.source,address(1));assert.equal(current.maxAlpha,'5');
     assert.equal(f.control.signed,0);
     const reads=f.control.requests.length;
     state.guildAPI.getGeneratorSnapshot=async()=>null;
@@ -190,21 +188,15 @@ async function managerPreviewTests() {
     f.control.queryError='Struct';
     await assert.rejects(()=>alpha.getGeneratorState('5-1',abort.signal),/Native query unavailable/);
     f.control.queryError=null;
-    if(height<3353000) {
-      state.guildAPI.getGeneratorSnapshot=async(...args)=>{
-        const row=await fetch(...args);state.currentBlockHeight=3353000;return row;
-      };
-      await assert.rejects(()=>alpha.getGeneratorState('5-1',abort.signal));
-    }
     abort.abort();
     await assert.rejects(()=>alpha.getGeneratorState('5-1',abort.signal),{name:'AbortError'});
   }
 }
 
 async function receiptTests() {
-  for (const height of [3352999,3353000]) {
-    const f=fixture(height);f.tx.submission=await f.submission.prepare(f.tx);
-    const detail={playerId:'1-1',primaryAddress:address(2),vaultAddress:height<3353000?'':address(1),amount:'3000000'};
+  {
+    const height=4796000,f=fixture(height);f.tx.submission=await f.submission.prepare(f.tx);
+    const detail={playerId:'1-1',primaryAddress:address(2),vaultAddress:address(1),amount:'3000000'};
     const event=()=>({type:'structs.structs.EventAlphaInfuse',attributes:[{key:'eventAlphaInfuseDetail',value:JSON.stringify(detail)}]});
     let events=[event()],code=0;
     f.manager.chainQuery.cometClient={
@@ -214,7 +206,7 @@ async function receiptTests() {
         header:{height,chainId:CHAIN.ID,time:new Date('2026-10-30T00:00:00.123Z')}}),
     };
     f.tx.response=await f.submission.find(f.tx);f.tx.status=TX_STATUS.SUCCEEDED;
-    assert.deepEqual(generatorCommit(f.tx),{ownerId:'1-1',structId:'5-1',source:address(height<3353000?2:1),height:String(height)});
+    assert.deepEqual(generatorCommit(f.tx),{ownerId:'1-1',structId:'5-1',source:address(1),height:String(height)});
     const restored=SigningTransaction.fromJSON(JSON.parse(JSON.stringify(f.tx.toJSON())));
     assert.deepEqual(generatorCommit(restored),generatorCommit(f.tx),'The real RPC receipt survives journal serialization');
     for (const malformed of [[],[event(),event()],[{...event(),attributes:[]}],
@@ -242,20 +234,16 @@ async function main() {
   assert.equal(signed.generator.source,address(1));assert.equal(signed.generator.amount,'3000000');
   assert.deepEqual(submissionBytes(signed),f.control.simulationBytes,'Simulate the exact signed transaction before any broadcast');
   const raw=TxRaw.decode(submissionBytes(signed)),body=TxBody.decode(raw.bodyBytes),auth=AuthInfo.decode(raw.authInfoBytes);
-  assert.equal(body.messages.length,1);assert.equal(body.timeoutHeight,3353060n);
+  assert.equal(body.messages.length,1);assert.equal(body.timeoutHeight,4796060n);
   assert.deepEqual(auth.fee.amount,[{denom:'ualpha',amount:'0'}]);assert.equal(auth.fee.gasLimit,BigInt(STRUCTS_FREE_GAS));
   const expected={creator:signer.address,structId:'5-1',infuseAmount:'3000000ualpha'};
   assert.deepEqual(registry.decode(body.messages[0]),expected,'The release schema has no source/owner selector');
   const restored=SigningTransaction.fromJSON(JSON.parse(JSON.stringify(f.tx.toJSON())));
   assert.deepEqual(restored.intent,baseIntent());assert.deepEqual(restored.toCosmosMsgs(registry),f.tx.toCosmosMsgs(registry));
   if (process.env.STRUCTS_GENERATOR_FIXTURE) fs.writeFileSync(process.env.STRUCTS_GENERATOR_FIXTURE,JSON.stringify({
-    release:'96cea3a322c406b46ca1feb880dc4497ebd9353f',signed_tx:signed.bytes,account_number:signed.accountNumber,
+    release:'0cc3a0b9ec0974dcfd668ab862f9ab562ec0575d',signed_tx:signed.bytes,account_number:signed.accountNumber,
     messages:[{type_url:body.messages[0].typeUrl,expected}]
   },null,2)+'\n');
-  const old=fixture(3352999),legacy=await old.submission.prepare(old.tx);
-  assert.equal(legacy.protocol,CHAIN.LEGACY_PROTOCOL);assert.equal(legacy.generator.source,address(2));
-  assert.equal(TxBody.decode(TxRaw.decode(submissionBytes(legacy)).bodyBytes).timeoutHeight,3352999n);
-  assert.equal(old.control.requests.some(([,method])=>method==='Vault'),false);
   for (const owner of ['1-1','1-9']) {
     const fleet=fixture();Object.assign(fleet.control,{owner,locationType:objectType.fleet,locationId:'9-1'});
     assert.equal((await fleet.submission.prepare(fleet.tx)).generator.planetId,'2-1');
@@ -278,7 +266,7 @@ async function main() {
     await assert.rejects(()=>bad.submission.prepare(bad.tx));assert.equal(bad.control.signed,0);
   }
   for (const change of [data=>({...data,id:'1-9'}),data=>({...data,vault_address:address(9)}),
-      data=>({...data,funds_meta:{...data.funds_meta,height:'3353001'}})]) {
+      data=>({...data,funds_meta:{...data.funds_meta,height:'4796001'}})]) {
     const bad=fixture();bad.control.mutateIndexed=change;await assert.rejects(()=>bad.submission.prepare(bad.tx));assert.equal(bad.control.signed,0);
   }
   const unready=fixture();unready.control.fundsReady=false;
@@ -291,7 +279,7 @@ async function main() {
     await assert.rejects(()=>missing.submission.prepare(missing.tx),/Native query unavailable/);
     assert.equal(missing.control.signed,queryError==='Simulate'?1:0,'Query failures cannot become guessed zero balances or positions');
   }
-  const crossing=fixture(3352999);crossing.control.lateHeight=3353000;
+  const crossing=fixture();crossing.control.lateHeight=4796060;
   await assert.rejects(()=>crossing.submission.prepare(crossing.tx),SigningDeferredError);
   crossing.control.lateHeight=null;
   assert.equal((await crossing.submission.prepare(crossing.tx)).generator.source,address(1));
@@ -304,7 +292,7 @@ async function main() {
   globalThis.window=new EventTarget();Object.defineProperty(globalThis.navigator,'locks',{configurable:true,value:{request:async(n,o,run)=>run({})}});
   const durable=fixture();let sends=0;
   const submit={prepare:tx=>durable.submission.prepare(tx),assertSendable:()=>{},send:async tx=>{sends++;return {stage:'check_tx',code:0,transactionHash:tx.submission.hash};},find:async()=>null};
-  const state={...durable.manager.gameState,currentBlockHeight:3353000};
+  const state={...durable.manager.gameState,currentBlockHeight:4796000};
   const queue=new SigningQueueManager(state,{registry,wsUrl:'generator-fixture',submission:submit});
   const id=queue.enqueueGenerator(baseIntent());await queue.transactOnBlock();assert.equal(sends,1);
   const hash=queue.unresolved.get(id).submission.hash;
@@ -312,6 +300,6 @@ async function main() {
   assert.deepEqual(reload.unresolved.get(id).intent,baseIntent());assert.equal(reload.unresolved.get(id).submission.hash,hash);
   await reload.reconcilePending();assert.equal(sends,1,'An unknown burn is never replaced or resent');
   assert.throws(()=>reload.enqueueGenerator(baseIntent()),/existing submission/);
-  console.log('Generator suite passed: exact generated queries/offline signing, vault/legacy sources, own-key authority, full amount, zero-fee gas cap, signed simulation, H expiry, unknown/reload recovery, same-height applied power and source-only preview. No chain broadcast.');
+  console.log('Generator suite passed: exact generated queries/offline signing, vault source, own-key authority, full amount, zero-fee gas cap, signed simulation, expiry while signing, unknown/reload recovery, same-height applied power and source-only preview. No chain broadcast.');
 }
 main().then(()=>{process.exitCode=0;},error=>{console.error(error);process.exitCode=1;});

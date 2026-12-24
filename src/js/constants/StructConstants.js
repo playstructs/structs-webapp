@@ -141,7 +141,9 @@ export const
     STORED: 8,
     HIDDEN: 16,
     DESTROYED: 32,
-    LOCKED: 64
+    LOCKED: 64,
+    SHIPPED_IN: 128,
+    SHIPPED_OUT: 256
   },
   STRUCT_ACTIONS = {
     ACTIVATE: 'ACTIVATE',

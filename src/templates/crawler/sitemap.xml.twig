@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+{# Always https, for the reason given in _page_meta.html.twig. #}
+{% set origin = 'https://' ~ app.request.httpHost %}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>{{ origin ~ path('app_game') }}</loc></url>
+{% if constant('App\\Constant\\FeatureFlags::SECTOR_BLITZ') %}
+  <url><loc>{{ origin ~ path('app_sector_blitz') }}</loc></url>
+{% endif %}
+</urlset>

@@ -2,6 +2,7 @@
 
 namespace App\Manager;
 
+use App\Constant\ApiParameters;
 use App\Dto\ApiResponseContentDto;
 use App\Entity\Player;
 use App\Util\ObjectiveStateMerger;
@@ -16,7 +17,8 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * The logged-in player's Performance Review state, and the first-occurrence
  * history the client uses to complete objectives it did not see happen live.
- * The player is always the session's, never one named in a request.
+ * The player is always the session's. A request that names a different one is refused:
+ * the page and the session have come apart, and mixing two reviews cannot be undone.
  */
 class ObjectiveStateManager
 {
@@ -28,8 +30,12 @@ class ObjectiveStateManager
     /**
      * @throws Exception
      */
-    public function getState(Security $security): Response
+    public function getState(Request $request, Security $security): Response
     {
+        if ($refusal = $this->refuseOtherPlayer($request, $security)) {
+            return $refusal;
+        }
+
         $row = $this->entityManager->getConnection()->fetchAssociative(
             'SELECT state, revision FROM player_objective_state WHERE player_id = :player_id',
             ['player_id' => $this->playerId($security)]
@@ -51,6 +57,10 @@ class ObjectiveStateManager
      */
     public function putState(Request $request, Security $security): Response
     {
+        if ($refusal = $this->refuseOtherPlayer($request, $security)) {
+            return $refusal;
+        }
+
         $content = json_decode($request->getContent(), true);
         $posted = is_array($content) ? ($content['state'] ?? null) : null;
 
@@ -123,8 +133,12 @@ class ObjectiveStateManager
      *
      * @throws Exception
      */
-    public function getFacts(Security $security): Response
+    public function getFacts(Request $request, Security $security): Response
     {
+        if ($refusal = $this->refuseOtherPlayer($request, $security)) {
+            return $refusal;
+        }
+
         $db = $this->entityManager->getConnection();
         $playerId = $this->playerId($security);
 
@@ -176,6 +190,16 @@ class ObjectiveStateManager
         ];
 
         return new JsonResponse($responseContent, Response::HTTP_OK);
+    }
+
+    /** Pages loaded before the URLs named the player send no player_id and are still answered. */
+    private function refuseOtherPlayer(Request $request, Security $security): ?JsonResponse
+    {
+        $named = $request->query->get(ApiParameters::PLAYER_ID);
+
+        return $named === null || $named === $this->playerId($security)
+            ? null
+            : $this->errorResponse(['player_mismatch' => 'Signed in as another player'], Response::HTTP_CONFLICT);
     }
 
     private function decodeStored(mixed $stored, int $nowMs): array

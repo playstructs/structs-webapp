@@ -462,12 +462,17 @@ export class GenericMapLayerComponent extends AbstractViewModelComponent {
    * @param {string} ambit
    * @param {number} slot
    * @param {string} playerId
+   * @param {string|null} structId when given, a tile that already shows another struct is left alone
    */
-  clearTile(tileType, ambit, slot, playerId) {
+  clearTile(tileType, ambit, slot, playerId, structId = null) {
     const selector = this.buildTileSelector(tileType, ambit, slot, playerId);
     const container = document.getElementById(this.containerId);
     const tileElement = container.querySelector(selector);
     if (tileElement) {
+      const shownStructId = tileElement.getAttribute('data-struct-id');
+      if (structId && shownStructId && shownStructId !== structId) {
+        return;
+      }
       tileElement.innerHTML = '';
       tileElement.setAttribute('data-struct-id', '');
     }

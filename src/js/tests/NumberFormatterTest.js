@@ -51,6 +51,24 @@ export class NumberFormatterTest extends DTestSuite {
     ];
   });
 
+  formatAlphaHTMLTest = new DTest('formatAlphaHTMLTest', function(params) {
+    const numberFormatter = new NumberFormatter();
+    this.assertEquals(numberFormatter.formatAlphaHTML(params.ualpha), params.expected);
+    this.assertEquals(numberFormatter.formatAlphaExactHTML(params.ualpha), params.exact ?? params.expected);
+  }, function() {
+    const unit = u => `<small class="sui-unit">${u}</small>`;
+    return [
+      {ualpha: 0n, expected: `0${unit('g')}`},
+      {ualpha: 1n, expected: `0.000001${unit('g')}`},
+      {ualpha: 1500000n, expected: `1.5${unit('g')}`},
+      {ualpha: 3500001n, expected: `3.500001${unit('g')}`},
+      {ualpha: 999999999n, expected: `999.999999${unit('g')}`},
+      {ualpha: 1000000000n, expected: `1.00${unit('kg')}`, exact: `1,000${unit('g')}`},
+      {ualpha: 1234500000n, expected: `1.23${unit('kg')}`, exact: `1,234.5${unit('g')}`},
+      {ualpha: 9007199254740993000001n, expected: `9.00${unit('Pg')}`, exact: `9,007,199,254,740,993.000001${unit('g')}`},
+    ];
+  });
+
   formatGroupedTest = new DTest('formatGroupedTest', function(params) {
     const numberFormatter = new NumberFormatter();
     this.assertEquals(numberFormatter.formatGrouped(params.number), params.expected);

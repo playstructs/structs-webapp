@@ -78,19 +78,25 @@ class PlanetManager
         );
     }
 
+    /**
+     * @param int $blockStartRaid the block the raid opened at, 0 while there is none
+     * @param int $firstLegalHeight the first block the chain can accept a raid proof at
+     * @param int $currentBlock
+     * @return int percentage of the wait still to go
+     */
     public function calcPlanetaryShieldHealth(
-        int $planetaryShield,
         int $blockStartRaid,
+        int $firstLegalHeight,
         int $currentBlock
     ): int {
-        $scale = 8;
-        $planetaryShield = strval(max($planetaryShield, 1));
-        $blockStartRaid = strval($blockStartRaid);
-        $currentBlock = strval($currentBlock);
-        // min((1 - ($currentBlock - $blockStartRaid) / $planetaryShield) * 100, 0)
-        $health = bcmul(bcsub('1', bcdiv(bcsub($currentBlock, $blockStartRaid, $scale), $planetaryShield, $scale),
-            $scale), 100, $scale);
-        return ceil(max($health, 0));
+        if ($blockStartRaid === 0) {
+            return 100;
+        }
+
+        $wait = max($firstLegalHeight - $blockStartRaid, 1);
+        $remaining = min(max($firstLegalHeight - $currentBlock, 0), $wait);
+
+        return (int) ceil($remaining * 100 / $wait);
     }
 
     /**
@@ -102,18 +108,22 @@ class PlanetManager
     {
         $query = '
             SELECT
-              p.id AS planet_id,
-              COALESCE(pa_ps.val, 100) AS planetary_shield,
-              COALESCE(pa_bsr.val, cb.height) AS block_start_raid,
+              COALESCE(pa_bsr.val, 0) AS block_start_raid,
+              COALESCE(t.first_legal_height, 0) AS first_legal_height,
               cb.height AS current_block
             FROM planet p
             LEFT JOIN planet_attribute pa_ps
               ON pa_ps.object_id = p.id
               AND pa_ps.attribute_type = \'planetaryShield\'
             LEFT JOIN planet_attribute pa_bsr
-              ON pa_ps.object_id= pa_bsr.object_id
+              ON pa_bsr.object_id = p.id
               AND pa_bsr.attribute_type = \'blockStartRaid\'
             CROSS JOIN current_block cb
+            LEFT JOIN LATERAL structs.timed_target(
+              NULLIF(pa_bsr.val, 0)::bigint,
+              cb.height::bigint,
+              structs.raid_range(COALESCE(pa_ps.val, 0))
+            ) t ON true
             WHERE 
               p.id = :planet_id
         ';
@@ -138,8 +148,8 @@ class PlanetManager
 
         $responseContent['data'] = [
             'health' => $this->calcPlanetaryShieldHealth(
-                $responseContent['data']['planetary_shield'],
                 $responseContent['data']['block_start_raid'],
+                $responseContent['data']['first_legal_height'],
                 $responseContent['data']['current_block']
             )
         ];

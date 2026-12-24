@@ -3,9 +3,9 @@ import {GuildAPI} from '../../src/js/api/GuildAPI';
 
 async function main() {
   const api = new GuildAPI();
-  const meta = {chain_id:'structstestnet-111',height:'3353000',data_ready:true,
-    transfer_source:{ready:true,reason:null,required_height:'3353000'}};
-  const row = {id:'9007199254740994',amount_p:'9007199254740993',block_height:'3353000',
+  const meta = {chain_id:'structstestnet-111',height:'4796000',data_ready:true,
+    transfer_source:{ready:true,reason:null,required_height:'4796000'}};
+  const row = {id:'9007199254740994',amount_p:'9007199254740993',block_height:'4796000',
     chain_id:'structstestnet-111',tx_index:7,msg_index:-1,event_index:8,time:'2026-10-29 22:38:04.286225+00'};
   const query = {chain_id:row.chain_id,block_height:row.block_height,tx_index:'7',
     block_time:'2026-10-29T22:38:04.286225999Z',address:'source',counterparty:'recipient',denom:'ualpha',amount_p:row.amount_p};
@@ -19,7 +19,7 @@ async function main() {
   assert.equal(url.pathname,'/api/ledger/player/1-1/transfer-source');
   assert.deepEqual(Object.fromEntries(url.searchParams),query);
   assert.equal((await api.getTransaction(row.id)).snapshot_meta,meta);
-  data=null;meta.transfer_source={ready:false,reason:'ambiguous',required_height:'3353000'};
+  data=null;meta.transfer_source={ready:false,reason:'ambiguous',required_height:'4796000'};
   const missing=await api.getTransferSource('1-1',query);
   assert.equal(missing.data,null);assert.equal(missing.meta.transfer_source.reason,'ambiguous');
   data=[];

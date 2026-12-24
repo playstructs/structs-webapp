@@ -1,4 +1,5 @@
 import {PLAYER_TYPES} from "../constants/PlayerTypes";
+import {RUN_FACTS, stepFact} from "../grass_listeners/ObjectiveFactListener";
 
 /**
  * Condition checks for objective prerequisites and completions (plan 3.3).
@@ -24,6 +25,7 @@ export const STRUCT_PREDICATES = {
 /** Values an objective captures when acquired (definition.context = {key: source}). */
 export const CONTEXT_SOURCES = {
   commandShipAmbit: gameState => commandShip(gameState)?.operating_ambit ?? null,
+  commandShipId: gameState => commandShip(gameState)?.id ?? null,
   currentPlanetId: gameState => loadedPlanetId(gameState),
 };
 
@@ -71,11 +73,28 @@ function historyHas(history, matches, gameState) {
   return Object.keys(history?.struct_types ?? {}).some(name => matches(gameState.structTypes?.getStructType(name) ?? {type: name}));
 }
 
+/** @return {boolean} whether the player has ever done this daily step, or a whole run of them */
+function hasDoneStep(state, category, step) {
+  return !!state.s?.[`fact.${stepFact(category, step)}`] || !!state.s?.[`fact.${RUN_FACTS[category]}`];
+}
+
+function hasProduction(gameState, category, matches) {
+  return (gameState.production ?? []).some(production => production.category === category && matches(production));
+}
+
 const CHECKS = {
   'objective-completed': (requirement, {state}) => !!state.o?.[requirement.id]?.c,
   'objective-acquired': (requirement, {state}) => !!state.o?.[requirement.id]?.a,
   'trigger-seen': (requirement, {state}) => !!state.s?.[`trigger.${requirement.trigger}`],
   'history': (requirement, {state}) => !!state.s?.[`fact.${requirement.fact}`],
+
+  'step-done': ({category, step}, {state}) => hasDoneStep(state, category, step),
+  /** The step before is done and its cooldown is over. */
+  'step-ready': ({category, step}, {state, gameState}) => hasDoneStep(state, category, step)
+    || hasProduction(gameState, category, production => !production.solved_today && production.getCurrentStep() >= step),
+  'run-underway': ({category}, {gameState}) => (
+    hasProduction(gameState, category, production => production.getStepsDone() > 0)
+  ),
 
   'have-structs': (requirement, {gameState, history}) => {
     const matches = structType => structType?.type === requirement.structType;
@@ -92,10 +111,19 @@ const CHECKS = {
     const id = keyPlayer(gameState).fleet?.command_struct;
     return !!id && builtStructs(gameState).some(struct => struct.protected_struct_id === id);
   },
-  'cmd-ship-moved': (requirement, {gameState, entry}) => {
-    const ambit = commandShip(gameState)?.operating_ambit;
-    const from = entry?.x?.cmdAmbit;
-    return !!ambit && !!from && ambit !== from;
+  /**
+   * The ship was seen moving, or is not where it was when the objective was given.
+   * Only the same ship can be compared: a replacement deployed to another
+   * battleground has not moved there.
+   */
+  'cmd-ship-moved': (requirement, {state, gameState, entry, objectiveId}) => {
+    if (state.s?.[`signal.${objectiveId}`]) {
+      return true;
+    }
+    const ship = commandShip(gameState);
+    const {cmdAmbit: from, cmdShipId} = entry?.x ?? {};
+    return !!ship?.operating_ambit && !!from && ship.operating_ambit !== from
+      && (cmdShipId === undefined || cmdShipId === ship.id);
   },
   'command-ship-alive': (requirement, {gameState}) => keyPlayer(gameState).isCommandStructAlive?.() === true,
   'planet-depleted': (requirement, {gameState}) => {

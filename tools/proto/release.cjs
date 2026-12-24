@@ -5,9 +5,9 @@ const path = require('node:path');
 const os = require('node:os');
 const {execFileSync, spawnSync} = require('node:child_process');
 
-const RELEASE = '96cea3a322c406b46ca1feb880dc4497ebd9353f';
+const RELEASE = '0cc3a0b9ec0974dcfd668ab862f9ab562ec0575d';
 
-// Client tests copied into the release's app package, and the exact tests each
+// Client tests and fixtures copied into the release's app package, and the exact tests each
 // verifier must see pass (release tests included).
 const SUITES = {
   reactor: {
@@ -26,6 +26,13 @@ const SUITES = {
     description: 'native signed simulation',
     files: {'gameplay-release_test.go': 'app/client_gameplay_test.go'},
     tests: ['TestClientGameplaySimulation', 'TestClientExpirySequenceEvidence', 'TestClientSequenceConflict'],
+  },
+  market: {
+    description: "the client's own messages, one block each",
+    files: {'market-release_test.go': 'app/client_market_test.go', 'market-messages.json': 'app/client_market_messages.json',
+      'management-release_test.go': 'app/client_management_test.go', 'management-messages.json': 'app/client_management_messages.json',
+      'reactor-release_test.go': 'app/client_reactor_batch_test.go'}, // for its genesis
+    tests: ['TestClientMarketMessages', 'TestClientManagementMessages'],
   },
 };
 

@@ -31,6 +31,8 @@ export class Pagination {
    * @param {number} page
    */
   goto(page) {
+    // Straight away, as the page showing stays up until the next one has loaded.
+    MenuPage.scrollPageTemplateToTop();
     MenuPage.router.goto(this.targetController, this.targetAction, {...this.options, [this.pageParam]: page});
   }
 

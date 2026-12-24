@@ -1,3 +1,4 @@
+import {SETTING} from "../constants/SettingConstants";
 import {Struct} from "../models/Struct";
 import {StructType} from "../models/StructType";
 import {MAP_TILE_TYPES} from "../constants/MapConstants";
@@ -7,13 +8,17 @@ import {UpdateTileStructIdEvent} from "../events/UpdateTileStructIdEvent";
 import {HUDViewModel} from "../view_models/HUDViewModel";
 import {RefreshActionBarEvent} from "../events/RefreshActionBarEvent";
 import {PLAYER_TYPES} from "../constants/PlayerTypes";
-import {STRUCT_ACTIONS} from "../constants/StructConstants";
+import {STRUCT_ACTIONS, STRUCT_STATUS_FLAGS} from "../constants/StructConstants";
 import {RefreshActionBarIfSelectedEvent} from "../events/RefreshActionBarIfSelectedEvent";
 import {RenderStructEvent} from "../events/RenderStructEvent";
 import {RenderStructHUDEvent} from "../events/RenderStructHUDEvent";
 import {ShowStructStillEvent} from "../events/ShowStructStillEvent";
+import {TrackDestroyedStructEvent} from "../events/TrackDestroyedStructEvent";
 import {Fleet} from "../models/Fleet";
 import {AnimationEventFactory} from "../factories/AnimationEventFactory";
+import {ClearAttackTargetsEvent} from "../events/ClearAttackTargetsEvent";
+import {ClearDefendTargetsEvent} from "../events/ClearDefendTargetsEvent";
+import {ClearMoveTargetsEvent} from "../events/ClearMoveTargetsEvent";
 
 export class StructManager {
 
@@ -31,6 +36,100 @@ export class StructManager {
     this.guildAPI = guildAPI;
     this.signingClientManager = signingClientManager;
     this.animationEventFactory = new AnimationEventFactory();
+
+    // Answers can arrive out of order. Reads are numbered as they are sent, and
+    // the newest one used for a struct outlives it, so that an older answer
+    // can't bring back a struct that has since gone. What the chain reports about
+    // a struct between reads counts as one too.
+    this.lastRead = 0;
+    /** @type {Map<string, number>} */
+    this.newestReads = new Map();
+  }
+
+  /**
+   * @param {string} structId
+   * @param {number} read
+   * @param {Struct|null} answer
+   * @return {boolean} whether the answer is older than what is already known
+   */
+  isOutdatedRead(structId, read, answer) {
+    return read < (this.newestReads.get(structId) ?? 0)
+      // Nothing comes back from being destroyed.
+      || (!!answer && !answer.isDestroyed() && !!this.getStructById(structId)?.isDestroyed());
+  }
+
+  /**
+   * Reads all of a player's structs, for setStructs() to put in place.
+   *
+   * @param {string} playerId
+   * @return {Promise<{playerId: string, read: number, structs: Struct[]}>}
+   */
+  async readStructs(playerId) {
+    const read = ++this.lastRead;
+    return {playerId, read, structs: await this.guildAPI.getStructsByPlayerId(playerId)};
+  }
+
+  /**
+   * Replaces a key player's structs with the ones read, keeping whatever was
+   * learned about any of them since the read was sent. That can be long after it
+   * was answered, as it usually waits for other reads too.
+   *
+   * @param {string} playerType
+   * @param {{playerId: string, read: number, structs: Struct[]}} answer from readStructs()
+   * @param {function(Struct): boolean} isWanted
+   */
+  setStructs(playerType, {playerId, read, structs}, isWanted = () => true) {
+    const keyPlayer = this.gameState.keyPlayers[playerType];
+    const current = new Map();
+
+    for (const struct of Object.values(keyPlayer.structs)) {
+      if (struct.owner === playerId && read < (this.newestReads.get(struct.id) ?? 0)) {
+        current.set(struct.id, struct);
+      }
+    }
+    for (const struct of structs) {
+      if (!this.isOutdatedRead(struct.id, read, struct)) {
+        this.newestReads.set(struct.id, read);
+        current.set(struct.id, struct);
+      } else if (this.getStructById(struct.id)) {
+        current.set(struct.id, this.getStructById(struct.id));
+      }
+    }
+
+    keyPlayer.setStructs([...current.values()].filter(isWanted));
+  }
+
+  /**
+   * Records a destruction as soon as the chain reports it. The struct is out of
+   * action at once, and its slot is freed on time whatever becomes of the reads
+   * around it.
+   *
+   * @param {string} structId
+   * @param {number} block when it was destroyed
+   * @return {Struct|null} the struct, if it is known
+   */
+  markDestroyed(structId, block) {
+    this.newestReads.set(structId, ++this.lastRead);
+    const struct = this.getStructById(structId);
+    if (struct) {
+      struct.addStatusFlag(STRUCT_STATUS_FLAGS.DESTROYED);
+      struct.destroyed_block = block;
+      const playerType = Object.values(PLAYER_TYPES).find(type => this.gameState.keyPlayers[type].structs[structId]);
+      if (playerType) {
+        window.dispatchEvent(new TrackDestroyedStructEvent(playerType, structId));
+      }
+    }
+    return struct;
+  }
+
+  /**
+   * Drops a struct that is gone, for good: no read already sent can return it.
+   *
+   * @param {string} structId
+   */
+  forgetStruct(structId) {
+    this.newestReads.set(structId, ++this.lastRead);
+    this.gameState.removeStruct(structId);
   }
 
   /**
@@ -79,12 +178,33 @@ export class StructManager {
       return false;
     }
 
-    const structType = this.gameState.structTypes.getStructTypeById(struct.type);
-    if (!structType || (!structType.hasPlanetaryMining() && !structType.hasPlanetaryRefinery())) {
-      return false;
-    }
+    return this.isOreRig(struct) && this.isPlanetRaided(struct.location_id);
+  }
 
-    return this.isPlanetRaided(struct.location_id);
+  /**
+   * @param {Struct} struct
+   * @return {boolean} whether it extracts or refines ore
+   */
+  isOreRig(struct) {
+    const structType = this.gameState.structTypes.getStructTypeById(struct.type);
+    return !!structType && (structType.hasPlanetaryMining() || structType.hasPlanetaryRefinery());
+  }
+
+  /**
+   * Extractors and refineries go offline at the Daily Reset without an event,
+   * so the other players' on the maps are read again. ProductionManager sees to
+   * the player's own.
+   */
+  refreshOthersOreRigs() {
+    for (const [playerType, keyPlayer] of Object.entries(this.gameState.keyPlayers)) {
+      if (playerType === PLAYER_TYPES.PLAYER || !keyPlayer.planetMapType) continue;
+      for (const struct of Object.values(keyPlayer.structs ?? {})) {
+        if (struct.isOnline() && this.isOreRig(struct)) {
+          this.refreshStruct(struct.id, keyPlayer.planetMapType, false, false)
+            .catch(error => console.debug('[StructManager] struct unavailable after the Daily Reset:', error));
+        }
+      }
+    }
   }
 
   /**
@@ -106,7 +226,24 @@ export class StructManager {
   }
 
   /**
-   * Get a struct by its owner, and it's position on planet or in fleet
+   * Whether the chain has already removed a destroyed struct and freed its slot,
+   * which it does at the start of the block STRUCT_SWEEP_DELAY blocks later. A
+   * replacement can be built in that same block.
+   *
+   * @param {Struct} struct
+   * @return {boolean}
+   */
+  isSwept(struct) {
+    // The block is not known until the struct is read again after the event.
+    return struct.isDestroyed()
+      && struct.destroyed_block !== null
+      && struct.destroyed_block + this.gameState.settings.get(SETTING.STRUCT_SWEEP_DELAY) <= this.gameState.currentBlockHeight;
+  }
+
+  /**
+   * Get a struct by its owner, and it's position on planet or in fleet. A wreck
+   * is only returned while nothing has replaced it.
+   *
    * @param {string} playerId - The id of the struct owner
    * @param {string} locationType - "fleet" or "planet"
    * @param {string} locationId - Fleet ID or Planet ID
@@ -131,15 +268,9 @@ export class StructManager {
     /**
      * @type {Struct[]}
      */
-    const allStructs = [
-      ...Object.values(this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].structs),
-      ...Object.values(this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].structs),
-      ...Object.values(this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].structs),
-      ...Object.values(this.gameState.previewDefenderStructs),
-      ...Object.values(this.gameState.previewAttackerStructs)
-    ];
+    const allStructs = this.getStructSources().flatMap(structs => Object.values(structs));
 
-    return allStructs.find(struct =>
+    const structsAtPosition = allStructs.filter(struct =>
       struct.owner === playerId
       && struct.location_type === locationType
       && struct.location_id === locationId
@@ -147,7 +278,9 @@ export class StructManager {
       && `${struct.slot}` === `${slot}`
       && this.isCommandStruct(struct) === isCommandSlot
       && this.isStructOnPlanet(struct, mapPlanetId, fleet)
-    ) || null;
+    );
+
+    return structsAtPosition.find(struct => !struct.isDestroyed()) ?? structsAtPosition[0] ?? null;
   }
 
   /**
@@ -187,7 +320,8 @@ export class StructManager {
   getDeploymentBlockerBuildLimitReached(structType) {
     if (structType.build_limit > 0) {
       const structTypeCount = Object.values(this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].structs).filter(struct =>
-        struct.type === structType.id
+        // The chain takes a wreck off the count at once, though it keeps its slot.
+        struct.type === structType.id && !struct.isDestroyed()
       ).length;
 
       if (structTypeCount >= structType.build_limit) {
@@ -217,6 +351,14 @@ export class StructManager {
     let totalCapacity = this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].player.capacity + this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].player.connection_capacity;
 
     return totalCapacity - totalLoad;
+  }
+
+  /**
+   * @param {StructType} structType
+   * @return {boolean} whether a built struct of this type could be turned on
+   */
+  hasEnergyToActivate(structType) {
+    return this.getEnergySupply() >= structType.passive_draw;
   }
 
   /**
@@ -273,6 +415,19 @@ export class StructManager {
   }
 
   /**
+   * Where structs are looked up, in order of preference.
+   *
+   * @return {Object<string, Struct>[]} structs by id
+   */
+  getStructSources() {
+    return [
+      this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].structs,
+      this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].structs,
+      this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].structs
+    ];
+  }
+
+  /**
    * Gets a struct by ID from all available struct objects. O(1) lookup.
    *
    * @param {string} structId
@@ -283,12 +438,7 @@ export class StructManager {
       return null;
     }
 
-    return this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].structs[structId]
-      || this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].structs[structId]
-      || this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].structs[structId]
-      || this.gameState.previewDefenderStructs[structId]
-      || this.gameState.previewAttackerStructs[structId]
-      || null;
+    return this.getStructSources().find(structs => structs[structId])?.[structId] ?? null;
   }
 
   /**
@@ -325,60 +475,98 @@ export class StructManager {
   }
 
   /**
-   * Finalizes a build cancel once the chain confirms it.
+   * Forgets a struct the chain no longer has, and empties its tile.
    *
-   * @param {string} structId
+   * @param {Struct} struct
    * @param {string|null} mapId
    */
-  finalizeBuildCancel(structId, mapId) {
-    const struct = this.getStructById(structId);
+  removeStructFromMap(struct, mapId) {
+    const tileType = this.getTileTypeFromStruct(struct);
+
+    // Kill the build task worker
+    window.dispatchEvent(new TaskCmdKillEvent(struct.id));
+
+    this.forgetStruct(struct.id);
+
+    if (tileType) {
+      this.gameState.removePendingBuild(tileType, struct.operating_ambit.toUpperCase(), struct.slot, struct.owner);
+    }
+
+    this.clearStructTile(struct, mapId);
+  }
+
+  /**
+   * Empties the tile of a struct that is gone, unless another already has it.
+   *
+   * @param {Struct} struct
+   * @param {string|null} mapId
+   */
+  clearStructTile(struct, mapId) {
+    const tileType = this.getTileTypeFromStruct(struct);
+    const ambit = struct.operating_ambit.toUpperCase();
+    const slot = struct.slot;
+    const playerId = struct.owner;
+
+    // Clear the struct layer tile
+    window.dispatchEvent(new ClearStructTileEvent(
+      mapId,
+      tileType,
+      ambit,
+      slot,
+      playerId,
+      struct.id
+    ));
+
+    // Clear the tile selection's data-struct-id
+    window.dispatchEvent(new UpdateTileStructIdEvent(
+      mapId,
+      tileType,
+      ambit,
+      slot,
+      playerId,
+      '',  // Empty string to clear the struct ID
+      struct.id
+    ));
+
+    if (
+      HUDViewModel.currentSelectedTile
+      && HUDViewModel.currentSelectedTile.structId === struct.id
+    ) {
+      HUDViewModel.currentSelectedTile.structId = null;
+    }
+  }
+
+  /**
+   * Finalizes a build cancel once the chain confirms it. The work ends there and
+   * then, but the chain holds the slot for as long as it does for a wreck, so
+   * DestroyedStructManager empties the tile once another build can go there.
+   *
+   * @param {string} structId
+   * @param {string} mapType
+   * @param {number} block when it was cancelled
+   */
+  finalizeBuildCancel(structId, mapType, block) {
+    const struct = this.markDestroyed(structId, block);
     let isOwnStruct = true;
 
+    window.dispatchEvent(new TaskCmdKillEvent(structId, block));
+
     if (struct) {
-      const tileType = this.getTileTypeFromStruct(struct);
-      const ambit = struct.operating_ambit.toUpperCase();
-      const slot = struct.slot;
-      const playerId = struct.owner;
-      isOwnStruct = playerId === this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id;
-
-      // Kill the build task worker
-      window.dispatchEvent(new TaskCmdKillEvent(structId));
-
-      this.gameState.removeStruct(structId);
-
-      if (tileType) {
-        this.gameState.removePendingBuild(tileType, ambit, slot, playerId);
-      }
-
-      // Clear the struct layer tile
-      window.dispatchEvent(new ClearStructTileEvent(
-        mapId,
-        tileType,
-        ambit,
-        slot,
-        playerId
-      ));
-
-      // Clear the tile selection's data-struct-id
-      window.dispatchEvent(new UpdateTileStructIdEvent(
-        mapId,
-        tileType,
-        ambit,
-        slot,
-        playerId,
-        ''  // Empty string to clear the struct ID
-      ));
-
-      if (
-        HUDViewModel.currentSelectedTile
-        && HUDViewModel.currentSelectedTile.structId === structId
-      ) {
-        HUDViewModel.currentSelectedTile.structId = null;
-      }
+      isOwnStruct = struct.owner === this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id;
+      this.gameState.removePendingBuild(
+        this.getTileTypeFromStruct(struct),
+        struct.operating_ambit.toUpperCase(),
+        struct.slot,
+        struct.owner
+      );
+      window.dispatchEvent(new RenderStructHUDEvent(this.gameState[mapType]?.mapId ?? null, struct));
+    } else {
+      // Cancelled before it was ever read, and still in its slot.
+      this.refreshStruct(structId, mapType, true);
     }
 
     // Release the lock only for the player's own pending cancel; clearing
-    // refreshes the action bar, which now resolves to the empty tile state.
+    // refreshes the action bar, which has nothing left to cancel.
     if (
       isOwnStruct
       && this.gameState.actionBarLock.getCurrentAction() === STRUCT_ACTIONS.BUILD_CANCEL
@@ -444,12 +632,37 @@ export class StructManager {
     const oldStruct = this.getStructById(structId);
     const wasOnline = oldStruct ? oldStruct.isOnline() : null;
 
-    const struct = await this.guildAPI.getStruct(structId);
+    const read = ++this.lastRead;
+    let struct = await this.guildAPI.getStruct(structId);
+
+    if (this.isOutdatedRead(structId, read, struct)) {
+      // Carry on with what a later read found, since the pending build and the
+      // drawing below belong to this call. A wreck keeps its running animations.
+      struct = this.getStructById(structId);
+      renderStruct = renderStruct && !struct?.isDestroyed();
+    } else {
+      this.newestReads.set(structId, read);
+    }
+
+    // A slow answer can still hold a wreck that has been swept since.
+    if (!struct || this.isSwept(struct)) {
+      // Either swept or, for a ship sold to a Fleet Depot, gone at once.
+      const known = this.getStructById(structId);
+      if (known) {
+        if (this.isAbandonedPlanetaryStruct(known)) {
+          this.forgetStruct(structId);
+        } else {
+          this.removeStructFromMap(known, this.gameState[mapType]?.mapId ?? null);
+        }
+        window.dispatchEvent(new RefreshActionBarEvent());
+      }
+      return null;
+    }
 
     // Departing a planet abandons its planetary structs, and their status
     // changes can still be arriving after the owner has reached a new planet.
     if (this.isAbandonedPlanetaryStruct(struct)) {
-      this.gameState.removeStruct(struct.id);
+      this.forgetStruct(struct.id);
       return null;
     }
 
@@ -522,6 +735,21 @@ export class StructManager {
     }
 
     return struct;
+  }
+
+  /**
+   * Ends target selection for a struct that can no longer act.
+   *
+   * @param {string|null} mapId
+   */
+  cancelTargetSelection(mapId) {
+    this.gameState.actionBarLock.clearFromNotification();
+
+    if (mapId) {
+      window.dispatchEvent(new ClearAttackTargetsEvent(mapId));
+      window.dispatchEvent(new ClearMoveTargetsEvent(mapId));
+      window.dispatchEvent(new ClearDefendTargetsEvent(mapId));
+    }
   }
 
   /**

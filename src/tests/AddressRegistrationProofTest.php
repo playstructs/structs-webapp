@@ -14,22 +14,20 @@ class AddressRegistrationProofTest extends TestCase
 
     /**
      * Builds the proof manager over a mocked native node. $options override
-     * the sync state, latest block header, and the address row and its headers.
+     * the sync state, block header, and the address row and its headers.
      */
     private function manager(array $options = []): AddressRegistrationProofManager
     {
-        $height = $options['height'] ?? '3353000';
-        $headReads = 0;
-        $client = new MockHttpClient(function ($method, $url, $request) use ($options, $height, &$headReads) {
+        $height = $options['height'] ?? '4796000';
+        $client = new MockHttpClient(function ($method, $url, $request) use ($options, $height) {
             $this->assertSame('GET', $method);
             $path = parse_url($url, PHP_URL_PATH);
             if (str_ends_with($path, '/syncing')) {
                 return new MockResponse(json_encode(['syncing' => $options['syncing'] ?? false]));
             }
             if (str_ends_with($path, '/blocks/latest')) {
-                // The first head read uses $height; later reads may use 'latest_height'.
                 $header = [
-                    'height' => $headReads++ ? ($options['latest_height'] ?? $height) : $height,
+                    'height' => $height,
                     'chain_id' => $options['chain_id'] ?? ChainProtocol::CHAIN_ID,
                 ];
                 return new MockResponse(json_encode([
@@ -53,7 +51,7 @@ class AddressRegistrationProofTest extends TestCase
         return new AddressRegistrationProofManager(new ChainSnapshotManager($client));
     }
 
-    public function testExactPostUpgradeProofsIncludingRevokedAddressNonce(): void
+    public function testExactProofsIncludingRevokedAddressNonce(): void
     {
         foreach (['0', '1', '9007199254740993', '18446744073709551615'] as $nonce) {
             $context = $this->manager(['address_row' => ['proofNonce' => $nonce]])
@@ -82,21 +80,6 @@ class AddressRegistrationProofTest extends TestCase
         $this->manager(['address_row' => ['permissions' => 127]])->readState('1-137', self::ADDRESS);
     }
 
-    public function testLegacyProofKeepsItsFormatAndRequiresSignedExpiry(): void
-    {
-        $context = $this->manager([
-            'height' => '3352999',
-            'missing_nonce' => true,
-            'address_row' => ['playerId' => '1-0'],
-        ])->readContext('1-137', self::ADDRESS);
-        $this->assertNull($context['proof_nonce']);
-        $this->assertSame('3352999', $context['timeout_height']);
-        $this->assertSame('PLAYER1-137ADDRESS' . self::ADDRESS, AddressRegistrationProofManager::message($context));
-        $context['timeout_height'] = '0';
-        $this->expectException(UnexpectedValueException::class);
-        AddressRegistrationProofManager::message($context);
-    }
-
     public static function unavailableContexts(): array
     {
         return array_map(static fn (array $options): array => [$options], [
@@ -104,7 +87,7 @@ class AddressRegistrationProofTest extends TestCase
             ['chain_id' => 'wrong-chain'],
             ['height' => '0'],
             ['height' => '9007199254740992'],
-            ['sdk_header' => ['height' => '3353001']],
+            ['sdk_header' => ['height' => '4796001']],
             ['address_row' => ['address' => 'wrong-address']],
             ['address_row' => ['playerId' => '1-0']],
             ['missing_nonce' => true],
@@ -112,9 +95,7 @@ class AddressRegistrationProofTest extends TestCase
             ['address_row' => ['proofNonce' => '00']],
             ['address_row' => ['proofNonce' => '18446744073709551616']],
             ['missing_height' => true],
-            ['response_height' => '3352999'],
-            ['latest_height' => '3352999'],
-            ['height' => '3352999', 'latest_height' => '3353000'],
+            ['response_height' => '4795999'],
         ]);
     }
 
@@ -123,6 +104,15 @@ class AddressRegistrationProofTest extends TestCase
     {
         $this->expectException(UnexpectedValueException::class);
         $this->manager($options)->readContext('1-137', self::ADDRESS);
+    }
+
+    public function testConsentFromAnotherReleaseIsRefused(): void
+    {
+        $context = $this->manager()->readContext('1-137', self::ADDRESS);
+        $this->assertSame(ChainProtocol::CURRENT, $context['protocol']);
+        $context['protocol'] = 'v0.22.0';
+        $this->expectException(UnexpectedValueException::class);
+        AddressRegistrationProofManager::message($context);
     }
 
     public function testAssociatedAddressIsReportedButCannotCreateAnotherProof(): void
@@ -151,13 +141,11 @@ class AddressRegistrationProofTest extends TestCase
         );
     }
 
-    public function testPhpAndBrowserUseTheSameActivationConstants(): void
+    public function testPhpAndBrowserUseTheSameChain(): void
     {
         $source = file_get_contents(__DIR__ . '/../js/constants/ChainConstants.js');
         foreach ([
             'ID' => ChainProtocol::CHAIN_ID,
-            'UPGRADE_HEIGHT' => ChainProtocol::UPGRADE_HEIGHT,
-            'LEGACY_PROTOCOL' => ChainProtocol::LEGACY,
             'PROTOCOL' => ChainProtocol::CURRENT,
         ] as $name => $value) {
             $this->assertStringContainsString($name . ": '" . $value . "'", $source);

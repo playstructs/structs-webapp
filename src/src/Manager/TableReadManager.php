@@ -24,6 +24,8 @@ use UnexpectedValueException;
  * Conventions:
  *  - Every list query is paged via PaginationLimits::DEFAULT and gets a deterministic
  *    ORDER BY so LIMIT/OFFSET pagination is stable across repeat calls.
+ *  - The Daily Reset changes values without touching updated_at, so updated_since
+ *    readers must also reload at it. See tools/api/incremental-reads.md.
  *  - SELECT lists mirror the underlying table columns (1:1) without joining other
  *    tables; specialized read paths live on dedicated controllers/managers.
  *  - All bound params are validated by ApiRequestParsingManager via the trait.
@@ -46,6 +48,18 @@ class TableReadManager
     private const string KEYSET_SEQ = 'seq';
 
     private const string GRID_DEFAULT_ORDER = 'updated_at DESC NULLS LAST, id';
+
+    // rate_amount buys rate_capacity milliwatts for one block, not one milliwatt.
+    private const string PROVIDER_COLUMNS = 'id, index, substation_id, rate_amount, rate_capacity, rate_denom, '
+        . 'access_policy, capacity_minimum, capacity_maximum, duration_minimum, duration_maximum, '
+        . 'provider_cancellation_penalty, consumer_cancellation_penalty, closing, reserve_set_aside, '
+        . 'creator, owner, created_at, updated_at';
+
+    // Extractors and refineries go offline at the Daily Reset without an event, which
+    // the stored status misses. Correcting it a row at a time keeps to the indexes,
+    // where paging through the view would scan every struct.
+    private const string STRUCT_ATTRIBUTE_COLUMNS = 'id, object_id, object_type, sub_index, attribute_type, '
+        . '(SELECT v.val FROM view.struct_attribute_effective v WHERE v.id = struct_attribute.id) AS val, updated_at';
 
     /** @var list<string> */
     private const array PLANET_ACTIVITY_PLAYER_CATEGORIES = [
@@ -574,7 +588,7 @@ class TableReadManager
     {
         return $this->listQuery(
             'id, attribute_type, object_type, object_index, object_id, val, updated_at',
-            'structs.grid',
+            'view.grid',
             [],
             'updated_at DESC NULLS LAST, id',
             [ApiParameters::PAGE => (string) $page],
@@ -587,7 +601,7 @@ class TableReadManager
     {
         return $this->listQuery(
             'id, attribute_type, object_type, object_index, object_id, val, updated_at',
-            'structs.grid',
+            'view.grid',
             [
                 'object_id = :object_id',
             ],
@@ -636,7 +650,7 @@ class TableReadManager
 
         return $this->listQuery(
             'id, attribute_type, object_type, object_index, object_id, val, updated_at',
-            'structs.grid',
+            'view.grid',
             $filters,
             $orderSql,
             $params,
@@ -1413,7 +1427,7 @@ class TableReadManager
     public function providerAll(int $page): Response
     {
         return $this->listQuery(
-            'id, index, substation_id, rate_amount, rate_denom, access_policy, capacity_minimum, capacity_maximum, duration_minimum, duration_maximum, provider_cancellation_penalty, consumer_cancellation_penalty, creator, owner, created_at, updated_at',
+            self::PROVIDER_COLUMNS,
             'structs.provider',
             [],
             'updated_at DESC NULLS LAST, id',
@@ -1426,7 +1440,7 @@ class TableReadManager
     public function providerByOwner(string $owner, int $page): Response
     {
         return $this->listQuery(
-            'id, index, substation_id, rate_amount, rate_denom, access_policy, capacity_minimum, capacity_maximum, duration_minimum, duration_maximum, provider_cancellation_penalty, consumer_cancellation_penalty, creator, owner, created_at, updated_at',
+            self::PROVIDER_COLUMNS,
             'structs.provider',
             [
                 'owner = :owner',
@@ -1441,7 +1455,7 @@ class TableReadManager
     public function providerByDenom(string $denom, int $page): Response
     {
         return $this->listQuery(
-            'id, index, substation_id, rate_amount, rate_denom, access_policy, capacity_minimum, capacity_maximum, duration_minimum, duration_maximum, provider_cancellation_penalty, consumer_cancellation_penalty, creator, owner, created_at, updated_at',
+            self::PROVIDER_COLUMNS,
             'structs.provider',
             [
                 'rate_denom = :denom',
@@ -1456,7 +1470,7 @@ class TableReadManager
     public function providerBySubstation(string $substation_id, int $page): Response
     {
         return $this->listQuery(
-            'id, index, substation_id, rate_amount, rate_denom, access_policy, capacity_minimum, capacity_maximum, duration_minimum, duration_maximum, provider_cancellation_penalty, consumer_cancellation_penalty, creator, owner, created_at, updated_at',
+            self::PROVIDER_COLUMNS,
             'structs.provider',
             [
                 'substation_id = :substation_id',
@@ -1613,7 +1627,7 @@ class TableReadManager
     public function structAttributeAll(int $page): Response
     {
         return $this->listQuery(
-            'id, object_id, object_type, sub_index, attribute_type, val, updated_at',
+            self::STRUCT_ATTRIBUTE_COLUMNS,
             'structs.struct_attribute',
             [],
             'updated_at DESC NULLS LAST, id',
@@ -1626,7 +1640,7 @@ class TableReadManager
     public function structAttributeByObject(string $object_id, int $page): Response
     {
         return $this->listQuery(
-            'id, object_id, object_type, sub_index, attribute_type, val, updated_at',
+            self::STRUCT_ATTRIBUTE_COLUMNS,
             'structs.struct_attribute',
             [
                 'object_id = :object_id',
@@ -1641,7 +1655,7 @@ class TableReadManager
     public function structAttributeByType(string $attribute_type, int $page): Response
     {
         return $this->listQuery(
-            'id, object_id, object_type, sub_index, attribute_type, val, updated_at',
+            self::STRUCT_ATTRIBUTE_COLUMNS,
             'structs.struct_attribute',
             [
                 'attribute_type = :attribute_type',
@@ -1703,7 +1717,7 @@ class TableReadManager
     {
         return $this->listQuery(
             'id, object_id, object_type, attribute_type, val, updated_at',
-            'structs.planet_attribute',
+            'view.planet_attribute_effective',
             [],
             'updated_at DESC NULLS LAST, id',
             [ApiParameters::PAGE => (string) $page],
@@ -1716,7 +1730,7 @@ class TableReadManager
     {
         return $this->listQuery(
             'id, object_id, object_type, attribute_type, val, updated_at',
-            'structs.planet_attribute',
+            'view.planet_attribute_effective',
             [
                 'object_id = :object_id',
             ],
@@ -1731,7 +1745,7 @@ class TableReadManager
     {
         return $this->listQuery(
             'id, object_id, object_type, attribute_type, val, updated_at',
-            'structs.planet_attribute',
+            'view.planet_attribute_effective',
             [
                 'attribute_type = :attribute_type',
             ],
@@ -1751,6 +1765,9 @@ class TableReadManager
     }
 
     /**
+     * Providers that take on new agreements, for everyone or their guild. alpha_equivalent_rate_p, like
+     * rate_amount, is the price of rate_capacity milliwatts for one block.
+     *
      * @throws Exception
      */
     public function providerMarket(): Response
@@ -1760,6 +1777,7 @@ class TableReadManager
               p.owner,
               p.substation_id,
               p.rate_amount,
+              p.rate_capacity,
               p.rate_denom,
               p.access_policy,
               p.capacity_minimum,
@@ -1777,7 +1795,7 @@ class TableReadManager
                 ELSE NULL
               END)::text AS alpha_equivalent_rate_p,
               COALESCE(c.committed_capacity, 0) AS committed_capacity
-            FROM structs.provider p
+            FROM structs.provider_offer p
             LEFT JOIN structs.substation s ON s.id = p.substation_id
             LEFT JOIN structs.player pl ON pl.id = p.owner
             LEFT JOIN structs.guild owner_guild ON owner_guild.id = p.owner
@@ -1818,7 +1836,7 @@ class TableReadManager
               a.created_at,
               a.updated_at,
               GREATEST(a.end_block - (SELECT height FROM current_block LIMIT 1), 0) AS blocks_remaining,
-              (a.capacity * COALESCE(p.rate_amount, 0) * GREATEST(a.end_block - (SELECT height FROM current_block LIMIT 1), 0))::text AS escrow_remaining
+              (div(a.capacity, COALESCE(p.rate_capacity, 1)) * COALESCE(p.rate_amount, 0) * GREATEST(a.end_block - (SELECT height FROM current_block LIMIT 1), 0))::text AS escrow_remaining
             FROM structs.agreement a
             LEFT JOIN structs.provider p ON p.id = a.provider_id
             WHERE a.owner = :owner

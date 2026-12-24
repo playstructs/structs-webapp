@@ -108,12 +108,12 @@ class CatalogEconomyTest extends ApiManagerTestCase
             ->willReturn(1);
         $db->expects($this->once())
             ->method('fetchAssociative')
-            ->willReturn(['height' => 3353000]);
+            ->willReturn(['height' => 4796000]);
         $manager = (new TableReadManager($this->entityManager($db), $this->validator()))
             ->applyListQuery(new Request(['include_meta' => '1', 'include_total' => '1']));
         $body = json_decode($manager->providerByDenom('ualpha', 1)->getContent(), true);
         $this->assertSame(1, $body['total']);
-        $this->assertSame(3353000, $body['meta']['height']);
+        $this->assertSame(4796000, $body['meta']['height']);
         $this->assertSame([['id' => '9-1']], $body['data']);
     }
 
@@ -154,6 +154,21 @@ class CatalogEconomyTest extends ApiManagerTestCase
                 ('9-990977','0-990980',3,'factory/issuer/token:one'),
                 ('9-990976','0-990980',3,'alpha')"
             );
+            $db->executeStatement("INSERT INTO structs.provider(id,owner,rate_amount,rate_capacity,rate_denom,closing,collateral_reserve,
+                pending_earnings,reserve_set_aside) VALUES
+                ('9-990975','1-990980',5,1000,'ualpha',false,NULL,NULL,false),
+                ('9-990974','1-990980',5,1000,'ualpha',true,NULL,NULL,false),
+                ('9-990973','1-990980',5,1000,'ualpha',false,0,0,true)");
+            $db->executeStatement("INSERT INTO structs.provider(id,owner,rate_amount,rate_capacity,rate_denom,access_policy) VALUES
+                ('9-990972','1-990980',5,1000,'ualpha','closedMarket')");
+            $db->executeStatement("UPDATE structs.provider SET access_policy='openMarket' WHERE id LIKE '9-9909%' AND id <> '9-990972'");
+            $db->executeStatement("UPDATE structs.provider SET access_policy='guildMarket' WHERE id='9-990975'");
+            $db->executeStatement("UPDATE structs.guild SET join_infusion_minimum_p=1500000 WHERE id='0-990980'");
+            $db->executeStatement('DELETE FROM structs.current_block');
+            $db->executeStatement('INSERT INTO structs.current_block(chain,height) VALUES (\'fixture\',4796000)');
+            $db->executeStatement("INSERT INTO structs.agreement(id,provider_id,capacity,start_block,end_block,owner) VALUES
+                ('11-990980','9-990975',3000,4795000,4796010,'1-990980'),
+                ('11-990979','9-990979',3000,4795000,4796010,'1-990980')");
             $db->executeStatement(
                 "INSERT INTO structs.substation(id,owner,deletion_pending,deletion_migration_substation_id)
                 VALUES('4-990980','0-990980',true,'4-990979')"
@@ -188,6 +203,18 @@ class CatalogEconomyTest extends ApiManagerTestCase
             $owned = json_decode($manager->providerByOwner('0-990980', 1)->getContent(), true)['data'];
             $this->assertCount(4, $owned);
 
+            // A rate buys rate_capacity milliwatts, one where the provider names none.
+            $this->assertSame(['1000', '1'], [$rows['9-990975']['rate_capacity'], $rows['9-990979']['rate_capacity']]);
+            $this->assertArrayNotHasKey('9-990974', $rows, 'A closing provider takes no new agreements');
+            $this->assertArrayNotHasKey('9-990973', $rows, 'Neither does one whose reserve is set aside');
+            $this->assertArrayNotHasKey('9-990972', $rows, 'Nor one that is off the market');
+            $mine = array_column(json_decode($manager->providerByOwner('1-990980', 1)->getContent(), true)['data'], null, 'id');
+            $this->assertSame(['1000', true, false], [$mine['9-990974']['rate_capacity'], $mine['9-990974']['closing'],
+                $mine['9-990974']['reserve_set_aside']]);
+            $agreements = array_column(json_decode($manager->agreementByOwnerMarket('1-990980')->getContent(), true)['data'], null, 'id');
+            $this->assertSame('150', $agreements['11-990980']['escrow_remaining']);
+            $this->assertSame('60000', $agreements['11-990979']['escrow_remaining']);
+
             // Guild economy fields match between the catalog list and the guild endpoint.
             $guilds = array_column(json_decode($manager->guildAll(1)->getContent(), true)['data'], null, 'id');
             $this->assertSame('9007199254740993', $guilds['0-990980']['rank_purchase_base_price']);
@@ -199,6 +226,7 @@ class CatalogEconomyTest extends ApiManagerTestCase
             $this->assertSame('1-990980', $guilds['0-990980']['charter_solver_id']);
             $guildManager = new GuildManager($this->entityManager($db), $this->validator());
             $guild = json_decode($guildManager->getGuild('0-990980')->getContent(), true)['data'];
+            $this->assertSame('1500000', $guild['join_infusion_minimum_p'], 'A minimum of 1.5 Alpha keeps its fraction');
             foreach ([
                 'rank_purchase_base_price',
                 'rank_purchase_step_increase',

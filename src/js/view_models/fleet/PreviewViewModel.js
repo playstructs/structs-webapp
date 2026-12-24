@@ -155,7 +155,7 @@ export class PreviewViewModel extends AbstractViewModel {
                 this.undiscoveredOreId,
                 'sui-icon-undiscovered-ore',
                 'Undiscovered Ore',
-                this.numberFormatter.format(this.planet_undiscovered_ore)
+                this.numberFormatter.formatGramsHTML(this.planet_undiscovered_ore)
               )
             }
             ${
@@ -163,7 +163,7 @@ export class PreviewViewModel extends AbstractViewModel {
                 this.alphaOreId,
                 'sui-icon-alpha-ore',
                 'Ore Mined',
-                this.numberFormatter.format(this.defender_ore)
+                this.numberFormatter.formatGramsHTML(this.defender_ore)
               )
             }
           </div>

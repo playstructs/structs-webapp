@@ -6,6 +6,7 @@ import {EnergyUsageComponent} from "../view_models/components/EnergyUsageCompone
 import {AlphaOwnedComponent} from "../view_models/components/AlphaOwnedComponent";
 import {MENU_PAGE_ROUTER_MODES} from "../constants/MenuPageRouterModes";
 import {PLAYER_TYPES} from "../constants/PlayerTypes";
+import {PLANET_CARD_QUESTIONS} from "../constants/PlanetCardTypes";
 
 export class MenuPage {
 
@@ -286,6 +287,33 @@ export class MenuPage {
     MenuPage.mapManager.showActiveMap();
     console.log(MenuPage.gameState.activeMapContainerId)
     MenuPage.closeBtnHandler();
+    // At startup the menu closes before any page has shown, and a reload restores the saved one.
+    if (MenuPage.router.currentController) {
+      MenuPage.resetToStart();
+    }
+  }
+
+  /**
+   * Send the menu back to its first page, the Fleet page, for the next time it opens. The Fleet
+   * cards keep showing what is under way or just happened, but drop an unanswered question.
+   */
+  static resetToStart() {
+    const router = MenuPage.router;
+    const isOnStart = router.currentController === 'Fleet' && router.currentPage === 'index';
+    const cards = Object.entries(isOnStart ? router.currentOptions : {})
+      .filter(([, cardType]) => !PLANET_CARD_QUESTIONS.includes(cardType));
+    router.reset('Fleet', 'index', Object.fromEntries(cards));
+  }
+
+  /**
+   * Open the player's own menu, always on its first page. A page that finished loading or a
+   * transfer that settled while the menu was closed may have moved it on since.
+   */
+  static openAtStart() {
+    MenuPage.router.enableDefaultMode();
+    MenuPage.resetToStart();
+    MenuPage.router.goto('Fleet', 'index', MenuPage.router.currentOptions);
+    MenuPage.open();
   }
 
   static open() {
@@ -432,14 +460,12 @@ export class MenuPage {
   /**
    * Scroll the page template back to the top. The scrolling container outlives
    * page renders, so a freshly rendered page otherwise keeps the old position.
+   * The page behind the menu is the map's own scroller, so it is left alone.
    */
   static scrollPageTemplateToTop() {
-    let el = document.getElementById(this.pageTemplateContentId);
-    while (el) {
-      if (el.scrollTop > 0) {
-        el.scrollTop = 0;
-      }
-      el = el.parentElement;
+    const scroller = document.getElementById(MenuPage.screenBodyId);
+    if (scroller?.scrollTop > 0) {
+      scroller.scrollTop = 0;
     }
   }
 

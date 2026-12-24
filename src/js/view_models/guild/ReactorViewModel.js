@@ -88,13 +88,13 @@ export class ReactorViewModel extends AbstractViewModel {
 
   updateValues() {
     for (const [id, value] of [
-      [this.alphaInfusedId, this.rawDisplay('fuel_p', 1000000n)],
-      [this.defusingId, this.rawDisplay('defusing_p', 1000000n)],
-      [this.totalSupplyId, this.rawDisplay('power_p', 1000n)],
+      [this.alphaInfusedId, this.alphaDisplay('fuel_p')],
+      [this.defusingId, this.alphaDisplay('defusing_p')],
+      [this.totalSupplyId, this.powerDisplay()],
       [this.commissionId, this.commissionDisplay()],
-      [this.guildMinimumId, this.rawDisplay('join_infusion_minimum_p', 1000000n)],
+      [this.guildMinimumId, this.alphaDisplay('join_infusion_minimum_p')],
     ]) {
-      document.getElementById(`${id}-value`).textContent = value;
+      document.getElementById(`${id}-value`).innerHTML = value;
     }
     document.getElementById(this.manageAlphaBtnId).classList.toggle('sui-mod-disabled', !this.canManage());
   }
@@ -198,15 +198,22 @@ export class ReactorViewModel extends AbstractViewModel {
   }
 
   /**
-   * @param {string} field a base-denom infusion field
-   * @param {bigint} scale divisor to display units
-   * @return {string}
+   * @param {string} field an infusion field in ualpha
+   * @return {string} HTML: the exact amount in grams, since a fraction still counts
    */
-  rawDisplay(field, scale) {
+  alphaDisplay(field) {
     const value = this.infusion[field];
+    return value === null || value === undefined ? '' : this.numberFormatter.formatAlphaHTML(exactAlphaAmount(value));
+  }
+
+  /**
+   * @return {string} HTML: the reactor's power
+   */
+  powerDisplay() {
+    const value = this.infusion.power_p;
     return value === null || value === undefined
       ? ''
-      : this.numberFormatter.formatExact(exactAlphaAmount(value) / scale);
+      : this.numberFormatter.formatPowerHTML(exactAlphaAmount(value) / 1000n);
   }
 
   /**
@@ -249,7 +256,7 @@ export class ReactorViewModel extends AbstractViewModel {
                           this.alphaInfusedId,
                           'sui-icon-alpha-matter',
                           'Alpha infused with the guild',
-                          this.rawDisplay('fuel_p', 1000000n)
+                          this.alphaDisplay('fuel_p')
                         )
                       }
                     </div>
@@ -273,7 +280,7 @@ export class ReactorViewModel extends AbstractViewModel {
                           this.defusingId,
                           'sui-icon-inert-alpha',
                           'Alpha removed from the reactor that must cooldown before reuse',
-                          this.rawDisplay('defusing_p', 1000000n)
+                          this.alphaDisplay('defusing_p')
                         )
                       }
                     </div>
@@ -294,7 +301,7 @@ export class ReactorViewModel extends AbstractViewModel {
                           this.totalSupplyId,
                           'sui-icon-energy',
                           'Expected supply of power',
-                          this.rawDisplay('power_p', 1000n)
+                          this.powerDisplay()
                         )
                       }
                     </div>
@@ -336,7 +343,7 @@ export class ReactorViewModel extends AbstractViewModel {
                       this.guildMinimumId,
                       'sui-icon-alpha-matter',
                       'Minimum alpha required to join guild',
-                      this.rawDisplay('join_infusion_minimum_p', 1000000n)
+                      this.alphaDisplay('join_infusion_minimum_p')
                     )
                   }
                 </div>
@@ -354,8 +361,8 @@ export class ReactorViewModel extends AbstractViewModel {
                   </a>
                 </div>
                 <div>
-                  ${this.numberFormatter.format(this.guild.reactor_ratio)} <i class="sui-icon sui-icon-md sui-icon-energy"></i> /
-                  1 <i class="sui-icon sui-icon-md sui-icon-alpha-matter"></i>
+                  ${this.numberFormatter.formatPowerHTML(this.guild.reactor_ratio)} <i class="sui-icon sui-icon-md sui-icon-energy"></i> /
+                  ${this.numberFormatter.formatGramsHTML(1)} <i class="sui-icon sui-icon-md sui-icon-alpha-matter"></i>
                 </div>
               </div>
               <div class="sui-data-card-row">

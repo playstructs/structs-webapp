@@ -31,7 +31,7 @@ class ObjectiveStateDatabaseTest extends ApiManagerTestCase
             $manager = new ObjectiveStateManager($this->entityManager($db));
             $security = $this->security('1-990971');
 
-            $empty = json_decode($manager->getState($security)->getContent(), true);
+            $empty = json_decode($manager->getState(new Request(), $security)->getContent(), true);
             $this->assertSame(0, $empty['data']['revision']);
 
             $first = $manager->putState($this->put(['s' => ['intro' => 1764599000000]]), $security);
@@ -50,7 +50,7 @@ class ObjectiveStateDatabaseTest extends ApiManagerTestCase
                 (int) $db->fetchOne("SELECT (state->'s'->>'fact.mined')::bigint FROM player_objective_state WHERE player_id = '1-990971'")
             );
 
-            $facts = json_decode($manager->getFacts($security)->getContent(), true);
+            $facts = json_decode($manager->getFacts(new Request(), $security)->getContent(), true);
             $this->assertTrue($facts['success']);
             $this->assertNull($facts['data']['mined']);
 
@@ -84,16 +84,23 @@ class ObjectiveStateDatabaseTest extends ApiManagerTestCase
         $db->beginTransaction();
         try {
             $db->executeStatement('SET LOCAL search_path=cache,public,structs');
-            $tank = (int) $db->fetchOne("SELECT id FROM struct_type WHERE type = 'Tank'");
-            $extractor = (int) $db->fetchOne("SELECT id FROM struct_type WHERE type = 'Ore Extractor'");
+            $tank = 990971;
+            $extractor = 990972;
+            // The chain's own catalog may or may not be loaded.
+            $db->executeStatement("DELETE FROM struct_type WHERE type IN ('Tank', 'Ore Extractor')");
+            $db->executeStatement(
+                "INSERT INTO struct_type (id, type) VALUES (:tank, 'Tank'), (:extractor, 'Ore Extractor')",
+                ['tank' => $tank, 'extractor' => $extractor]
+            );
+            $finishedAt = '2026-11-01T00:00:00Z';
 
             // A Tank that finished building and was later destroyed (status keeps BUILT),
             // and an Ore Extractor whose build was only started (MATERIALIZED, not BUILT).
             $db->executeStatement(
                 "INSERT INTO struct (id, type, owner, created_at, is_destroyed) VALUES
-                   ('5-990971001', :tank, '1-990972', '2026-11-01T00:00:00Z', true),
+                   ('5-990971001', :tank, '1-990972', :finished_at, true),
                    ('5-990971002', :extractor, '1-990972', '2026-11-02T00:00:00Z', false)",
-                ['tank' => $tank, 'extractor' => $extractor]
+                ['tank' => $tank, 'extractor' => $extractor, 'finished_at' => $finishedAt]
             );
             $db->executeStatement(
                 "INSERT INTO struct_attribute (id, object_id, object_type, sub_index, attribute_type, val) VALUES
@@ -103,9 +110,9 @@ class ObjectiveStateDatabaseTest extends ApiManagerTestCase
 
             $db->executeStatement('SET LOCAL ROLE structs_webapp');
             $manager = new ObjectiveStateManager($this->entityManager($db));
-            $facts = json_decode($manager->getFacts($this->security('1-990972'))->getContent(), true);
+            $facts = json_decode($manager->getFacts(new Request(), $this->security('1-990972'))->getContent(), true);
 
-            $this->assertSame(['Tank' => 1761955200000], $facts['data']['struct_types']);
+            $this->assertSame(['Tank' => strtotime($finishedAt) * 1000], $facts['data']['struct_types']);
         } finally {
             $db->rollBack();
         }

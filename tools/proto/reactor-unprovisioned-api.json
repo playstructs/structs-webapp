@@ -20,7 +20,7 @@
                 "recorded_owner_id": null,
                 "validator": "structsvaloper1t4w46h2at4w46h2at4w46h2at4w46h2aucm8a5",
                 "native_ready": true,
-                "source_height": "3353000",
+                "source_height": "4796000",
                 "fuel_p": "9007199254740995",
                 "defusing_p": "9",
                 "unbonding_entries": 2,
@@ -45,7 +45,7 @@
                 "power_ready": true,
                 "native_ready": true,
                 "owner_power_p": "1",
-                "source_height": "3353000",
+                "source_height": "4796000",
                 "stored_fuel_p": "8000000",
                 "recorded_owner_id": "1-991087",
                 "stored_defusing_p": "999",
@@ -62,13 +62,13 @@
         "vault_address": "structs1tdd4kk6mtdd4kk6mtdd4kk6mtdd4kk6mmxxfzx",
         "destination_id": "3-991087",
         "positions_meta": {
-            "height": "3353000",
+            "height": "4796000",
             "reason": null,
             "complete": true,
             "power_ready": true,
             "address_limit": 1024,
             "eligibility_checked": false,
-            "minimum_source_height": "3353000",
+            "minimum_source_height": "4796000",
             "vault_provisioned": false,
             "vault_source": "chain_snapshot"
         },
@@ -78,27 +78,27 @@
         "join_infusion_minimum_p": null
     },
     "meta": {
-        "height": "3353000",
+        "height": "4796000",
         "models": {
             "inventory": {
                 "ready": true,
-                "height": "3353000",
+                "height": "4796000",
                 "source_time": "2026-10-30T02:00:00+00:00"
             }
         },
         "chain_id": "structstestnet-111",
-        "protocol": "v0.22.0",
+        "protocol": "v0.24.0",
         "data_ready": true,
-        "cache_epoch": "structs-api-v022-1:v0.22.0",
+        "cache_epoch": "structs-api-v024-1:v0.24.0",
         "source_time": "2026-10-30T02:00:00+00:00",
-        "api_contract": "structs-api-v022-1",
-        "observed_tip": "3353000",
-        "indexed_height": "3353000",
+        "api_contract": "structs-api-v024-1",
+        "observed_tip": "4796000",
+        "indexed_height": "4796000",
         "required_models": [
             "inventory"
         ],
-        "activation_height": "3353000",
-        "observed_protocol": "v0.22.0",
+        "activation_height": "4796000",
+        "observed_protocol": "v0.24.0",
         "transaction_ready": true,
         "inventory_authority": "current-claims-v1"
     }

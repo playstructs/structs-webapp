@@ -16,10 +16,8 @@ import {UpdateTileStructIdEvent} from "../events/UpdateTileStructIdEvent";
 import {AnimationEventFactory} from "../factories/AnimationEventFactory";
 import {AnimationEvent} from "../events/AnimationEvent";
 import {ANIMATION} from "../constants/AnimationConstants";
+import {RefreshActionBarEvent} from "../events/RefreshActionBarEvent";
 import {RefreshAttackTargetsEvent} from "../events/RefreshAttackTargetsEvent";
-import {ClearAttackTargetsEvent} from "../events/ClearAttackTargetsEvent";
-import {ClearMoveTargetsEvent} from "../events/ClearMoveTargetsEvent";
-import {ClearDefendTargetsEvent} from "../events/ClearDefendTargetsEvent";
 import {StructCountChangedEvent} from "../events/StructCountChangedEvent";
 import {TaskCmdReconcileEvent} from "../events/TaskCmdReconcileEvent";
 import {Struct} from "../models/Struct";
@@ -166,6 +164,8 @@ export class StructListener extends AbstractGrassListener {
       !== (messageData.detail.status & STRUCT_STATUS_FLAGS.ONLINE)
     );
 
+    const block = messageData.block_height ?? this.gameState.currentBlockHeight;
+
     // A cancelled build confirms as a transition to DESTROYED on a struct that
     // was never built (status 33 = MATERIALIZED + DESTROYED).
     if (
@@ -173,13 +173,34 @@ export class StructListener extends AbstractGrassListener {
       && (messageData.detail.status & STRUCT_STATUS_FLAGS.DESTROYED) > 0
       && (messageData.detail.status & STRUCT_STATUS_FLAGS.BUILT) === 0
     ) {
-      this.structManager.finalizeBuildCancel(messageData.detail.struct_id, mapId);
-
-      // Skip refreshStruct so the struct isn't re-added.
+      this.structManager.finalizeBuildCancel(messageData.detail.struct_id, mapType, block);
       return;
     }
 
-    if (
+    if ((messageData.detail.status & STRUCT_STATUS_FLAGS.SHIPPED_OUT) > 0) {
+      // Sold to a Fleet Depot. This last status has none of the ship's other
+      // flags, so none of the transitions below apply. The refresh finds it
+      // gone and empties its tile.
+      renderStruct = false;
+
+    } else if (
+      (messageData.detail.status_old & STRUCT_STATUS_FLAGS.DESTROYED) === 0
+      && (messageData.detail.status & STRUCT_STATUS_FLAGS.DESTROYED) > 0
+    ) {
+      // Checked ahead of stealth: a cloaked struct that attacks and dies to a
+      // counter loses HIDDEN and gains DESTROYED in one transition, and has no
+      // decloaking left to animate.
+      //
+      // The destroy animation enqueued by handleStructAttack drives the visual
+      // teardown, and DestroyedStructManager clears the tile after the sweep
+      // delay. Re-rendering the viewer here would destroy the receive-damage
+      // animations mid-flight (their 'complete' listeners die with the lottie
+      // instance), stalling the animation queue so the destroy animation never
+      // dequeues.
+      renderStruct = false;
+      structDestroyed = true;
+
+    } else if (
       (messageData.detail.status_old & STRUCT_STATUS_FLAGS.BUILT) === 0
       && (messageData.detail.status & STRUCT_STATUS_FLAGS.BUILT) > 0
     ) {
@@ -208,19 +229,6 @@ export class StructListener extends AbstractGrassListener {
       this.gameState.animationEventQueue.enqueue(stealthAnimationEvent);
 
     } else if (
-      (messageData.detail.status_old & STRUCT_STATUS_FLAGS.DESTROYED) === 0
-      && (messageData.detail.status & STRUCT_STATUS_FLAGS.DESTROYED) > 0
-    ) {
-      // The destroy animation enqueued by handleStructAttack drives the visual
-      // teardown, and DestroyedStructManager clears the tile after the sweep
-      // delay. Re-rendering the viewer here would destroy the receive-damage
-      // animations mid-flight (their 'complete' listeners die with the lottie
-      // instance), stalling the animation queue so the destroy animation never
-      // dequeues.
-      renderStruct = false;
-      structDestroyed = true;
-
-    } else if (
       (messageData.detail.status_old & STRUCT_STATUS_FLAGS.MATERIALIZED) === 0
       && (messageData.detail.status & STRUCT_STATUS_FLAGS.MATERIALIZED) > 0
     ) {
@@ -242,6 +250,18 @@ export class StructListener extends AbstractGrassListener {
       // and refineries can swap between the still image and active-loop
       // animation without tearing down in-flight lottie playback.
       renderStruct = false;
+    }
+
+    if (structDestroyed) {
+      // Certain as of now, while the refresh can still take a while. Until it
+      // lands nothing may act with this struct, or target it.
+      this.structManager.markDestroyed(messageData.detail.struct_id, block);
+      if (!this.gameState.actionBarLock.isLocked() && this.isActionSourceStruct(messageData.detail.struct_id)) {
+        this.structManager.cancelTargetSelection(mapId);
+      } else if (!this.gameState.actionBarLock.getCurrentAction()) {
+        // The buttons it was offered are still on screen if it is selected.
+        window.dispatchEvent(new RefreshActionBarEvent());
+      }
     }
 
     const refreshStructPromise = this.structManager.refreshStruct(
@@ -272,17 +292,16 @@ export class StructListener extends AbstractGrassListener {
       // middle of, which holds no lock until a target is picked.
       if (this.gameState.actionBarLock.isLocked()) {
         this.gameState.actionBarLock.clearFromNotification();
-      } else if (structDestroyed && this.isActionSourceStruct(messageData.detail.struct_id)) {
-        // Nothing holds the lock during target selection, so a destroyed source
-        // struct would otherwise leave the player picking a target for a struct
+      } else if ((structDestroyed || !struct) && this.isActionSourceStruct(messageData.detail.struct_id)) {
+        // Nothing holds the lock during target selection, so a destroyed or sold
+        // source struct would otherwise leave the player picking a target for a struct
         // that no longer exists and sending an action the chain will reject.
-        this.gameState.actionBarLock.clearFromNotification();
+        this.structManager.cancelTargetSelection(mapId);
+      }
 
-        if (mapId) {
-          window.dispatchEvent(new ClearAttackTargetsEvent(mapId));
-          window.dispatchEvent(new ClearMoveTargetsEvent(mapId));
-          window.dispatchEvent(new ClearDefendTargetsEvent(mapId));
-        }
+      // A wreck is no longer a target, so any markers up need to say so.
+      if (structDestroyed && mapId) {
+        window.dispatchEvent(new RefreshAttackTargetsEvent(mapId));
       }
 
       // Only kill build tasks for the player's own structs
@@ -291,7 +310,7 @@ export class StructListener extends AbstractGrassListener {
         && struct
         && (struct.owner === this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id)
       ) {
-        window.dispatchEvent(new TaskCmdKillEvent(messageData.detail.struct_id));
+        window.dispatchEvent(new TaskCmdKillEvent(messageData.detail.struct_id, block));
       }
 
       // Announced from both listeners, since the player's fleet reports on the

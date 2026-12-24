@@ -22,8 +22,8 @@ import {TEST_MNEMONIC,memoryStorage} from './helpers';
 
 const address = n => toBech32('structs', new Uint8Array(20).fill(n));
 const recipient = {id:'1-2',address:address(3),username:'Recipient',tag:'TAG'};
-const snapshot = (height='3353000') => {
-  const protocol = BigInt(height) < 3353000n ? CHAIN.LEGACY_PROTOCOL : CHAIN.PROTOCOL;
+const snapshot = (height='4796000') => {
+  const protocol = CHAIN.PROTOCOL;
   return {chain_id:CHAIN.ID,height,indexed_height:height,observed_tip:height,
     api_contract:CHAIN.API_CONTRACT,activation_height:CHAIN.UPGRADE_HEIGHT,
     cache_epoch:`${CHAIN.API_CONTRACT}:${protocol}`,protocol,observed_protocol:protocol,
@@ -31,7 +31,7 @@ const snapshot = (height='3353000') => {
     required_models:['inventory'],models:{inventory:{ready:true,height}}};
 };
 const player = () => ({id:'1-1',alpha:'100000',spendable_alpha_p:'2999999',
-  snapshot_meta:snapshot(),funds_meta:{ready:true,height:'3353000'}});
+  snapshot_meta:snapshot(),funds_meta:{ready:true,height:'4796000'}});
 let registry, signer, signed;
 
 
@@ -46,10 +46,10 @@ function flow() {
   globalThis.localStorage = memoryStorage();
   globalThis.window = new EventTarget();
   const control = {sends:0,lookups:0,committed:true,reject:false,lookup:null};
-  const state = {currentBlockHeight:3353000,signingAccount:signer,signingClient:{},transferAmount:1,
+  const state = {currentBlockHeight:4796000,signingAccount:signer,signingClient:{},transferAmount:1,
     keyPlayers:{player:{id:'1-1',player:{alpha:'999'}}},setTransferAmount(value){this.transferAmount=value;}};
   const committed = {stage:'committed',code:0,transactionHash:signed.hash,chainId:CHAIN.ID,
-    height:'3353000',txIndex:7,blockHash:'A'.repeat(64),blockTime:'2026-10-29T22:38:04.286225999Z'};
+    height:'4796000',txIndex:7,blockHash:'A'.repeat(64),blockTime:'2026-10-29T22:38:04.286225999Z'};
   const queue = new SigningQueueManager(state,{registry,wsUrl:'fixture',submission:{
     prepare:async()=>signed,
     assertSendable:()=>{},send:async()=>{control.sends++;return {stage:'check_tx',code:control.reject?7:0,transactionHash:signed.hash};},
@@ -86,7 +86,7 @@ async function main() {
   const context={chainId:CHAIN.ID,protocol:CHAIN.PROTOCOL,timeoutHeight:'0'};
   const raw=await offline.sign(signer.address,messages,FEE,'',{chainId:CHAIN.ID,accountNumber:1,sequence:0},0n);
   signed={...await signedSubmission(raw,{messages,registry,fee:FEE,accountAddress:signer.address,accountNumber:1,sequence:0,context}),
-    transfer:{ownerId:'1-1',source:address(1),destination:address(4),denom:'ualpha',amount:'1000000',height:'3353000'}};
+    transfer:{ownerId:'1-1',source:address(1),destination:address(4),denom:'ualpha',amount:'1000000',height:'4796000'}};
   Object.defineProperty(globalThis.navigator,'locks',{configurable:true,value:{request:async(name,options,run)=>run({})}});
 
   const success=flow();
@@ -103,35 +103,34 @@ async function main() {
   const query=transferSourceQuery(tx);
   assert.equal(transferSourceRow(ledger(tx),query).id,'9007199254740994');
   for(const patch of [{amount_p:'1000001'},{tx_index:8},{address:address(9)},{counterparty:address(8)},
-      {block_height:'3353001'},{direction:'credit'},{id:9007199254740994},{chain_id:'other'}]) {
+      {block_height:'4796001'},{direction:'credit'},{id:9007199254740994},{chain_id:'other'}]) {
     const result=ledger(tx);Object.assign(result.data,patch);assert.equal(transferSourceRow(result,query),null);
   }
   for(const reason of ['not_found','not_indexed','ambiguous','indexed_state_unavailable']) {
-    const result=ledger(tx);result.meta.transfer_source={ready:false,reason,required_height:'3353000'};
+    const result=ledger(tx);result.meta.transfer_source={ready:false,reason,required_height:'4796000'};
     assert.equal(transferSourceRow(result,query),null);
   }
-  const stale=ledger(tx);stale.meta.models.inventory.height='3352999';assert.equal(transferSourceRow(stale,query),null);
+  const stale=ledger(tx);stale.meta.models.inventory.height='4795999';assert.equal(transferSourceRow(stale,query),null);
   for(const mutate of [copy=>copy.response.code=7,copy=>copy.response.transactionHash='B'.repeat(64),
       copy=>copy.submission.transfer.amount='2000000',copy=>copy.intent.recipientId='1-3',
-      copy=>copy.response.height='3352999',copy=>copy.accountAddress=address(9)]) {
+      copy=>copy.response.height='4795999',copy=>copy.accountAddress=address(9)]) {
     const copy=JSON.parse(JSON.stringify(tx));mutate(copy);assert.throws(()=>transferSourceQuery(copy));
   }
 
-  for (const height of ['3352999','3353000']) {
-    const legacy = height === '3352999';
-    const source = legacy ? address(2) : address(1);
-    const context = {chainId:CHAIN.ID,protocol:legacy?CHAIN.LEGACY_PROTOCOL:CHAIN.PROTOCOL,timeoutHeight:legacy?'3352999':'0'};
+  {
+    const height = '4796000', source = address(1);
+    const context = {chainId:CHAIN.ID,protocol:CHAIN.PROTOCOL,timeoutHeight:'0'};
     const messages = [{typeUrl:'/structs.structs.MsgPlayerSend',value:{creator:signer.address,
       fromAddress:source,toAddress:recipient.address,amount:[{denom:'ualpha',amount:'1000000'}]}}];
     const raw = await offline.sign(signer.address,messages,FEE,'',{chainId:CHAIN.ID,accountNumber:1,sequence:0},BigInt(context.timeoutHeight));
     const copy = JSON.parse(JSON.stringify(tx));
-    copy.intent.recipientId = legacy ? recipient.id : null;
+    copy.intent.recipientId = null;
     copy.submission = {...await signedSubmission(raw,{messages,registry,fee:FEE,accountAddress:signer.address,accountNumber:1,sequence:0,context}),
       transfer:{...signed.transfer,source,destination:recipient.address,height}};
     copy.response.transactionHash = copy.submission.hash;copy.response.height = height;
     const query = transferSourceQuery(copy);
     assert.equal(query.address,source);assert.equal(query.counterparty,recipient.address);
-    assert.equal(transferSourceRow(ledger(copy),query).id,'9007199254740994','Pre-H inclusion may finish indexing after H');
+    assert.equal(transferSourceRow(ledger(copy),query).id,'9007199254740994');
   }
 
   const rejected=flow();rejected.control.reject=true;
@@ -180,14 +179,12 @@ async function main() {
   const polling=waitForTransferSource({getTransferSource:async()=>({data:null})},tx,abortPoll.signal);
   await pause(0);abortPoll.abort();await assert.rejects(polling,{name:'AbortError'});
 
-  const p=player();assert.equal(transferLimit(p,'1-1',3353000),2,'Use vault spendability, not retained wealth/display alpha');
-  p.spendable_alpha_p='9007199254740993';assert.equal(transferLimit(p,'1-1',3353000),99);
-  p.spendable_alpha_p='999999';assert.equal(transferLimit(p,'1-1',3353000),0);
-  p.funds_meta.ready=false;assert.throws(()=>transferLimit(p,'1-1',3353000));
-  const legacy={id:'1-1',alpha:'7.9',snapshot_meta:snapshot('3352999')};
-  assert.equal(transferLimit(legacy,'1-1',3352999),7);
-  assert.throws(()=>transferLimit(legacy,'1-1',3353000));
-  assert.throws(()=>transferLimit({...player(),spendable_alpha_p:2},'1-1',3353000));
+  const p=player();assert.equal(transferLimit(p,'1-1',4796000),2,'Use vault spendability, not retained wealth/display alpha');
+  p.spendable_alpha_p='9007199254740993';assert.equal(transferLimit(p,'1-1',4796000),99);
+  p.spendable_alpha_p='999999';assert.equal(transferLimit(p,'1-1',4796000),0);
+  p.funds_meta.ready=false;assert.throws(()=>transferLimit(p,'1-1',4796000));
+  assert.throws(()=>transferLimit({id:'1-1',alpha:'7.9',snapshot_meta:snapshot()},'1-1',4796000),'A display balance is never spendable');
+  assert.throws(()=>transferLimit({...player(),spendable_alpha_p:2},'1-1',4796000));
 
   // Real view handlers with a minimal DOM: refresh, input validation and detached response.
   function element() {

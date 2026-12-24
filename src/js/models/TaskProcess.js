@@ -7,6 +7,13 @@ import {TaskStateChangedEvent} from "../events/TaskStateChangedEvent";
 import {workUint64} from "../util/WorkDifficulty";
 
 
+/**
+ * @return {Worker} an idle hashing worker
+ */
+export function createTaskWorker() {
+  return new Worker(new URL(/* webpackChunkName: "workers/TaskWorker" */ '../workers/TaskWorker.js', import.meta.url));
+}
+
 export class TaskProcess {
 
   /**
@@ -31,7 +38,7 @@ export class TaskProcess {
     }
 
     this.clearWorker();
-    const worker = new Worker(new URL(/* webpackChunkName: "workers/TaskWorker" */ '../workers/TaskWorker.js', import.meta.url));
+    const worker = createTaskWorker();
     this.worker = worker;
     this.workerRevision++;
 
@@ -74,6 +81,10 @@ export class TaskProcess {
    */
   replaceState(new_state) {
     if (workUint64(new_state.block_start) < workUint64(this.state.block_start)) return;
+    // A raid can be reopened at the same height, so an older snapshot is
+    // recognised by when it was read as well as by its opening block.
+    if (this.state.rules_height !== null && new_state.rules_height !== null
+        && workUint64(new_state.rules_height) < workUint64(this.state.rules_height)) return;
     if (this.state.isSameWork(new_state)) {
       this.state.updateRules(new_state);
       this.updateWorker();

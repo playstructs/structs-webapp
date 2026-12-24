@@ -14,9 +14,9 @@ globalThis.document=new EventTarget();document.visibilityState='visible';
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const pending=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};};
 function fixture(){
-  const state={persistenceEnabled:true,currentBlockHeight:3353001,signingAccount:{address:'fixture-address'},
+  const state={persistenceEnabled:true,currentBlockHeight:4796001,signingAccount:{address:'fixture-address'},
     keyPlayers:{[PLAYER_TYPES.PLAYER]:{id:'1-1'}},isSessionCurrent:()=>true};
-  const control={owner:'1-1',height:'3353001',reads:0,revoked:0,delay:null,fail:false};
+  const control={owner:'1-1',height:'4796001',reads:0,revoked:0,delay:null,fail:false};
   const query={closed:false,readSnapshot:async read=>{
     control.reads++;
     const owner=control.owner,height=control.height;
@@ -37,9 +37,9 @@ async function authorityTests(){
   const f=fixture();f.manager.start();await f.manager.request();
   assert.equal(f.control.revoked,0,'permission loss without ownership loss does not erase a key');
   f.control.fail=true;await f.manager.request();assert.equal(f.control.revoked,0,'an outage is not revocation');
-  f.control.fail=false;f.control.owner='';f.control.height='3353000';await f.manager.request();
+  f.control.fail=false;f.control.owner='';f.control.height='4796000';await f.manager.request();
   assert.equal(f.control.revoked,0,'older native state cannot close a newer indexed session');
-  f.control.height='3353001';window.dispatchEvent(new Event('focus'));await f.manager.request();
+  f.control.height='4796001';window.dispatchEvent(new Event('focus'));await f.manager.request();
   assert.equal(f.control.revoked,1);assert.equal(f.manager.session,null);
   const lost=fixture();lost.manager.start();await lost.manager.request();lost.control.owner='';
   await new Promise(resolve=>setTimeout(resolve,45));assert.equal(lost.control.revoked,1,'polling recovers a missing notification');
@@ -98,9 +98,9 @@ async function localSessionTests(){
   // A notification can request proof but cannot navigate or erase the wallet.
   const fresh=new GameState();fresh.signingAccount={address:'fixture-address'};fresh.thisGuild={id:'0-1'};
   fresh.keyPlayers[PLAYER_TYPES.PLAYER].id='1-1';let requested=0;
-  const listener=new PlayerAddressRevokedListener(fresh,{},'fixture-address',{request(height){assert.equal(height,'3353002');requested++;}});
+  const listener=new PlayerAddressRevokedListener(fresh,{},'fixture-address',{request(height){assert.equal(height,'4796002');requested++;}});
   MenuPage.router.goto=()=>{throw new Error('Unverified notification navigated');};
-  listener.handler({category:'player_address',subject:'structs.player.0-1.1-1',status:'revoked',address:'fixture-address',block_height:'3353002'});
+  listener.handler({category:'player_address',subject:'structs.player.0-1.1-1',status:'revoked',address:'fixture-address',block_height:'4796002'});
   assert.equal(requested,1);assert.equal(fresh.signingAccount.address,'fixture-address');
 }
 async function revokedWorkTests(){
@@ -116,7 +116,7 @@ async function revokedWorkTests(){
   globalThis.setInterval=(...args)=>{const id=originalInterval(...args);intervals.push(id);return id;};
   const tasks=new TaskManager(f.state,{},f.signer,factory);
   globalThis.setInterval=originalInterval;
-  const task=factory.initStructTask('5-1','BUILD',3353000,'1000000');
+  const task=factory.initStructTask('5-1','BUILD',4796000,'1000000');
   const process=new TaskProcess(task);tasks.processes[task.getPID()]=process;
   const signal=tasks.proofController.signal;
   const listener=()=>{workerReplies++;};window.addEventListener(EVENTS.TASK_WORKER_CHANGED,listener);

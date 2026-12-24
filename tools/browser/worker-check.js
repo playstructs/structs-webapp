@@ -7,10 +7,10 @@ import {EVENTS} from '../../src/js/constants/Events';
 // Exercises the browser's actual Worker loader without a wallet or RPC client.
 if (!['127.0.0.1', 'localhost.'].includes(location.hostname)) throw new Error('Isolated localhost fixture required');
 const status = document.getElementById('status');
-const state = new TaskStateFactory().initStructTask('5-1', TASK_TYPES.BUILD, '3353000', '25');
+const state = new TaskStateFactory().initLocalTask(TASK_TYPES.BUILD, '5-1', '5-1', '4796000', 25n);
 state.nonce_start = 0;
 state.nonce_current = 0;
-state.setBlockCheckpoint('3353025');
+state.setBlockCheckpoint('4796025');
 const task = new TaskProcess(state);
 const deadline = setTimeout(() => finish('FAILED: worker did not complete'), 15000);
 function finish(message) {
@@ -22,7 +22,7 @@ function finish(message) {
 function changed(event) {
   if (event.state.status === TASK_STATUS.TERMINATED) finish('FAILED: worker unavailable or incompatible');
   if (event.state.status !== TASK_STATUS.COMPLETED) return;
-  const valid = state.isSameWork(event.state) && event.state.checkResultHashDifficulty();
+  const valid = state.isSameWork(event.state) && event.state.checkResultProof();
   finish(valid ? 'PASSED: fingerprinted worker completed a valid proof. No chain transaction.' : 'FAILED: invalid proof');
 }
 window.addEventListener(EVENTS.TASK_WORKER_CHANGED, changed);

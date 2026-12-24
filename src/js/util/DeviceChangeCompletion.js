@@ -3,7 +3,7 @@ import {MsgAddressRevoke, MsgPermissionSetOnAddress} from "../ts/structs.structs
 import {CHAIN} from "../constants/ChainConstants";
 import {TX_STATUS} from "../models/SigningTransaction";
 import {deviceChangeIntent} from "./DeviceChangeIntent";
-import {exactQueryHeight, protocolAtHeight, validateSigningSnapshot} from "./ChainProtocol";
+import {exactQueryHeight, validateSigningSnapshot} from "./ChainProtocol";
 import {submissionBytes} from "./SignedSubmission";
 import {pollUntil} from "./PollUntil";
 import {uint64} from "./ExactInteger";
@@ -28,12 +28,8 @@ export function deviceChangeCommit(tx) {
     throw new Error('Device change needs matching committed evidence');
   }
   const height = exactQueryHeight(response.height);
-  if (
-    protocolAtHeight(response.chainId, height) !== intent.context.protocol
-    || submission.protocol !== intent.context.protocol
-    || BigInt(height) < BigInt(intent.context.source_height)
-  ) {
-    throw new Error('Device inclusion changed protocol');
+  if (BigInt(height) < BigInt(intent.context.source_height)) {
+    throw new Error('Device inclusion predates its intent');
   }
   const body = TxBody.decode(TxRaw.decode(submissionBytes(submission)).bodyBytes);
   const type = intent.operation === 'revoke' ? 'MsgAddressRevoke' : 'MsgPermissionSetOnAddress';
@@ -67,7 +63,7 @@ export function deviceChangeRefreshReady(response, expected) {
       chain.address !== intent.address
       || chain.player_id !== intent.ownerId
       || BigInt(response.meta.height) < BigInt(height)
-      || chain.protocol !== protocolAtHeight(chain.chain_id, chain.source_height)
+      || chain.protocol !== CHAIN.PROTOCOL
     ) {
       return false;
     }
@@ -75,14 +71,9 @@ export function deviceChangeRefreshReady(response, expected) {
     if (indexed && indexed.address !== intent.address) return false;
     if (chain.registered_player_id !== indexedOwner) return false;
     if (indexedOwner && uint64(chain.permissions) !== uint64(indexed.permissions)) return false;
-    if (intent.context.protocol === CHAIN.PROTOCOL) {
-      const nonce = uint64(chain.proof_nonce);
-      const before = uint64(intent.context.proof_nonce);
-      if (nonce < before || (intent.operation === 'revoke' && chain.registered_player_id !== '' && nonce === before)) {
-        return false;
-      }
-    }
-    return true;
+    const nonce = uint64(chain.proof_nonce);
+    const before = uint64(intent.context.proof_nonce);
+    return nonce > before || (nonce === before && (intent.operation !== 'revoke' || chain.registered_player_id === ''));
   } catch {
     return false;
   }

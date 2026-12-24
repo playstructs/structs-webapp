@@ -2,12 +2,11 @@ import {QueryClientImpl as StructsQuery} from "../ts/structs.structs/types/struc
 import {QueryClientImpl as BankQuery} from "cosmjs-types/cosmos/bank/v1beta1/query";
 import {QueryClientImpl as StakingQuery} from "cosmjs-types/cosmos/staking/v1beta1/query";
 import {BondStatus} from "cosmjs-types/cosmos/staking/v1beta1/staking";
-import {CHAIN} from "../constants/ChainConstants";
 import {validateSigningSnapshot} from "../util/ChainProtocol";
 import {transferAddress} from "../util/TransferIntent";
 import {legacyDecimalFromWire} from "../util/MessagePayload";
 import {reactorState} from "../util/ReactorState";
-import {availableReactorStake, reactorValidatorAddress} from "./ReactorPreparation";
+import {reactorValidatorAddress} from "./ReactorPreparation";
 import {readVaultFunding} from "./VaultFunding";
 import {isUint64} from "../util/ExactInteger";
 
@@ -19,7 +18,6 @@ import {isUint64} from "../util/ExactInteger";
  * @param {object} indexed
  * @param {string} ownerId
  * @param {string} guildId
- * @param {string|number} legacyRatio
  * @param {object|null} fundingPlayer
  * @param {string|null} accountAddress
  * @return {Promise<object>} see reactorState()
@@ -29,11 +27,10 @@ export async function readReactorSnapshot(
   indexed,
   ownerId,
   guildId,
-  legacyRatio,
   fundingPlayer = null,
   accountAddress = null
 ) {
-  const signing = validateSigningSnapshot(indexed.snapshot_meta, {chainId: rpc.chainId, height: rpc.height}, ['inventory']);
+  validateSigningSnapshot(indexed.snapshot_meta, {chainId: rpc.chainId, height: rpc.height}, ['inventory']);
   const query = new StructsQuery(rpc);
   const staking = new StakingQuery(rpc);
   const player = (await query.Player({id: ownerId})).Player;
@@ -66,17 +63,14 @@ export async function readReactorSnapshot(
     throw new Error('Staking parameters unavailable');
   }
 
-  let source = transferAddress(player.primaryAddress);
-  if (signing.protocol === CHAIN.PROTOCOL) {
-    const vault = await query.Vault({ownerId});
-    if (vault.ownerId !== ownerId || typeof vault.provisioned !== 'boolean') {
-      throw new Error('Invalid reactor vault');
-    }
-    source = transferAddress(vault.address);
+  const vault = await query.Vault({ownerId});
+  if (vault.ownerId !== ownerId || typeof vault.provisioned !== 'boolean') {
+    throw new Error('Invalid reactor vault');
   }
+  const source = transferAddress(vault.address);
 
   let funds;
-  if (signing.protocol === CHAIN.PROTOCOL && fundingPlayer !== null) {
+  if (fundingPlayer !== null) {
     if (fundingPlayer.id !== ownerId) {
       throw new Error('Reactor funding owner changed');
     }
@@ -100,15 +94,6 @@ export async function readReactorSnapshot(
   }
 
   let ratio = 1n;
-  let legacyAvailable = null;
-  if (signing.protocol !== CHAIN.PROTOCOL) {
-    const value = String(legacyRatio);
-    if (!isUint64(value) || BigInt(value) % 1000n) {
-      throw new Error('Legacy reactor ratio unavailable');
-    }
-    ratio = BigInt(value) / 1000n;
-    legacyAvailable = (await availableReactorStake(staking, source, validatorAddress, params.maxEntries)).toString();
-  }
   if (validator.jailed || validator.status !== BondStatus.BOND_STATUS_BONDED) {
     ratio = 0n;
   }
@@ -118,7 +103,6 @@ export async function readReactorSnapshot(
     guildId,
     reactorId: reactor.id,
     validator: validatorAddress,
-    protocol: signing.protocol,
     height: rpc.height,
     source,
     funds,
@@ -126,6 +110,5 @@ export async function readReactorSnapshot(
     commission: legacyDecimalFromWire(reactor.defaultCommission),
     ratio,
     maxEntries: params.maxEntries,
-    legacyAvailable,
   });
 }

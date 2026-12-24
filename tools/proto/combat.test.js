@@ -15,7 +15,7 @@ function freeze(value) {
 }
 
 async function main() {
-  assert.equal(captured.release, '96cea3a322c406b46ca1feb880dc4497ebd9353f');
+  assert.equal(captured.release, '0cc3a0b9ec0974dcfd668ab862f9ab562ec0575d');
   assert.equal(captured.fixtures.length, 14);
   for (const fixture of captured.fixtures) {
     const detail = freeze(JSON.parse(fixture.event.attributes.find(row => row.key === 'eventAttackDetail').value));

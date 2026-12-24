@@ -1,3 +1,6 @@
+/** One gram of Alpha in ualpha, the unit exact balances are kept in. */
+const GRAM = 1000000n;
+
 export class NumberFormatter {
 
   constructor() {
@@ -45,16 +48,6 @@ export class NumberFormatter {
     return Math.trunc(Number(number) || 0).toLocaleString('en-US');
   }
 
-  /** Format exact whole units with the same truncating display suffixes. */
-  formatExact(value) {
-    const digits = String(value);
-    if (!/^(0|[1-9][0-9]*)$/.test(digits)) throw new Error('Invalid exact display amount');
-    if (digits.length <= 3) return digits;
-    const leading = (digits.length - 1) % 3 + 1;
-    const unit = this.scale[(digits.length - leading) / 3];
-    return unit ? digits.slice(0, leading) + unit : digits;
-  }
-
   /**
    * Unit labels by power of 1000, cased as the Figma status bar writes them
    * ("+7.63kw"). Plan TODO-6 decides the casing; change it here only.
@@ -92,8 +85,8 @@ export class NumberFormatter {
   /**
    * Watts as an amount rather than a change: unsigned, in the largest unit that
    * fits, truncated to two decimals with trailing zeros dropped, and the unit in
-   * small type: "575w", "7kw", "7.25kw". For the menu header's load/capacity and
-   * a struct's power cost. Safe as HTML: formatter output only.
+   * small type: "575w", "7kw", "7.25kw". For the menu header's load/capacity, a
+   * struct's power cost and the energy figures on the menu pages. Safe as HTML: formatter output only.
    *
    * @param {number|string|bigint} watts
    * @return {string}
@@ -135,6 +128,30 @@ export class NumberFormatter {
   formatGramsHTML(grams) {
     const {value, unit} = this.formatMass(grams);
     return `${value}<small class="sui-unit">${unit}</small>`;
+  }
+
+  /**
+   * An exact balance, for amounts whose fraction of a gram matters: "1.5g".
+   * From 1kg up it reads like every other mass, "1.23kg".
+   *
+   * @param {bigint} ualpha
+   * @return {string} safe as HTML: formatter output only
+   */
+  formatAlphaHTML(ualpha) {
+    return ualpha < 1000n * GRAM ? this.formatAlphaExactHTML(ualpha) : this.formatGramsHTML(ualpha / GRAM);
+  }
+
+  /**
+   * Every digit in grams, grouped by thousands: "1,234.5g". For amounts the
+   * player adjusts gram by gram, where "1.23kg" would hide each step.
+   *
+   * @param {bigint} ualpha
+   * @return {string} safe as HTML: formatter output only
+   */
+  formatAlphaExactHTML(ualpha) {
+    const whole = (ualpha / GRAM).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const fraction = (ualpha % GRAM).toString().padStart(6, '0').replace(/0+$/, '');
+    return `${whole}${fraction ? `.${fraction}` : ''}<small class="sui-unit">${NumberFormatter.MASS_UNITS[0]}</small>`;
   }
 
   /**

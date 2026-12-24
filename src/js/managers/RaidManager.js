@@ -99,6 +99,7 @@ export class RaidManager {
    */
   async loadRaidEnemyData(assertCurrent = () => {}) {
     assertCurrent();
+    const playerId = this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].id;
     const [
       player,
       height,
@@ -108,23 +109,25 @@ export class RaidManager {
       playerFleet, // Needs updating as fleet would be away now
       structs,
     ] = await startupReads([
-      () => this.guildAPI.getPlayer(this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].id),
-      () => this.guildAPI.getPlayerLastActionBlockHeight(this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].id),
+      () => this.guildAPI.getPlayer(playerId),
+      () => this.guildAPI.getPlayerLastActionBlockHeight(playerId),
       () => this.guildAPI.getPlanet(this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].planetRaidInfo.planet_id),
       () => this.guildAPI.getPlanetaryShieldInfo(this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].planetRaidInfo.planet_id),
-      () => this.guildAPI.getFleetByPlayerId(this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].id),
+      () => this.guildAPI.getFleetByPlayerId(playerId),
       () => this.guildAPI.getFleetByPlayerId(this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id),
-      () => this.guildAPI.getStructsByPlayerId(this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].id)
+      () => this.structManager.readStructs(playerId)
     ]);
 
     assertCurrent();
+    // The raid ended while this was loading.
+    if (this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].id !== playerId) return;
     this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].setPlayer(player);
     this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].setLastActionBlockHeight(this.gameState.currentBlockHeight, height);
     this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].setPlanet(planet);
     this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].setPlanetShieldInfo(shieldInfo, this.gameState.currentBlockHeight);
     this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].setFleet(raidEnemyFleet);
     this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setFleet(playerFleet);
-    this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].setStructs(structs);
+    this.structManager.setStructs(PLAYER_TYPES.RAID_ENEMY, structs);
   }
 
   /**
@@ -155,6 +158,7 @@ export class RaidManager {
    */
   async loadPlanetRaiderData(assertCurrent = () => {}) {
     assertCurrent();
+    const playerId = this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].id;
     const [
       player,
       height,
@@ -162,18 +166,20 @@ export class RaidManager {
       structs,
       shieldInfo
     ] = await startupReads([
-      () => this.guildAPI.getPlayer(this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].id),
-      () => this.guildAPI.getPlayerLastActionBlockHeight(this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].id),
-      () => this.guildAPI.getFleetByPlayerId(this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].id),
-      () => this.guildAPI.getStructsByPlayerId(this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].id),
+      () => this.guildAPI.getPlayer(playerId),
+      () => this.guildAPI.getPlayerLastActionBlockHeight(playerId),
+      () => this.guildAPI.getFleetByPlayerId(playerId),
+      () => this.structManager.readStructs(playerId),
       () => this.guildAPI.getPlanetaryShieldInfo(this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].planetRaidInfo.planet_id),
     ]);
 
     assertCurrent();
+    // The raid ended while this was loading.
+    if (this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].id !== playerId) return;
     this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].setPlayer(player);
     this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].setLastActionBlockHeight(this.gameState.currentBlockHeight, height);
     this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].setFleet(fleet);
-    this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].setStructs(structs);
+    this.structManager.setStructs(PLAYER_TYPES.PLANET_RAIDER, structs);
     this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setPlanetShieldInfo(shieldInfo, this.gameState.currentBlockHeight);
   }
 

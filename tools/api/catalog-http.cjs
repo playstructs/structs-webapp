@@ -145,7 +145,8 @@ async function ready(base) {
             const missing = await request(base,eventPath.replace('123456','123457'));
             assert.equal(missing.status,200);assert.equal((await missing.json()).data,null);
             checks += 4;
-            for (const [route, models] of [['/api/struct/type', []], ['/api/work/player/1-990970', ['work']]]) {
+            for (const [route, models] of [['/api/struct/type', []], ['/api/work/player/1-990970', ['work']],
+                ['/api/production/player/1-990970', ['work']]]) {
                 assert.equal((await request(base, route, false)).status, 401);
                 const response = await request(base, route);
                 assert.equal(response.status, 200, surface + ' stamped catalog/work read');

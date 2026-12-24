@@ -15,7 +15,7 @@ class ApiReadinessResponseTest extends ApiManagerTestCase
         $db->expects($this->once())->method('executeStatement')->with('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
         $db->expects($this->once())->method('commit');
         $db->expects($this->once())->method('fetchAllAssociative')->willReturn([]);
-        $meta = ['height' => null, 'indexed_height' => '3353000', 'data_ready' => false, 'transaction_ready' => false];
+        $meta = ['height' => null, 'indexed_height' => '4796000', 'data_ready' => false, 'transaction_ready' => false];
         $db->expects($this->once())->method('fetchAssociative')
             ->with($this->stringContains('structs.api_readiness(ARRAY[:model0]::text[])'), ['model0' => 'work'])
             ->willReturn(['meta' => json_encode($meta)]);
@@ -40,9 +40,9 @@ class ApiReadinessResponseTest extends ApiManagerTestCase
     public function testBlockKeepsLegacyFieldsAndAddsIndexedProtocolMetadata(): void
     {
         $db = $this->createMock(Connection::class);
-        $row = ['chain_id' => 'structstestnet-111', 'height' => 3352999, 'tip_height' => 3353000,
+        $row = ['chain_id' => 'structstestnet-111', 'height' => 4795999, 'tip_height' => 4796000,
             'lag_blocks' => 1, 'status' => 'current', 'updated_at' => '2026-10-29 12:00:00+00'];
-        $meta = ['height' => '3352999', 'protocol' => 'v0.21.0', 'observed_protocol' => 'v0.22.0',
+        $meta = ['height' => '4795999', 'protocol' => 'v0.22.0', 'observed_protocol' => 'v0.24.0',
             'data_ready' => true, 'transaction_ready' => false];
         $db->expects($this->once())->method('beginTransaction');
         $db->expects($this->once())->method('commit');

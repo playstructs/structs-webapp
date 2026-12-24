@@ -18,7 +18,9 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Performance Review state sync. Every route is for the logged-in player only.
+ * Performance Review state sync. Every route is for the logged-in player only, whom the
+ * client also names in the URL (?player_id=) so a cache keyed by URL, such as a host's
+ * proxy, cannot answer one player with another's review.
  *
  * The routes carry a priority so GET /api/player/{player_id} can never capture
  * "objective-state" or "objective-facts" as a player id.
@@ -32,9 +34,9 @@ class ObjectiveController extends AbstractController
      * @throws Exception
      */
     #[Route('/api/player/objective-state', name: 'api_get_player_objective_state', methods: ['GET'], priority: 10)]
-    public function getState(EntityManagerInterface $entityManager, Security $security): Response
+    public function getState(Request $request, EntityManagerInterface $entityManager, Security $security): Response
     {
-        return (new ObjectiveStateManager($entityManager))->getState($security);
+        return (new ObjectiveStateManager($entityManager))->getState($request, $security);
     }
 
     /**
@@ -65,8 +67,8 @@ class ObjectiveController extends AbstractController
      * @throws Exception
      */
     #[Route('/api/player/objective-facts', name: 'api_get_player_objective_facts', methods: ['GET'], priority: 10)]
-    public function getFacts(EntityManagerInterface $entityManager, Security $security): Response
+    public function getFacts(Request $request, EntityManagerInterface $entityManager, Security $security): Response
     {
-        return (new ObjectiveStateManager($entityManager))->getFacts($security);
+        return (new ObjectiveStateManager($entityManager))->getFacts($request, $security);
     }
 }

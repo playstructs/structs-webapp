@@ -172,7 +172,7 @@ export class ObjectiveStateStore {
    * @return {Promise<void>}
    */
   async pull(lifecycle = this.lifecycle) {
-    const data = await this.guildAPI.getObjectiveState({signal: lifecycle?.signal});
+    const data = await this.guildAPI.getObjectiveState(this.playerId, {signal: lifecycle?.signal});
     // A copy fetched for an ended session (another player since) is never merged.
     if (!this.current(lifecycle)) {
       return;
@@ -194,7 +194,7 @@ export class ObjectiveStateStore {
     const sentVersion = this.version;
     const pushing = (async () => {
       try {
-        const data = await this.guildAPI.putObjectiveState(this.state, {signal: lifecycle.signal});
+        const data = await this.guildAPI.putObjectiveState(this.playerId, this.state, {signal: lifecycle.signal});
         if (!this.current(lifecycle)) {
           return;
         }
@@ -354,7 +354,7 @@ export class ObjectiveStateStore {
       return;
     }
     try {
-      this.fetchFn(ObjectiveStateStore.API_PATH, {
+      this.fetchFn(`${ObjectiveStateStore.API_PATH}?player_id=${this.playerId}`, {
         method: 'PUT',
         keepalive: true,
         credentials: 'same-origin',

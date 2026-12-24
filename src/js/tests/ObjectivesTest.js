@@ -19,6 +19,8 @@ import {MAP_CONTAINER_IDS} from "../constants/MapConstants";
 import {hasCopy, PENDING_COPY, t} from "../i18n/Copy";
 import {MapDialogueInterrupted} from "../framework/MapDialogue";
 import {SUIOffcanvas} from "../sui/SUIOffcanvas";
+import {Production} from "../models/Production";
+import {PRODUCTION_MENUS} from "../constants/ProductionConstants";
 
 const NOW = 1764600000000;
 
@@ -41,6 +43,12 @@ function makeStruct(id, typeName, extra = {}) {
   };
 }
 
+function makeProduction(category, extra = {}) {
+  return Object.assign(new Production(), {
+    category, struct_id: '5-2', required: category === 'MINE' ? 3 : 6, deadline: String(NOW / 1000), ...extra,
+  });
+}
+
 function makeWorld() {
   const structs = {'5-1': makeStruct('5-1', 'Command Ship', {operating_ambit: 'space'})};
   const keyPlayer = {
@@ -56,6 +64,8 @@ function makeWorld() {
   };
   const gameState = {
     keyPlayers: {[PLAYER_TYPES.PLAYER]: keyPlayer},
+    production: [],
+    currentBlockTime: NOW,
     structTypes: {
       getStructTypeById: id => TYPES.find(type => type.id === id),
       getStructType: name => TYPES.find(type => type.type === name),
@@ -187,7 +197,7 @@ export class ObjectivesTest extends DTestSuite {
       }
     }
     [...ARRIVAL, ...INTRO, OBJECTIVES_MENU_HINT, ...JOURNAL_INTRO].forEach(checkStep);
-    this.assertEquals(OBJECTIVES.length, 14);
+    this.assertEquals(OBJECTIVES.length, 23);
   });
 
   everyLockedJournalEntryCanBeUnlockedTest = new DTest('everyLockedJournalEntryCanBeUnlockedTest', function() {
@@ -212,14 +222,14 @@ export class ObjectivesTest extends DTestSuite {
     store.apply({s: {intro: NOW, 'trigger.intro': NOW}});
     engine.evaluate();
     this.assertEquals(has(store.state, 'alpha.deploy-extractor', 'a'), true);
-    this.assertArrayEquals(unlocked.map(([entry]) => entry), ['howto.battlegrounds']);
+    this.assertArrayEquals(unlocked.map(([entry]) => entry), ['howto.battlegrounds', 'howto.planetary-structs']);
     this.assertEquals(ticks.at(-1), 'Objectives Updated');
 
     keyPlayer.structs['5-2'] = makeStruct('5-2', 'Ore Extractor');
     engine.evaluate();
     this.assertEquals(has(store.state, 'alpha.deploy-extractor', 'c'), true);
-    this.assertEquals(has(store.state, 'alpha.extract-ore', 'a'), true);
-    // The Tank needs Extract Ore to have been given, which happens in the same pass.
+    this.assertEquals(has(store.state, 'alpha.locate-ore', 'a'), true);
+    // The Tank needs Locate Ore to have been given, which happens in the same pass.
     this.assertEquals(has(store.state, 'combat.deploy-tank', 'a'), true);
     this.assertEquals(unlocked.some(([entry, announce]) => entry === 'codex.ls-0-laser-sword-ore-extractor' && announce), true);
   });
@@ -239,18 +249,120 @@ export class ObjectivesTest extends DTestSuite {
     this.assertEquals(has(store.state, 'alpha.extract-ore', 'c'), true);
     // A Refinery already standing completes Deploy a Refinery straight away (plan D2).
     this.assertEquals(has(store.state, 'alpha.deploy-refinery', 'c'), true);
-    this.assertEquals(has(store.state, 'alpha.refine-ore', 'a'), true);
-    this.assertEquals(has(store.state, 'alpha.refine-ore', 'c'), false);
+    this.assertEquals(has(store.state, 'alpha.prep-clean-room', 'a'), true);
+    this.assertEquals(has(store.state, 'alpha.prep-clean-room', 'c'), false);
 
     engine.recordFacts({refined: NOW, reactor_infused: NOW, seized: null, mined: NOW});
     this.assertEquals(has(store.state, 'alpha.infuse-reactor', 'c'), true);
     this.assertEquals(store.state.f['deploy.field-generator'] > 0, true);
   });
 
+  dailyStepsAreGivenAsTheirCooldownEndsTest = new DTest('dailyStepsAreGivenAsTheirCooldownEndsTest', function() {
+    const {gameState, keyPlayer} = makeWorld();
+    keyPlayer.structs['5-2'] = makeStruct('5-2', 'Ore Extractor');
+    const store = makeStore({v: 1, e: 0, s: {'trigger.intro': NOW}});
+    const {engine, unlocked} = makeEngine(store, gameState);
+    const show = (category, extra) => {
+      gameState.production = [makeProduction(category, extra)];
+      engine.recordProduction();
+      engine.evaluate();
+    };
+    const given = id => has(store.state, id, 'a');
+    const done = id => has(store.state, id, 'c');
+
+    // The objectives cover the chain's steps in the menus' order.
+    const chains = {
+      MINE: ['alpha.locate-ore', 'alpha.mining-laser', 'alpha.extract-ore'],
+      REFINE: ['alpha.prep-clean-room', 'alpha.protection-grid', 'alpha.load-ore', 'alpha.mix-chemical-bath', 'alpha.purify-ore', 'alpha.refine-ore'],
+    };
+    for (const [category, ids] of Object.entries(chains)) {
+      const required = ids.length;
+      this.assertEquals(PRODUCTION_MENUS[category].steps.length, required);
+      if (category === 'REFINE') {
+        keyPlayer.structs['5-3'] = makeStruct('5-3', 'Ore Refinery');
+      }
+      show(category, {online: true});
+      ids.forEach((id, index) => {
+        const step = index + 1;
+        this.assertEquals(given(id), true);
+        this.assertEquals(done(id), false);
+        // Solved for today: the next one waits for the Daily Reset.
+        show(category, {solved_today: true, progress: step === required ? 0 : step});
+        if (step === required) {
+          engine.recordFact(category === 'MINE' ? 'mined' : 'refined', NOW);
+        }
+        this.assertEquals(done(id), true);
+        if (step < required) {
+          this.assertEquals(given(ids[step]), false);
+          show(category, {progress: step});
+        }
+      });
+    }
+
+    this.assertEquals(given('alpha.infuse-reactor'), true);
+    this.assertEquals(given('contextual.restart-extraction'), false);
+    this.assertEquals(unlocked.some(([entry]) => entry === 'codex.hoag-incident'), true);
+  });
+
+  aLostRunIsRestartedOnceTest = new DTest('aLostRunIsRestartedOnceTest', function() {
+    const {gameState} = makeWorld();
+    const store = makeStore({v: 1, e: 0, s: {'trigger.intro': NOW}});
+    const {engine} = makeEngine(store, gameState);
+    const show = (category, extra) => {
+      gameState.production = [makeProduction(category, extra)];
+      engine.recordProduction();
+      engine.evaluate();
+    };
+
+    for (const [category, id] of [['MINE', 'contextual.restart-extraction'], ['REFINE', 'contextual.restart-refinement']]) {
+      // A run never started, or paid out, was not lost.
+      show(category, {});
+      show(category, {solved_today: true});
+      this.assertEquals(has(store.state, id, 'a'), false);
+
+      show(category, {progress_reset: true});
+      this.assertEquals(has(store.state, id, 'a'), true);
+      this.assertEquals(has(store.state, id, 'c'), false);
+      show(category, {solved_today: true, progress: 1});
+      this.assertEquals(has(store.state, id, 'c'), true);
+    }
+  });
+
+  stepsBehindAnOlderAlphaOreAreFilledInSilentlyTest = new DTest('stepsBehindAnOlderAlphaOreAreFilledInSilentlyTest', function() {
+    const {gameState, keyPlayer} = makeWorld();
+    keyPlayer.structs['5-3'] = makeStruct('5-3', 'Ore Refinery');
+    // Mined and refined, and caught up, before the daily steps had objectives.
+    const old = ['alpha.deploy-extractor', 'alpha.extract-ore', 'alpha.deploy-refinery', 'alpha.refine-ore'];
+    const store = makeStore({v: 1, e: 0,
+      s: {catchup: NOW, 'trigger.intro': NOW, 'fact.mined': NOW, 'fact.refined': NOW,
+        ...Object.fromEntries(old.flatMap(id => [[`dlg.${id}.a`, NOW], [`dlg.${id}.c`, NOW]]))},
+      o: {...Object.fromEntries(old.map(id => [id, {a: NOW, c: NOW, d: NOW}])), 'alpha.infuse-reactor': {a: NOW}},
+    });
+    const {engine, ticks} = makeEngine(store, gameState);
+    const director = new DialogueDirector({gameState, store, mapDialogue: {}, isMapClear: () => true, locks: null});
+
+    engine.evaluate();
+
+    for (const id of ['alpha.locate-ore', 'alpha.mining-laser', 'alpha.prep-clean-room', 'alpha.purify-ore']) {
+      this.assertEquals(has(store.state, id, 'c') && has(store.state, id, 'd'), true);
+    }
+    this.assertEquals(ObjectivesOffcanvas.rows(store.state).completed.length, 0);
+    this.assertEquals(director.pendingBatches().some(batch => /locate|laser|clean|grid|load|bath|purify/.test(batch.key)), false);
+    // Only Deploy a Tank, given now that Locate Ore is, is news.
+    this.assertArrayEquals(ticks, ['Objectives Updated']);
+    this.assertEquals(engine.evaluate(), 0);
+  });
+
+  emptyPanelSaysSoTest = new DTest('emptyPanelSaysSoTest', function() {
+    const {gameState} = makeWorld();
+    const panel = new ObjectivesOffcanvas(gameState, {store: makeStore(), isDisclosed: () => false});
+    this.assertEquals(panel.renderHTML().includes('No current objectives.'), true);
+  });
+
   combatObjectivesReadTheGameStateTest = new DTest('combatObjectivesReadTheGameStateTest', function() {
     const {gameState, keyPlayer} = makeWorld();
     const store = makeStore({v: 1, e: 0, s: {'trigger.intro': NOW}, o: {
-      'alpha.deploy-extractor': {a: NOW, c: NOW}, 'alpha.extract-ore': {a: NOW}, 'combat.deploy-tank': {a: NOW},
+      'alpha.deploy-extractor': {a: NOW, c: NOW}, 'alpha.locate-ore': {a: NOW}, 'combat.deploy-tank': {a: NOW},
     }});
     const {engine} = makeEngine(store, gameState);
 
@@ -295,6 +407,7 @@ export class ObjectivesTest extends DTestSuite {
     // Planet depleted, then a new planet. As NewPlanetListener does it, the
     // player's planet_id changes before the new planet loads; picked up in that
     // gap, the objective still records the depleted planet.
+    engine.recordFact('mined', NOW);
     keyPlayer.planet.undiscovered_ore = 0;
     keyPlayer.player.planet_id = '2-7';
     engine.evaluate();
@@ -556,6 +669,166 @@ export class ObjectivesTest extends DTestSuite {
     } finally {
       engine.stop();
     }
+  });
+
+  aShipThatHasNotLoadedIsNotLostTest = new DTest('aShipThatHasNotLoadedIsNotLostTest', async function() {
+    const none = {command_struct: ''};
+    const cases = [
+      // Signup: the fleet is here, the ship is not in the history yet.
+      {fleet: none, facts: {struct_types: {}}, lost: false},
+      // In the history, but too new for its absence to mean anything.
+      {fleet: none, facts: {struct_types: {'Command Ship': NOW - 60000}}, lost: false},
+      // The fleet names a ship this page has not loaded.
+      {fleet: {command_struct: '5-1'}, facts: {struct_types: {'Command Ship': NOW - 86400000}}, lost: false},
+      // The ship reaches the page while its history is being read.
+      {fleet: none, facts: {struct_types: {'Command Ship': NOW - 86400000}}, late: true, lost: false},
+      // Lost while the page was closed: they had one yesterday.
+      {fleet: none, facts: {struct_types: {'Command Ship': NOW - 86400000}}, lost: true},
+    ];
+
+    for (const {fleet, facts, late, lost} of cases) {
+      const {gameState, keyPlayer} = makeWorld();
+      const ship = keyPlayer.structs['5-1'];
+      const arrive = () => {
+        keyPlayer.fleet = {command_struct: '5-1'};
+        keyPlayer.structs = {'5-1': ship};
+      };
+      keyPlayer.fleet = fleet;
+      keyPlayer.structs = {};
+      const store = makeStore({v: 1, e: 0, s: {catchup: NOW, arrival: NOW, intro: NOW, 'trigger.intro': NOW}});
+      const {engine} = makeEngine(store, gameState);
+      engine.ready = false;
+      engine.guildAPI = {getObjectiveFacts: async () => {
+        if (late) {
+          arrive();
+        }
+        return facts;
+      }};
+
+      await engine.start();
+      await settle();
+      engine.stop();
+      this.assertEquals(!!store.state.s['trigger.cmd-ship-destroyed'], lost);
+      this.assertEquals(has(store.state, 'contextual.new-cmd-ship', 'a'), lost);
+
+      // Its arrival is not the replacement of a ship nobody lost.
+      arrive();
+      engine.evaluate();
+      this.assertEquals(has(store.state, 'contextual.new-cmd-ship', 'c'), lost);
+    }
+  });
+
+  engineWaitsForABlockTest = new DTest('engineWaitsForABlockTest', async function() {
+    const {engine} = makeEngine(makeStore(), makeWorld().gameState);
+    const listeners = {};
+    const addEventListener = window.addEventListener;
+    window.addEventListener = (name, callback, options) => { listeners[name] = {callback, options}; };
+    const lifecycle = new AbortController();
+    let arrived = false;
+    try {
+      engine.nextBlock(lifecycle).then(() => { arrived = true; });
+    } finally {
+      window.addEventListener = addEventListener;
+    }
+
+    await settle();
+    this.assertEquals(arrived, false);
+    this.assertEquals(listeners[EVENTS.BLOCK_HEIGHT_CHANGED].options.signal, lifecycle.signal);
+    listeners[EVENTS.BLOCK_HEIGHT_CHANGED].callback();
+    await settle();
+    this.assertEquals(arrived, true);
+  });
+
+  // A device clock 20 minutes fast must not make a new ship look long gone.
+  commandShipAgeGoesByTheChainsClockTest = new DTest('commandShipAgeGoesByTheChainsClockTest', async function() {
+    for (const [age, lost] of [[60000, false], [86400000, true]]) {
+      const {gameState, keyPlayer} = makeWorld();
+      keyPlayer.fleet = {command_struct: ''};
+      keyPlayer.structs = {};
+      gameState.currentBlockTime = null;
+      const store = makeStore({v: 1, e: 0, s: {catchup: NOW, arrival: NOW, intro: NOW, 'trigger.intro': NOW}});
+      const {engine} = makeEngine(store, gameState);
+      engine.ready = false;
+      engine.now = () => NOW + 20 * 60000;
+      engine.guildAPI = {getObjectiveFacts: async () => ({struct_types: {'Command Ship': NOW - age}})};
+      let blockArrives;
+      engine.nextBlock = () => new Promise(resolve => { blockArrives = resolve; });
+
+      await engine.start();
+      await settle();
+      this.assertEquals(!!store.state.s['trigger.cmd-ship-destroyed'], false);
+
+      gameState.currentBlockTime = NOW;
+      blockArrives();
+      await settle();
+      engine.stop();
+      this.assertEquals(!!store.state.s['trigger.cmd-ship-destroyed'], lost);
+    }
+  });
+
+  arrivalPlaysUntilItHasBeenSeenTest = new DTest('arrivalPlaysUntilItHasBeenSeenTest', async function() {
+    const cases = [
+      // New, with or without the tutorial, and again after a reload part way through.
+      {seen: {}, plays: 'arrival,intro'},
+      {seen: {arrival: NOW}, plays: 'intro'},
+      {seen: {arrival: NOW, intro: NOW}, plays: ''},
+      // Playing already, from before every new player got the briefing.
+      {seen: {intro: NOW}, plays: ''},
+    ];
+
+    for (const {seen, plays} of cases) {
+      const {gameState} = makeWorld();
+      const store = makeStore({v: 1, e: 0, s: {catchup: NOW, ...seen}});
+      const {engine, sequences} = makeEngine(store, gameState);
+      engine.ready = false;
+
+      await engine.start();
+      engine.stop();
+      this.assertEquals(sequences.map(sequence => sequence.id).join(), plays);
+    }
+  });
+
+  aReplacementCmdShipHasNotMovedTest = new DTest('aReplacementCmdShipHasNotMovedTest', function() {
+    const {gameState, keyPlayer} = makeWorld();
+    const store = makeStore({v: 1, e: 0, s: {catchup: NOW, arrival: NOW, intro: NOW, 'trigger.intro': NOW}, o: {
+      'combat.deploy-tank': {a: NOW, c: NOW}, 'combat.defend-cmd-ship': {a: NOW, c: NOW},
+    }});
+    const {engine} = makeEngine(store, gameState);
+    engine.start();
+    try {
+      engine.evaluate();
+      this.assertEquals(has(store.state, 'combat.move-cmd-ship', 'a'), true);
+
+      // The ship in space is lost and its replacement is deployed on land.
+      keyPlayer.structs = {'5-9': makeStruct('5-9', 'Command Ship', {operating_ambit: 'land'})};
+      keyPlayer.fleet.command_struct = '5-9';
+      engine.evaluate();
+      this.assertEquals(has(store.state, 'combat.move-cmd-ship', 'c'), false);
+
+      const moved = (struct, previousAmbit) => window.dispatchEvent(gameEvent(EVENTS.STRUCT_MOVED, {struct, previousAmbit}));
+      moved(makeStruct('5-4', 'Tank'), 'air');
+      this.assertEquals(has(store.state, 'combat.move-cmd-ship', 'c'), false);
+
+      // Moving the replacement counts, even back to where the first one was.
+      keyPlayer.structs['5-9'].operating_ambit = 'space';
+      moved(keyPlayer.structs['5-9'], 'land');
+      this.assertEquals(has(store.state, 'combat.move-cmd-ship', 'c'), true);
+    } finally {
+      engine.stop();
+    }
+  });
+
+  anOreCountThatHasNotArrivedIsNotADepletedPlanetTest = new DTest('anOreCountThatHasNotArrivedIsNotADepletedPlanetTest', function() {
+    const {gameState, keyPlayer} = makeWorld();
+    const store = makeStore({v: 1, e: 0, s: {catchup: NOW, arrival: NOW, intro: NOW, 'trigger.intro': NOW}});
+    const {engine} = makeEngine(store, gameState);
+
+    keyPlayer.planet.undiscovered_ore = 0;
+    engine.evaluate();
+    this.assertEquals(has(store.state, 'contextual.new-planet', 'a'), false);
+
+    engine.recordFact('mined', NOW);
+    this.assertEquals(has(store.state, 'contextual.new-planet', 'a'), true);
   });
 
   gameEventsDriveTheEngineAndNothingIsLostBeforeStartTest = new DTest('gameEventsDriveTheEngineAndNothingIsLostBeforeStartTest', function() {
@@ -947,14 +1220,14 @@ export class ObjectivesTest extends DTestSuite {
     document.getElementById = () => null;
     try {
       // 1. The read fails (offline), a retry is scheduled, and a GRASS reconnect reads again at once.
-      let store = open();
+      let store = Object.assign(open(), {playerId: '1-101'});
       const calls = [];
       let fail = true;
       const timers = manualTimers();
       let engine = new ObjectiveEngine({
         gameState, store, timers,
-        guildAPI: {getObjectiveFacts: options => {
-          calls.push(options);
+        guildAPI: {getObjectiveFacts: (playerId, options) => {
+          calls.push({playerId, ...options});
           return fail ? Promise.reject(new Error('offline')) : Promise.resolve(mined);
         }},
         director: {refresh() {}, enqueueSequence() {}},
@@ -964,6 +1237,7 @@ export class ObjectivesTest extends DTestSuite {
       await settle();
       this.assertEquals(calls.length, 1);
       this.assertEquals(!!calls[0]?.signal, true);
+      this.assertEquals(calls[0].playerId, '1-101');
       this.assertArrayEquals(timers.pending.map(timer => timer.delay), [5000]);
       this.assertEquals(has(store.state, 'alpha.extract-ore', 'c'), false);
 

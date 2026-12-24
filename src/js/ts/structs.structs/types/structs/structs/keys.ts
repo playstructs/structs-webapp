@@ -21,6 +21,7 @@ export enum objectType {
   fleet = 9,
   provider = 10,
   agreement = 11,
+  fleetDepot = 12,
   UNRECOGNIZED = -1,
 }
 
@@ -62,6 +63,9 @@ export function objectTypeFromJSON(object: any): objectType {
     case 11:
     case "agreement":
       return objectType.agreement;
+    case 12:
+    case "fleetDepot":
+      return objectType.fleetDepot;
     case -1:
     case "UNRECOGNIZED":
     default:
@@ -95,6 +99,8 @@ export function objectTypeToJSON(object: objectType): string {
       return "provider";
     case objectType.agreement:
       return "agreement";
+    case objectType.fleetDepot:
+      return "fleetDepot";
     case objectType.UNRECOGNIZED:
     default:
       return "UNRECOGNIZED";
@@ -117,6 +123,7 @@ export enum gridAttributeType {
   nonce = 12,
   ready = 13,
   checkpointBlock = 14,
+  connectionCapacityMaximum = 15,
   UNRECOGNIZED = -1,
 }
 
@@ -167,6 +174,9 @@ export function gridAttributeTypeFromJSON(object: any): gridAttributeType {
     case 14:
     case "checkpointBlock":
       return gridAttributeType.checkpointBlock;
+    case 15:
+    case "connectionCapacityMaximum":
+      return gridAttributeType.connectionCapacityMaximum;
     case -1:
     case "UNRECOGNIZED":
     default:
@@ -206,6 +216,8 @@ export function gridAttributeTypeToJSON(object: gridAttributeType): string {
       return "ready";
     case gridAttributeType.checkpointBlock:
       return "checkpointBlock";
+    case gridAttributeType.connectionCapacityMaximum:
+      return "connectionCapacityMaximum";
     case gridAttributeType.UNRECOGNIZED:
     default:
       return "UNRECOGNIZED";

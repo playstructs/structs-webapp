@@ -79,8 +79,8 @@ class PlayerAddressManagerTest extends KernelTestCase
         $proofManager->method('readContext')
             ->willReturn([
                 'chain_id' => 'structstestnet-111',
-                'protocol' => 'v0.22.0',
-                'source_height' => '3353001',
+                'protocol' => 'v0.24.0',
+                'source_height' => '4796001',
                 'player_id' => '1-137',
                 'address' => 'structs15mjft6pe6vlplh70fulqmqprmjdjgn8k3l7fpn',
                 'proof_nonce' => '9007199254740993',

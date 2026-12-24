@@ -2,6 +2,7 @@ import {MenuPage} from "../../framework/MenuPage";
 import {AbstractViewModel} from "../../framework/AbstractViewModel";
 import {GenericResourceComponent} from "../components/GenericResourceComponent";
 import {NumberFormatter} from "../../util/NumberFormatter";
+import {exactAlphaAmount} from "../../util/ReactorIntent";
 
 export class GuildProfileViewModel extends AbstractViewModel {
 
@@ -59,6 +60,14 @@ export class GuildProfileViewModel extends AbstractViewModel {
         await navigator.clipboard.writeText(this.guild.id);
       }
     }.bind(this));
+  }
+
+  /**
+   * @return {string} HTML: the exact amount in grams, as the Reactor page shows it
+   */
+  guildMinimumDisplay() {
+    const minimum = this.guild.join_infusion_minimum_p;
+    return minimum === null ? '' : this.numberFormatter.formatAlphaHTML(exactAlphaAmount(minimum));
   }
 
   renderJoinWarningHTML() {
@@ -210,7 +219,7 @@ export class GuildProfileViewModel extends AbstractViewModel {
                       this.guildMinimumId,
                       'sui-icon-alpha-matter',
                       'Minimum alpha required to join guild',
-                      this.numberFormatter.format(this.guild.join_infusion_minimum)
+                      this.guildMinimumDisplay()
                     )
                   }
                 </div>
@@ -233,7 +242,7 @@ export class GuildProfileViewModel extends AbstractViewModel {
                       this.baseEnergySupplyId,
                       'sui-icon-energy',
                       'Average energy supplied to guild members',
-                      this.numberFormatter.format(this.powerStats.avg_connection_capacity)
+                      this.numberFormatter.formatPowerHTML(this.powerStats.avg_connection_capacity)
                     )
                   }
                 </div>
@@ -251,8 +260,8 @@ export class GuildProfileViewModel extends AbstractViewModel {
                   </a>
                 </div>
                 <div>
-                  ${this.numberFormatter.format(this.guild.reactor_ratio)} <i class="sui-icon sui-icon-md sui-icon-energy"></i> /
-                  1 <i class="sui-icon sui-icon-md sui-icon-alpha-matter"></i>
+                  ${this.numberFormatter.formatPowerHTML(this.guild.reactor_ratio)} <i class="sui-icon sui-icon-md sui-icon-energy"></i> /
+                  ${this.numberFormatter.formatGramsHTML(1)} <i class="sui-icon sui-icon-md sui-icon-alpha-matter"></i>
                 </div>
               </div>
               <div class="sui-data-card-row">
@@ -276,7 +285,7 @@ export class GuildProfileViewModel extends AbstractViewModel {
                       this.alphaInfusedId,
                       'sui-icon-alpha-matter',
                       'Alpha infused with the guild',
-                      this.numberFormatter.format(this.powerStats.total_fuel)
+                      this.numberFormatter.formatGramsHTML(this.powerStats.total_fuel)
                     )
                   }
                 </div>
@@ -289,7 +298,7 @@ export class GuildProfileViewModel extends AbstractViewModel {
                       this.energyUsageId,
                       'sui-icon-energy',
                       'Cumulative guild member energy usage',
-                      `${this.numberFormatter.format(this.powerStats.total_load)}/${this.numberFormatter.format(this.powerStats.total_capacity)}` 
+                      `${this.numberFormatter.formatPowerHTML(this.powerStats.total_load)}/${this.numberFormatter.formatPowerHTML(this.powerStats.total_capacity)}`
                     )
                   }
                 </div>

@@ -44,7 +44,7 @@ export class LogoutAssetsWarningViewModel extends AbstractViewModel {
         class="sui-resource"
         data-sui-tooltip="Alpha Matter"
       >
-        <span>${this.numberFormatter.formatExact(this.playerAddress.alpha)}x</span>
+        <span>${this.numberFormatter.formatGramsHTML(this.playerAddress.alpha)}</span>
         <i class="sui-icon sui-icon-alpha-matter"></i>
       </a>
     `;

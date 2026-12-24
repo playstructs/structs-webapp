@@ -48,6 +48,11 @@ export class AttackTargetUtil {
       return false;
     }
 
+    // A wreck stays on the map until it is swept.
+    if (attackingStruct.isDestroyed() || targetStruct.isDestroyed()) {
+      return false;
+    }
+
     if (targetStruct.owner === this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id) {
       return false;
     }

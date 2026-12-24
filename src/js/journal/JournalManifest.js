@@ -72,7 +72,7 @@ export const JOURNAL_SECTIONS = [
       start('codex.history-of-alpha-mining'),
       start('codex.pre-alpha-species'),
       start('codex.naros-3-incident'),
-      start('codex.hoag-incident'),
+      locked('codex.hoag-incident'),
       locked('codex.alpha-mining-and-colonization'),
       locked('codex.alpha-matter-and-the-black-market'),
       locked('codex.raids-and-alpha-base-defense'),

@@ -1,0 +1,352 @@
+[
+  {
+    "name": "ReactorInfuse",
+    "type_url": "/structs.structs.MsgReactorInfuse",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhGjVzdHJ1Y3RzdmFsb3BlcjF5eXNqemdmcHl5c2p6Z2ZweXlzanpnZnB5eXNqemdmcGFtcXZuZiIRCgZ1YWxwaGESBzMwMDAwMDA="
+  },
+  {
+    "name": "ReactorDefuse",
+    "type_url": "/structs.structs.MsgReactorDefuse",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhGjVzdHJ1Y3RzdmFsb3BlcjF5eXNqemdmcHl5c2p6Z2ZweXlzanpnZnB5eXNqemdmcGFtcXZuZiIRCgZ1YWxwaGESBzEwMDAwMDA="
+  },
+  {
+    "name": "ReactorCancelDefusion",
+    "type_url": "/structs.structs.MsgReactorCancelDefusion",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhGjVzdHJ1Y3RzdmFsb3BlcjF5eXNqemdmcHl5c2p6Z2ZweXlzanpnZnB5eXNqemdmcGFtcXZuZiIRCgZ1YWxwaGESBzEwMDAwMDAoAw=="
+  },
+  {
+    "name": "ReactorBeginMigration",
+    "type_url": "/structs.structs.MsgReactorBeginMigration",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhGjVzdHJ1Y3RzdmFsb3BlcjF5eXNqemdmcHl5c2p6Z2ZweXlzanpnZnB5eXNqemdmcGFtcXZuZiI1c3RydWN0c3ZhbG9wZXIxeWczenlnM3p5ZzN6eWczenlnM3p5ZzN6eWczenlnM3p2bHhmY2wqEQoGdWFscGhhEgcxMDAwMDAw"
+  },
+  {
+    "name": "ReactorRestart",
+    "type_url": "/structs.structs.MsgReactorRestart",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEjVzdHJ1Y3RzdmFsb3BlcjF5eXNqemdmcHl5c2p6Z2ZweXlzanpnZnB5eXNqemdmcGFtcXZuZg=="
+  },
+  {
+    "name": "GuildUpdateName",
+    "type_url": "/structs.structs.MsgGuildUpdateName",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcxGghWYW5ndWFyZA=="
+  },
+  {
+    "name": "GuildUpdatePfp",
+    "type_url": "/structs.structs.MsgGuildUpdatePfp",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcxGghlbWJsZW0tMQ=="
+  },
+  {
+    "name": "GuildUpdateEndpoint",
+    "type_url": "/structs.structs.MsgGuildUpdateEndpoint",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcxGhlodHRwczovL3Zhbmd1YXJkLmV4YW1wbGUv"
+  },
+  {
+    "name": "GuildUpdateEntrySubstationId",
+    "type_url": "/structs.structs.MsgGuildUpdateEntrySubstationId",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcxGgM0LTE="
+  },
+  {
+    "name": "GuildUpdateEntryRank",
+    "type_url": "/structs.structs.MsgGuildUpdateEntryRank",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEAcaBDAtNzE="
+  },
+  {
+    "name": "GuildUpdateJoinInfusionMinimum",
+    "type_url": "/structs.structs.MsgGuildUpdateJoinInfusionMinimum",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcxGAU="
+  },
+  {
+    "name": "GuildUpdateJoinInfusionMinimumBypassByInvite",
+    "type_url": "/structs.structs.MsgGuildUpdateJoinInfusionMinimumBypassByInvite",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcxGAE="
+  },
+  {
+    "name": "GuildUpdateJoinInfusionMinimumBypassByRequest",
+    "type_url": "/structs.structs.MsgGuildUpdateJoinInfusionMinimumBypassByRequest",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcxGAE="
+  },
+  {
+    "name": "GuildUpdatePrimaryReactor",
+    "type_url": "/structs.structs.MsgGuildUpdatePrimaryReactor",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcxGgQzLTIx"
+  },
+  {
+    "name": "GuildUpdateBankConvertInFee",
+    "type_url": "/structs.structs.MsgGuildUpdateBankConvertInFee",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcxGhExMDAwMDAwMDAwMDAwMDAwMA=="
+  },
+  {
+    "name": "GuildUpdateBankConvertOutFee",
+    "type_url": "/structs.structs.MsgGuildUpdateBankConvertOutFee",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcxGhEyMDAwMDAwMDAwMDAwMDAwMA=="
+  },
+  {
+    "name": "GuildBankMint",
+    "type_url": "/structs.structs.MsgGuildBankMint",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEOgHGNAPIgQwLTcx"
+  },
+  {
+    "name": "GuildBankMint",
+    "type_url": "/structs.structs.MsgGuildBankMint",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEOgHGOgHIgQwLTcz"
+  },
+  {
+    "name": "GuildBankConvert",
+    "type_url": "/structs.structs.MsgGuildBankConvert",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcxGGQgAQ=="
+  },
+  {
+    "name": "GuildBankRedeem",
+    "type_url": "/structs.structs.MsgGuildBankRedeem",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEhEKC3VndWlsZC4wLTcxEgI1MBgB"
+  },
+  {
+    "name": "GuildBankConvertToken",
+    "type_url": "/structs.structs.MsgGuildBankConvertToken",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEhIKC3VndWlsZC4wLTcxEgMxMDAaBDAtNzMgAQ=="
+  },
+  {
+    "name": "GuildBankConfiscateAndBurn",
+    "type_url": "/structs.structs.MsgGuildBankConfiscateAndBurn",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEi5zdHJ1Y3RzMXdkZWh4dW1ud2RlaHh1bW53ZGVoeHVtbndkZWh4dW1uZWV4OGEzGAUiBDAtNzE="
+  },
+  {
+    "name": "GuildMembershipInvite",
+    "type_url": "/structs.structs.MsgGuildMembershipInvite",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcxGgQxLTQz"
+  },
+  {
+    "name": "GuildMembershipInviteRevoke",
+    "type_url": "/structs.structs.MsgGuildMembershipInviteRevoke",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcxGgQxLTQz"
+  },
+  {
+    "name": "GuildMembershipRequestApprove",
+    "type_url": "/structs.structs.MsgGuildMembershipRequestApprove",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcxGgQxLTQ0"
+  },
+  {
+    "name": "GuildMembershipRequestDeny",
+    "type_url": "/structs.structs.MsgGuildMembershipRequestDeny",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcxGgQxLTQ1"
+  },
+  {
+    "name": "PlayerUpdateGuildRank",
+    "type_url": "/structs.structs.MsgPlayerUpdateGuildRank",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQxLTQ0GAkiBDAtNzE="
+  },
+  {
+    "name": "GuildMembershipKick",
+    "type_url": "/structs.structs.MsgGuildMembershipKick",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcxGgQxLTQ0"
+  },
+  {
+    "name": "GuildMembershipInviteDeny",
+    "type_url": "/structs.structs.MsgGuildMembershipInviteDeny",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTc0GgQxLTQy"
+  },
+  {
+    "name": "GuildMembershipRequest",
+    "type_url": "/structs.structs.MsgGuildMembershipRequest",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTc2GgQxLTQy"
+  },
+  {
+    "name": "GuildMembershipRequestRevoke",
+    "type_url": "/structs.structs.MsgGuildMembershipRequestRevoke",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTc2GgQxLTQy"
+  },
+  {
+    "name": "GuildMembershipInviteApprove",
+    "type_url": "/structs.structs.MsgGuildMembershipInviteApprove",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTcyGgQxLTQy"
+  },
+  {
+    "name": "GuildMembershipJoin",
+    "type_url": "/structs.structs.MsgGuildMembershipJoin",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTc3GgQxLTQyKjMzLTIwLXN0cnVjdHMxdDZkbXlxY2Q4OWZ5dTJqOW5tNnZlbHM1dzVqMnRtZDRhZ3BxdWY="
+  },
+  {
+    "name": "GuildUpdateOwnerId",
+    "type_url": "/structs.structs.MsgGuildUpdateOwnerId",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQwLTczGgQxLTQz"
+  },
+  {
+    "name": "GuildCreate",
+    "type_url": "/structs.structs.MsgGuildCreate",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQzLTIwGhlodHRwczovL2ZvdW5kZXJzLmV4YW1wbGUvIgM0LTE="
+  },
+  {
+    "name": "GuildMembershipJoinProxy",
+    "type_url": "/structs.structs.MsgGuildMembershipJoinProxy",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEi5zdHJ1Y3RzMXZ1eDI1NzA5cjR1dzZyemM4d3lsN3d3ZWNqZGhyeDA4eHYyY2xwIkIwMjU2YjMyOGIzMGM4YmY1ODM5ZTI0MDU4NzQ3ODc5NDA4YmRiMzYyNDFkYzljMmU3YzYxOWZhYTEyYjI5MjA5NjcqgAFlNzcxMDhiMmRlMDgxZGY4Yzg3ZGVhODFiNzkzZWZhMTJkYzBmOWVkZTVkNTg2ZDMxNWNlZDc2N2MxOTMzZDJhMGIyMWQwYTIzYjZjYTFkZWE1NGY4MmNmNzA5MzY3NDU2NDVmMjc1YjkxNzBkNDI1NzcyMGZjMDkzN2RkNjQ0MDIHUmVjcnVpdDoIZW1ibGVtLTJCC3siaHVlIjoxMjB9"
+  },
+  {
+    "name": "PlayerUpdatePfp",
+    "type_url": "/structs.structs.MsgPlayerUpdatePfp",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQxLTQyGghlbWJsZW0tMw=="
+  },
+  {
+    "name": "PlayerUpdatePfpClientRenderAttributes",
+    "type_url": "/structs.structs.MsgPlayerUpdatePfpClientRenderAttributes",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQxLTQyGgt7Imh1ZSI6MjQwfQ=="
+  },
+  {
+    "name": "PlanetUpdateName",
+    "type_url": "/structs.structs.MsgPlanetUpdateName",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQyLTQyGglIb21ld29ybGQ="
+  },
+  {
+    "name": "AllocationCreate",
+    "type_url": "/structs.structs.MsgAllocationCreate",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQxLTQyGgQxLTQyIAEo6Ac="
+  },
+  {
+    "name": "AllocationUpdate",
+    "type_url": "/structs.structs.MsgAllocationUpdate",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgM2LTkY0A8="
+  },
+  {
+    "name": "SubstationCreate",
+    "type_url": "/structs.structs.MsgSubstationCreate",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQxLTQyGgM2LTk="
+  },
+  {
+    "name": "SubstationUpdateName",
+    "type_url": "/structs.structs.MsgSubstationUpdateName",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgM0LTIaBVJlbGF5"
+  },
+  {
+    "name": "SubstationUpdatePfp",
+    "type_url": "/structs.structs.MsgSubstationUpdatePfp",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgM0LTIaCGVtYmxlbS00"
+  },
+  {
+    "name": "SubstationAllocationDisconnect",
+    "type_url": "/structs.structs.MsgSubstationAllocationDisconnect",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgM2LTk="
+  },
+  {
+    "name": "SubstationAllocationConnect",
+    "type_url": "/structs.structs.MsgSubstationAllocationConnect",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgM2LTkaAzQtMg=="
+  },
+  {
+    "name": "SubstationPlayerConnect",
+    "type_url": "/structs.structs.MsgSubstationPlayerConnect",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgM0LTIaBDEtNDI="
+  },
+  {
+    "name": "SubstationPlayerMigrate",
+    "type_url": "/structs.structs.MsgSubstationPlayerMigrate",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgM0LTEaBDEtNDI="
+  },
+  {
+    "name": "SubstationPlayerDisconnect",
+    "type_url": "/structs.structs.MsgSubstationPlayerDisconnect",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQxLTQy"
+  },
+  {
+    "name": "SubstationDelete",
+    "type_url": "/structs.structs.MsgSubstationDelete",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgM0LTIaAzQtMQ=="
+  },
+  {
+    "name": "AllocationCreate",
+    "type_url": "/structs.structs.MsgAllocationCreate",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQxLTQyGgQxLTQyIAEo9AM="
+  },
+  {
+    "name": "AllocationTransfer",
+    "type_url": "/structs.structs.MsgAllocationTransfer",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQ2LTEwGgQxLTQz"
+  },
+  {
+    "name": "AllocationDelete",
+    "type_url": "/structs.structs.MsgAllocationDelete",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQ2LTEw"
+  },
+  {
+    "name": "ProviderCreate",
+    "type_url": "/structs.structs.MsgProviderCreate",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgM0LTEaCwoGdWFscGhhEgEyKgEwMgEwOOgHQJBOSAFQ6Adg6Ac="
+  },
+  {
+    "name": "ProviderUpdateCapacityMinimum",
+    "type_url": "/structs.structs.MsgProviderUpdateCapacityMinimum",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQxMC01GNAP"
+  },
+  {
+    "name": "ProviderUpdateCapacityMaximum",
+    "type_url": "/structs.structs.MsgProviderUpdateCapacityMaximum",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQxMC01GKhG"
+  },
+  {
+    "name": "ProviderUpdateDurationMinimum",
+    "type_url": "/structs.structs.MsgProviderUpdateDurationMinimum",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQxMC01GAU="
+  },
+  {
+    "name": "ProviderUpdateDurationMaximum",
+    "type_url": "/structs.structs.MsgProviderUpdateDurationMaximum",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQxMC01GIQH"
+  },
+  {
+    "name": "AgreementOpen",
+    "type_url": "/structs.structs.MsgAgreementOpen",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQxMC01GGQg0A8="
+  },
+  {
+    "name": "AgreementDurationIncrease",
+    "type_url": "/structs.structs.MsgAgreementDurationIncrease",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgUxMS0xMRgy"
+  },
+  {
+    "name": "AgreementClose",
+    "type_url": "/structs.structs.MsgAgreementClose",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgUxMS0xMQ=="
+  },
+  {
+    "name": "ProviderWithdrawBalance",
+    "type_url": "/structs.structs.MsgProviderWithdrawBalance",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQxMC01Gi5zdHJ1Y3RzMXBxeXFzenFncHF5cXN6cWdwcXlxc3pxZ3BxeXFzenFnYzI2ZjVz"
+  },
+  {
+    "name": "ProviderUpdateAccessPolicy",
+    "type_url": "/structs.structs.MsgProviderUpdateAccessPolicy",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgQxMC01GAE="
+  },
+  {
+    "name": "StructGeneratorInfuse",
+    "type_url": "/structs.structs.MsgStructGeneratorInfuse",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgU1LTEyNBoNMTAwMDAwMHVhbHBoYQ=="
+  },
+  {
+    "name": "StructDeactivateBatch",
+    "type_url": "/structs.structs.MsgStructDeactivateBatch",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgU1LTEyMhIFNS0xMjM="
+  },
+  {
+    "name": "StructTrash",
+    "type_url": "/structs.structs.MsgStructTrash",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEgU1LTEyMw=="
+  },
+  {
+    "name": "PermissionGrantOnAddress",
+    "type_url": "/structs.structs.MsgPermissionGrantOnAddress",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEi5zdHJ1Y3RzMXBxeXFzenFncHF5cXN6cWdwcXlxc3pxZ3BxeXFzenFnYzI2ZjVzGAE="
+  },
+  {
+    "name": "PermissionSetOnAddress",
+    "type_url": "/structs.structs.MsgPermissionSetOnAddress",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEi5zdHJ1Y3RzMXBxeXFzenFncHF5cXN6cWdwcXlxc3pxZ3BxeXFzenFnYzI2ZjVzGAU="
+  },
+  {
+    "name": "PermissionRevokeOnAddress",
+    "type_url": "/structs.structs.MsgPermissionRevokeOnAddress",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEi5zdHJ1Y3RzMXBxeXFzenFncHF5cXN6cWdwcXlxc3pxZ3BxeXFzenFnYzI2ZjVzGAQ="
+  },
+  {
+    "name": "PlayerUpdatePrimaryAddress",
+    "type_url": "/structs.structs.MsgPlayerUpdatePrimaryAddress",
+    "value": "Ci5zdHJ1Y3RzMTlybDRjbTJobXI4YWZ5NGtsZHB4ejNma2E0amd1cTBhY3B6NjBhEi5zdHJ1Y3RzMXBxeXFzenFncHF5cXN6cWdwcXlxc3pxZ3BxeXFzenFnYzI2ZjVz"
+  }
+]

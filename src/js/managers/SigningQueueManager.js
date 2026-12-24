@@ -15,6 +15,7 @@ import {registrationIntent} from "../util/RegistrationIntent";
 import {generatorIntent} from "../util/GeneratorIntent";
 import {gameplayIntent} from "../util/GameplayIntent";
 import {workSubmissionMatches} from "../util/WorkSubmission";
+import {assertCurrentProtocol} from "../util/ChainProtocol";
 import {isHistoricalSubmission} from "../util/SubmissionHistory";
 
 /**
@@ -252,7 +253,15 @@ export class SigningQueueManager {
    * @return {SigningTransaction|null} a submission of this work, preferring one that succeeded
    */
   findWorkSubmission(state) {
-    return this.#findIntent(tx => workSubmissionMatches(tx, state, this.registry), true);
+    return this.findWorkSubmissions(state)[0] ?? null;
+  }
+
+  /**
+   * @param {object} state
+   * @return {SigningTransaction[]} every saved submission of this work, any that succeeded first, then the latest
+   */
+  findWorkSubmissions(state) {
+    return this.#findIntents(tx => workSubmissionMatches(tx, state, this.registry), true);
   }
 
   /**
@@ -260,15 +269,24 @@ export class SigningQueueManager {
    * @return {string} transaction id
    */
   enqueueDeviceChange(value) {
+    assertCurrentProtocol(value.context);
     return this.#enqueueIntent(deviceChangeIntent(value));
   }
 
   /**
    * @param {function(SigningTransaction): boolean} matches
-   * @param {boolean} successFirst
    * @return {SigningTransaction|null}
    */
-  #findIntent(matches, successFirst = false) {
+  #findIntent(matches) {
+    return this.#findIntents(matches)[0] ?? null;
+  }
+
+  /**
+   * @param {function(SigningTransaction): boolean} matches
+   * @param {boolean} successFirst
+   * @return {SigningTransaction[]}
+   */
+  #findIntents(matches, successFirst = false) {
     this.loadPersistedState();
     if (this.recoveryError) throw new Error('Saved signing evidence requires recovery');
     this.#bindScope();
@@ -288,7 +306,7 @@ export class SigningQueueManager {
         || Number(a.isTerminal()) - Number(b.isTerminal())
         || b.createdAt - a.createdAt
         || b.id.localeCompare(a.id)
-      )[0] ?? null;
+      );
   }
 
   /**
@@ -296,6 +314,7 @@ export class SigningQueueManager {
    * @return {string} transaction id
    */
   enqueueRegistration(value) {
+    assertCurrentProtocol(value.proof);
     return this.#enqueueIntent(registrationIntent(value));
   }
 
@@ -869,6 +888,11 @@ export class SigningQueueManager {
     tx.response = response ? savedResponse : null;
     tx.status = response?.stage === 'committed' && response.code === 0 ? TX_STATUS.SUCCEEDED : TX_STATUS.DROPPED;
     tx.error = error;
+    // A transaction that made it into a block has that height instead. The node
+    // that refused it can be ahead of the last block announced to this page.
+    tx.refusedAtBlock = response?.stage === 'committed'
+      ? null
+      : Math.max(this.gameState.currentBlockHeight || 0, tx.checkedAtBlock || 0);
     if (!tx.error && tx.status !== TX_STATUS.SUCCEEDED) {
       tx.error = response?.stage === 'expired'
         ? 'Transaction expired without execution'
@@ -945,6 +969,16 @@ export class SigningQueueManager {
         const notify = known && !known.isTerminal();
         this.unresolved.delete(tx.id);
         this.#rememberCompleted(tx);
+        if (notify) this.settle(tx);
+      } else if (record.phase === 'prepared' && !tx.isFromThisRelease()) {
+        // Never sent, as below, but agreed to under an earlier release.
+        const notify = known && !known.isTerminal();
+        tx.submission = null;
+        tx.status = TX_STATUS.DROPPED;
+        tx.error = 'Unsent intent predates this release';
+        this.unresolved.delete(tx.id);
+        this.#rememberCompleted(tx);
+        if (persistLegacy) journal.write(tx, 'settled');
         if (notify) this.settle(tx);
       } else if (record.phase === 'prepared') {
         // A send always replaces this record with 'broadcasting' before any
@@ -1375,6 +1409,7 @@ export class SigningQueueManager {
             throw new Error('Unknown intent state; recovery required');
           } else if (
             Date.now() - tx.createdAt > SIGNING_QUEUE.MAX_QUEUE_AGE_MS
+            || !tx.isFromThisRelease()
             || (!tx.intent && !this.registry.lookupType(tx.message.typeUrl))
           ) {
             tx.status = TX_STATUS.DROPPED;

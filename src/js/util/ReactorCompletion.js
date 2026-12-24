@@ -5,7 +5,7 @@ import {CHAIN} from "../constants/ChainConstants";
 import {REACTOR_TRANSACTION} from "../constants/ReactorTransactions";
 import {reactorIntent, exactAlphaAmount} from "./ReactorIntent";
 import {transferAddress} from "./TransferIntent";
-import {exactQueryHeight, protocolAtHeight, validateSigningSnapshot} from "./ChainProtocol";
+import {exactQueryHeight, validateSigningSnapshot} from "./ChainProtocol";
 import {submissionBytes} from "./SignedSubmission";
 import {verifyVaultFunding} from "./VaultFundingCompletion";
 import {pollUntil} from "./PollUntil";
@@ -41,14 +41,13 @@ export function reactorCommit(tx) {
   }
 
   const height = exactQueryHeight(response.height);
-  const protocol = protocolAtHeight(response.chainId, height);
-  if (protocol !== submission.protocol || BigInt(exactQueryHeight(prepared.height)) > BigInt(height)) {
+  if (BigInt(exactQueryHeight(prepared.height)) > BigInt(height)) {
     throw new Error('Reactor inclusion does not match its preparation');
   }
 
   const body = TxBody.decode(TxRaw.decode(submissionBytes(submission)).bodyBytes);
   const prefix = verifyVaultFunding(body.messages, tx, prepared.funding, prepared.legs[0].address, BigInt(intent.amount));
-  if (prefix && (intent.direction !== 'infuse' || protocol !== CHAIN.PROTOCOL)) {
+  if (prefix && intent.direction !== 'infuse') {
     throw new Error('Only vault infusion may collect funds');
   }
   if (
@@ -70,7 +69,7 @@ export function reactorCommit(tx) {
       !value
       || typeof leg.isVault !== 'boolean'
       || seen.has(leg.address)
-      || (leg.isVault && (i !== 0 || protocol !== CHAIN.PROTOCOL))
+      || (leg.isVault && i !== 0)
       || body.messages[prefix + i].typeUrl !== typeUrl
     ) {
       throw new Error('Invalid reactor completion leg');
@@ -131,25 +130,17 @@ export function reactorRefreshReady(infusion, player, committed, observedHeight)
       exactAlphaAmount(infusion[field]);
     }
     if (
-      infusion.snapshot_meta.protocol === CHAIN.PROTOCOL
-      && (
-        infusion.owner_id !== committed.ownerId
-        || infusion.positions_meta?.complete !== true
-        || infusion.positions_meta.power_ready !== true
-        || infusion.positions_meta.height !== infusion.snapshot_meta.height
-      )
+      infusion.owner_id !== committed.ownerId
+      || infusion.positions_meta?.complete !== true
+      || infusion.positions_meta.power_ready !== true
+      || infusion.positions_meta.height !== infusion.snapshot_meta.height
+      || player.funds_meta?.ready !== true
+      || player.funds_meta.height !== player.snapshot_meta.height
     ) {
       return false;
     }
-    if (infusion.snapshot_meta.protocol === CHAIN.PROTOCOL) {
-      exactAlphaAmount(infusion.owner_power_p);
-    }
-    if (player.snapshot_meta.protocol === CHAIN.PROTOCOL) {
-      if (player.funds_meta?.ready !== true || player.funds_meta.height !== player.snapshot_meta.height) {
-        return false;
-      }
-      exactAlphaAmount(player.spendable_alpha_p);
-    }
+    exactAlphaAmount(infusion.owner_power_p);
+    exactAlphaAmount(player.spendable_alpha_p);
     return true;
   } catch {
     return false;

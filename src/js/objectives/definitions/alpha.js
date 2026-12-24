@@ -1,7 +1,11 @@
-import {lines, POINT_AT, needs, reward, SPEAKERS, step} from "./builders";
+import {lines, needs, reward, SPEAKERS} from "./builders";
 import {JOURNAL_INTRO, OBJECTIVES_MENU_HINT} from "./sequences";
+import {TASK_TYPES} from "../../constants/TaskTypes";
+import {OBJECTIVE_FACTS} from "../../grass_listeners/ObjectiveFactListener";
 
 const {SNCORP, NOTICE, PIRATE} = SPEAKERS;
+const {MINE, REFINE} = TASK_TYPES;
+const {MINED, REFINED} = OBJECTIVE_FACTS;
 
 /** Alpha branch: from the first Extractor to the Field Generator (plan 4.2). */
 export const ALPHA_OBJECTIVES = [
@@ -18,18 +22,40 @@ export const ALPHA_OBJECTIVES = [
       ...lines('alpha.deploy-extractor', 'done', 2, SNCORP),
       ...JOURNAL_INTRO,
     ],
-    acquisitionRewards: [reward.journal('howto.battlegrounds')],
+    acquisitionRewards: [reward.journal('howto.battlegrounds'), reward.journal('howto.planetary-structs')],
     completionRewards: [reward.journal('howto.structs-basics'), reward.journal('codex.ls-0-laser-sword-ore-extractor')],
+  },
+  {
+    id: 'alpha.locate-ore',
+    branch: 'alpha',
+    prerequisites: [needs.objectiveCompleted('alpha.deploy-extractor')],
+    completion: needs.stepDone(MINE, 1),
+    impliedBy: MINED,
+    acquisitionDialogue: lines('alpha.locate-ore', 'acq', 2, [SNCORP, NOTICE]),
+    completionDialogue: lines('alpha.locate-ore', 'done', 3, SNCORP),
+    acquisitionRewards: [reward.journal('howto.action-bar')],
+    completionRewards: [reward.journal('howto.alpha-matter')],
+  },
+  {
+    id: 'alpha.mining-laser',
+    branch: 'alpha',
+    prerequisites: [needs.objectiveCompleted('alpha.locate-ore'), needs.stepReady(MINE, 2)],
+    completion: needs.stepDone(MINE, 2),
+    impliedBy: MINED,
+    acquisitionDialogue: lines('alpha.mining-laser', 'acq', 2, [SNCORP, NOTICE]),
+    completionDialogue: lines('alpha.mining-laser', 'done', 2, SNCORP),
+    acquisitionRewards: [],
+    completionRewards: [],
   },
   {
     id: 'alpha.extract-ore',
     branch: 'alpha',
-    prerequisites: [needs.objectiveCompleted('alpha.deploy-extractor')],
-    completion: needs.history('mined'),
+    prerequisites: [needs.objectiveCompleted('alpha.mining-laser'), needs.stepReady(MINE, 3)],
+    completion: needs.history(MINED),
     acquisitionDialogue: lines('alpha.extract-ore', 'acq', 2, [SNCORP, NOTICE]),
     completionDialogue: lines('alpha.extract-ore', 'done', 1, SNCORP),
-    acquisitionRewards: [reward.journal('howto.action-bar')],
-    completionRewards: [reward.journal('howto.alpha-matter')],
+    acquisitionRewards: [],
+    completionRewards: [],
   },
   {
     id: 'alpha.deploy-refinery',
@@ -37,16 +63,75 @@ export const ALPHA_OBJECTIVES = [
     prerequisites: [needs.objectiveCompleted('alpha.extract-ore')],
     completion: needs.haveStructs('Ore Refinery'),
     acquisitionDialogue: lines('alpha.deploy-refinery', 'acq', 3, [SNCORP, SNCORP, NOTICE]),
-    completionDialogue: lines('alpha.deploy-refinery', 'done', 2, SNCORP),
+    completionDialogue: lines('alpha.deploy-refinery', 'done', 1, SNCORP),
     acquisitionRewards: [],
-    completionRewards: [reward.journal('howto.planetary-structs')],
+    completionRewards: [
+      reward.journal('codex.gr-3-greybox-ore-refinery'),
+      // Now given with the first objective; still here for anyone who was past that point.
+      reward.journal('howto.planetary-structs'),
+    ],
+  },
+  {
+    id: 'alpha.prep-clean-room',
+    branch: 'alpha',
+    prerequisites: [needs.objectiveCompleted('alpha.deploy-refinery')],
+    completion: needs.stepDone(REFINE, 1),
+    impliedBy: REFINED,
+    acquisitionDialogue: lines('alpha.prep-clean-room', 'acq', 2, [SNCORP, NOTICE]),
+    completionDialogue: lines('alpha.prep-clean-room', 'done', 1, SNCORP),
+    acquisitionRewards: [],
+    completionRewards: [],
+  },
+  {
+    id: 'alpha.protection-grid',
+    branch: 'alpha',
+    prerequisites: [needs.objectiveCompleted('alpha.prep-clean-room'), needs.stepReady(REFINE, 2)],
+    completion: needs.stepDone(REFINE, 2),
+    impliedBy: REFINED,
+    acquisitionDialogue: lines('alpha.protection-grid', 'acq', 2, [SNCORP, NOTICE]),
+    completionDialogue: lines('alpha.protection-grid', 'done', 2, SNCORP),
+    acquisitionRewards: [],
+    completionRewards: [],
+  },
+  {
+    id: 'alpha.load-ore',
+    branch: 'alpha',
+    prerequisites: [needs.objectiveCompleted('alpha.protection-grid'), needs.stepReady(REFINE, 3)],
+    completion: needs.stepDone(REFINE, 3),
+    impliedBy: REFINED,
+    acquisitionDialogue: lines('alpha.load-ore', 'acq', 2, [SNCORP, NOTICE]),
+    completionDialogue: lines('alpha.load-ore', 'done', 2, SNCORP),
+    acquisitionRewards: [],
+    completionRewards: [reward.journal('codex.hoag-incident')],
+  },
+  {
+    id: 'alpha.mix-chemical-bath',
+    branch: 'alpha',
+    prerequisites: [needs.objectiveCompleted('alpha.load-ore'), needs.stepReady(REFINE, 4)],
+    completion: needs.stepDone(REFINE, 4),
+    impliedBy: REFINED,
+    acquisitionDialogue: lines('alpha.mix-chemical-bath', 'acq', 2, [SNCORP, NOTICE]),
+    completionDialogue: lines('alpha.mix-chemical-bath', 'done', 2, SNCORP),
+    acquisitionRewards: [],
+    completionRewards: [],
+  },
+  {
+    id: 'alpha.purify-ore',
+    branch: 'alpha',
+    prerequisites: [needs.objectiveCompleted('alpha.mix-chemical-bath'), needs.stepReady(REFINE, 5)],
+    completion: needs.stepDone(REFINE, 5),
+    impliedBy: REFINED,
+    acquisitionDialogue: lines('alpha.purify-ore', 'acq', 2, [SNCORP, NOTICE]),
+    completionDialogue: lines('alpha.purify-ore', 'done', 2, SNCORP),
+    acquisitionRewards: [],
+    completionRewards: [],
   },
   {
     id: 'alpha.refine-ore',
     branch: 'alpha',
-    prerequisites: [needs.objectiveCompleted('alpha.deploy-refinery')],
-    completion: needs.history('refined'),
-    acquisitionDialogue: lines('alpha.refine-ore', 'acq', 3, [SNCORP, SNCORP, NOTICE]),
+    prerequisites: [needs.objectiveCompleted('alpha.purify-ore'), needs.stepReady(REFINE, 6)],
+    completion: needs.history(REFINED),
+    acquisitionDialogue: lines('alpha.refine-ore', 'acq', 2, [SNCORP, NOTICE]),
     completionDialogue: lines('alpha.refine-ore', 'done', 3, SNCORP),
     acquisitionRewards: [],
     completionRewards: [

@@ -56,7 +56,7 @@ class PlanetActivityEventTest extends ApiManagerTestCase
             $time = '2026-10-30T12:34:56.123456Z';
             $db->executeStatement(
                 "INSERT INTO structs.planet_activity(time,planet_id,seq,category,detail,block_height)
-                VALUES(:time,'2-990976',0,'struct_attack',CAST(:detail AS jsonb),3353001)",
+                VALUES(:time,'2-990976',0,'struct_attack',CAST(:detail AS jsonb),4796001)",
                 ['time' => $time, 'detail' => json_encode($detail)]
             );
             $db->executeStatement('SET LOCAL ROLE structs_webapp');
@@ -67,7 +67,7 @@ class PlanetActivityEventTest extends ApiManagerTestCase
             );
             $this->assertTrue($result['success']);
             $this->assertSame($time, $result['data']['time']);
-            $this->assertSame('3353001', $result['data']['block_height']);
+            $this->assertSame('4796001', $result['data']['block_height']);
             $this->assertSame('0', $result['data']['seq']);
             $this->assertEquals($detail, $result['data']['detail']);
 

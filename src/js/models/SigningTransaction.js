@@ -3,6 +3,7 @@ import {messagePayloadToWire} from "../util/MessagePayload";
 import {transactionIntent} from "../util/TransactionIntent";
 import {REACTOR_TRANSACTION} from "../constants/ReactorTransactions";
 import {MAX_ALPHA_SOURCES} from "../util/AvailableAlpha";
+import {CHAIN} from "../constants/ChainConstants";
 
 /**
  * Lifecycle states for a queued signing transaction.
@@ -49,6 +50,7 @@ const PERSISTED_FIELDS = [
   'createdAt',
   'enqueuedAtBlock',
   'broadcastAtBlock',
+  'refusedAtBlock',
   'attempts',
   'retryLimit',
   'response',
@@ -91,6 +93,10 @@ export class SigningTransaction {
     this.enqueuedAtBlock = fields.enqueuedAtBlock;
     /** @type {number|null} */
     this.broadcastAtBlock = fields.broadcastAtBlock;
+    /** @type {number|null} The block it was refused at without being included in one. */
+    this.refusedAtBlock = fields.refusedAtBlock ?? null;
+    /** @type {number|null} The node's height when it was last prepared. In-memory only. */
+    this.checkedAtBlock = null;
     /** @type {number} */
     this.attempts = fields.attempts;
     /** @type {number} Legacy saved field; signed submissions never auto-retry. */
@@ -103,7 +109,7 @@ export class SigningTransaction {
     this.msgResponses = fields.msgResponses ?? null;
     /** @type {object|null} The signed bytes and their signing context. */
     this.submission = fields.submission ?? null;
-    /** @type {string|null} Protocol the messages were prepared for. */
+    /** @type {string|null} Protocol of the release that made this transaction. */
     this.intentProtocol = fields.intentProtocol ?? null;
     /** @type {object|null} What the user consented to; messages are prepared from it. */
     this.intent = fields.intent ?? null;
@@ -148,7 +154,7 @@ export class SigningTransaction {
       response: null,
       error: null,
       msgResponses: null,
-      intentProtocol,
+      intentProtocol: intent ? CHAIN.PROTOCOL : intentProtocol,
       intent: intent ? transactionIntent(intent) : null,
     });
   }
@@ -225,6 +231,16 @@ export class SigningTransaction {
   }
 
   /**
+   * Anything else was agreed to under an earlier release. It stays as evidence
+   * and is never signed.
+   *
+   * @return {boolean}
+   */
+  isFromThisRelease() {
+    return this.intentProtocol === CHAIN.PROTOCOL;
+  }
+
+  /**
    * @return {boolean}
    */
   isTerminal() {
@@ -258,7 +274,9 @@ export class SigningTransaction {
       try {
         intent = transactionIntent(obj.intent);
       } catch {
-        return null;
+        // An earlier release's intent need not satisfy this one's rules.
+        if (obj.intentProtocol === CHAIN.PROTOCOL || typeof obj.intent.kind !== 'string') return null;
+        intent = Object.freeze({...obj.intent});
       }
     }
     if (
@@ -292,6 +310,7 @@ export class SigningTransaction {
       createdAt: obj.createdAt,
       enqueuedAtBlock: typeof obj.enqueuedAtBlock === 'number' ? obj.enqueuedAtBlock : null,
       broadcastAtBlock: typeof obj.broadcastAtBlock === 'number' ? obj.broadcastAtBlock : null,
+      refusedAtBlock: typeof obj.refusedAtBlock === 'number' ? obj.refusedAtBlock : null,
       attempts: typeof obj.attempts === 'number' ? obj.attempts : 0,
       retryLimit: typeof obj.retryLimit === 'number' ? obj.retryLimit : 0,
       response: obj.response ?? null,
