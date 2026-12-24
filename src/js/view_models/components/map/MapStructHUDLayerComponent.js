@@ -630,7 +630,9 @@ export class MapStructHUDLayerComponent extends GenericMapLayerComponent {
 
     this.addWindowEventListener(EVENTS.CLEAR_STRUCT_TILE, (event) => {
       if (event.mapId === this.mapId) {
-        this.clearTile(event.tileType, event.ambit, event.slot, event.playerId);
+        // A render held back for the animations would draw the struct again.
+        this.deferredHudRenders.delete(event.structId);
+        this.clearTile(event.tileType, event.ambit, event.slot, event.playerId, event.structId);
       }
     });
 

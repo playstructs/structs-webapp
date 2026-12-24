@@ -4,6 +4,7 @@
  */
 export default {
   'objectives.panel.title': 'Objectives',
+  'objectives.panel.empty': 'No current objectives.',
   'objectives.panel.dismiss': 'Dismiss',
   'objectives.category.performance-review': 'Performance Review',
   'objectives.cheatsheet.title': 'Performance Objective',

@@ -22,7 +22,7 @@ class ObjectiveStateManagerTest extends ApiManagerTestCase
                 return false;
             });
 
-        $response = $this->manager($connection)->getState($this->securityFor('1-101'));
+        $response = $this->manager($connection)->getState($this->getRequest('1-101'), $this->securityFor('1-101'));
         $body = $this->body($response);
 
         $this->assertSame(Response::HTTP_OK, $response->getStatusCode());
@@ -39,7 +39,7 @@ class ObjectiveStateManagerTest extends ApiManagerTestCase
             'revision' => 4,
         ]);
 
-        $response = $this->manager($connection)->getState($this->securityFor('1-101'));
+        $response = $this->manager($connection)->getState($this->getRequest('1-101'), $this->securityFor('1-101'));
 
         $this->assertStringContainsString('"o":{}', $response->getContent());
         $this->assertSame(4, $this->body($response)['data']['revision']);
@@ -169,7 +169,7 @@ class ObjectiveStateManagerTest extends ApiManagerTestCase
                 ];
             });
 
-        $response = $this->manager($connection)->getFacts($this->securityFor('1-101'));
+        $response = $this->manager($connection)->getFacts($this->getRequest('1-101'), $this->securityFor('1-101'));
         $data = $this->body($response)['data'];
 
         $this->assertSame(Response::HTTP_OK, $response->getStatusCode());
@@ -194,9 +194,38 @@ class ObjectiveStateManagerTest extends ApiManagerTestCase
         $connection->method('fetchAssociative')->willReturn(['mined' => null, 'refined' => null, 'seized' => null, 'reactor_infused' => null]);
         $connection->method('fetchAllAssociative')->willReturn([]);
 
-        $response = $this->manager($connection)->getFacts($this->securityFor('1-101'));
+        $response = $this->manager($connection)->getFacts($this->getRequest('1-101'), $this->securityFor('1-101'));
 
         $this->assertStringContainsString('"struct_types":{}', $response->getContent());
+    }
+
+    /**
+     * A page and the session can come apart (another account signed in from a second tab),
+     * and one player's review merged into another's can't be taken out again.
+     */
+    public function testARequestThatNamesAnotherPlayerIsRefusedUnread(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->expects($this->never())->method($this->anything());
+        $manager = $this->manager($connection);
+        $security = $this->securityFor('1-202');
+        $put = $this->putRequest(['state' => ['v' => 1, 'e' => 0, 's' => ['arrival' => 1764599000000]]]);
+        $put->query->set('player_id', '1-101');
+
+        foreach ([
+            $manager->getState($this->getRequest('1-101'), $security),
+            $manager->getFacts($this->getRequest('1-101'), $security),
+            $manager->putState($put, $security),
+        ] as $response) {
+            $this->assertSame(Response::HTTP_CONFLICT, $response->getStatusCode());
+            $this->assertFalse($this->body($response)['success']);
+            $this->assertArrayHasKey('player_mismatch', $this->body($response)['errors']);
+        }
+    }
+
+    private function getRequest(string $playerId): Request
+    {
+        return Request::create("/api/player/objective-state?player_id=$playerId");
     }
 
     private function manager(Connection $connection): ObjectiveStateManager

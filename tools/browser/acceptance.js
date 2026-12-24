@@ -38,7 +38,7 @@ const control=async()=>{
   if(!response.ok)throw new Error('Fixture controls unavailable');
   return response.json();
 };
-const meta=(height='3353000',ready=true)=>({chain_id:CHAIN.ID,height,indexed_height:height,observed_tip:height,
+const meta=(height='4796000',ready=true)=>({chain_id:CHAIN.ID,height,indexed_height:height,observed_tip:height,
   api_contract:CHAIN.API_CONTRACT,activation_height:CHAIN.UPGRADE_HEIGHT,cache_epoch:`${CHAIN.API_CONTRACT}:${CHAIN.PROTOCOL}`,
   protocol:CHAIN.PROTOCOL,observed_protocol:CHAIN.PROTOCOL,data_ready:ready,transaction_ready:ready,
   inventory_authority:'current-claims-v1',required_models:['inventory'],models:{inventory:{ready,height}}});
@@ -46,11 +46,11 @@ const wallet=await DirectSecp256k1HdWallet.fromMnemonic('abandon abandon abandon
 const [actor]=await wallet.getAccounts(),registry=new Registry([...defaultRegistryTypes,...msgTypes]);
 const offline=await SigningStargateClient.offline(wallet,{registry});
 const state=new GameState();
-Object.assign(state,{currentBlockHeight:3353000,signingAccount:actor,signingClient:offline,
+Object.assign(state,{currentBlockHeight:4796000,signingAccount:actor,signingClient:offline,
   thisGuild:Object.assign(new Guild(),{id:'0-1',name:'Fixture Guild',primary_reactor_id:'3-1',reactor_ratio:1000})});
 const player=ready=>Object.assign(new Player(),{id:'1-1',username:'Browser Fixture',guild_id:'0-1',tag:'TEST',primary_address:actor.address,
   alpha:'2.999999',spendable_alpha_p:'2999999',load:1000,structs_load:0,capacity:7000,connection_capacity:0,
-  vault_address:source,funds_meta:{ready,height:'3353000',provisioned:true},snapshot_meta:meta('3353000',ready)});
+  vault_address:source,funds_meta:{ready,height:'4796000',provisioned:true},snapshot_meta:meta('4796000',ready)});
 state.keyPlayers.player.id='1-1';
 state.keyPlayers.player.setPlayer(player(true),state.currentBlockHeight);
 const signing=Object.assign(Object.create(SigningClientManager.prototype),{gameState:state,registry});
@@ -77,7 +77,7 @@ signing.queue=new SigningQueueManager(state,{registry,wsUrl:'browser-acceptance'
     return {stage:'check_tx',code:current.outcome==='reject'?7:0,transactionHash:tx.submission.hash};
   },find:async tx=>{
     const current=await control();if(current.outcome!=='success')return null;
-    return {stage:'committed',code:0,chainId:CHAIN.ID,height:'3353000',txIndex:7,
+    return {stage:'committed',code:0,chainId:CHAIN.ID,height:'4796000',txIndex:7,
       blockHash:'A'.repeat(64),blockTime:'2026-10-30T21:00:00.123456789Z',transactionHash:tx.submission.hash};
   }}});
 signing.queue.loadPersistedState();

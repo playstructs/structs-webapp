@@ -41,6 +41,7 @@ import {
   techWeaponControlFromJSON,
   techWeaponControlToJSON,
 } from "./keys";
+import { WorkOpening } from "./work";
 
 export const protobufPackage = "structs.structs";
 
@@ -54,6 +55,7 @@ export interface Struct {
   locationId: string;
   operatingAmbit: ambit;
   slot: string;
+  buildOpening: WorkOpening | undefined;
 }
 
 export interface StructType {
@@ -158,6 +160,8 @@ export interface StructAttributes {
   isHidden: boolean;
   isDestroyed: boolean;
   isLocked: boolean;
+  isShippedIn: boolean;
+  isShippedOut: boolean;
 }
 
 export interface StructDestructionQueueRecord {
@@ -176,6 +180,7 @@ function createBaseStruct(): Struct {
     locationId: "",
     operatingAmbit: 0,
     slot: "0",
+    buildOpening: undefined,
   };
 }
 
@@ -207,6 +212,9 @@ export const Struct: MessageFns<Struct> = {
     }
     if (message.slot !== "0") {
       writer.uint32(72).uint64(message.slot);
+    }
+    if (message.buildOpening !== undefined) {
+      WorkOpening.encode(message.buildOpening, writer.uint32(82).fork()).join();
     }
     return writer;
   },
@@ -290,6 +298,14 @@ export const Struct: MessageFns<Struct> = {
           message.slot = reader.uint64().toString();
           continue;
         }
+        case 10: {
+          if (tag !== 82) {
+            break;
+          }
+
+          message.buildOpening = WorkOpening.decode(reader, reader.uint32());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -310,6 +326,7 @@ export const Struct: MessageFns<Struct> = {
       locationId: isSet(object.locationId) ? globalThis.String(object.locationId) : "",
       operatingAmbit: isSet(object.operatingAmbit) ? ambitFromJSON(object.operatingAmbit) : 0,
       slot: isSet(object.slot) ? globalThis.String(object.slot) : "0",
+      buildOpening: isSet(object.buildOpening) ? WorkOpening.fromJSON(object.buildOpening) : undefined,
     };
   },
 
@@ -342,6 +359,9 @@ export const Struct: MessageFns<Struct> = {
     if (message.slot !== "0") {
       obj.slot = message.slot;
     }
+    if (message.buildOpening !== undefined) {
+      obj.buildOpening = WorkOpening.toJSON(message.buildOpening);
+    }
     return obj;
   },
 
@@ -359,6 +379,9 @@ export const Struct: MessageFns<Struct> = {
     message.locationId = object.locationId ?? "";
     message.operatingAmbit = object.operatingAmbit ?? 0;
     message.slot = object.slot ?? "0";
+    message.buildOpening = (object.buildOpening !== undefined && object.buildOpening !== null)
+      ? WorkOpening.fromPartial(object.buildOpening)
+      : undefined;
     return message;
   },
 };
@@ -1910,6 +1933,8 @@ function createBaseStructAttributes(): StructAttributes {
     isHidden: false,
     isDestroyed: false,
     isLocked: false,
+    isShippedIn: false,
+    isShippedOut: false,
   };
 }
 
@@ -1953,6 +1978,12 @@ export const StructAttributes: MessageFns<StructAttributes> = {
     }
     if (message.isLocked !== false) {
       writer.uint32(104).bool(message.isLocked);
+    }
+    if (message.isShippedIn !== false) {
+      writer.uint32(112).bool(message.isShippedIn);
+    }
+    if (message.isShippedOut !== false) {
+      writer.uint32(120).bool(message.isShippedOut);
     }
     return writer;
   },
@@ -2068,6 +2099,22 @@ export const StructAttributes: MessageFns<StructAttributes> = {
           message.isLocked = reader.bool();
           continue;
         }
+        case 14: {
+          if (tag !== 112) {
+            break;
+          }
+
+          message.isShippedIn = reader.bool();
+          continue;
+        }
+        case 15: {
+          if (tag !== 120) {
+            break;
+          }
+
+          message.isShippedOut = reader.bool();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -2092,6 +2139,8 @@ export const StructAttributes: MessageFns<StructAttributes> = {
       isHidden: isSet(object.isHidden) ? globalThis.Boolean(object.isHidden) : false,
       isDestroyed: isSet(object.isDestroyed) ? globalThis.Boolean(object.isDestroyed) : false,
       isLocked: isSet(object.isLocked) ? globalThis.Boolean(object.isLocked) : false,
+      isShippedIn: isSet(object.isShippedIn) ? globalThis.Boolean(object.isShippedIn) : false,
+      isShippedOut: isSet(object.isShippedOut) ? globalThis.Boolean(object.isShippedOut) : false,
     };
   },
 
@@ -2136,6 +2185,12 @@ export const StructAttributes: MessageFns<StructAttributes> = {
     if (message.isLocked !== false) {
       obj.isLocked = message.isLocked;
     }
+    if (message.isShippedIn !== false) {
+      obj.isShippedIn = message.isShippedIn;
+    }
+    if (message.isShippedOut !== false) {
+      obj.isShippedOut = message.isShippedOut;
+    }
     return obj;
   },
 
@@ -2157,6 +2212,8 @@ export const StructAttributes: MessageFns<StructAttributes> = {
     message.isHidden = object.isHidden ?? false;
     message.isDestroyed = object.isDestroyed ?? false;
     message.isLocked = object.isLocked ?? false;
+    message.isShippedIn = object.isShippedIn ?? false;
+    message.isShippedOut = object.isShippedOut ?? false;
     return message;
   },
 };

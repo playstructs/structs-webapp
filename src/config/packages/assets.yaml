@@ -1,5 +1,6 @@
 framework:
     assets:
+        version_strategy: 'App\Asset\ContentVersionStrategy'
         packages:
             webpack:
                 json_manifest_path: '%kernel.project_dir%/public/js/manifest.json'

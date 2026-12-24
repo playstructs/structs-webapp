@@ -1,16 +1,13 @@
 import {QueryClientImpl as StructsQuery} from "../ts/structs.structs/types/structs/structs/query";
-import {QueryClientImpl as BankQuery} from "cosmjs-types/cosmos/bank/v1beta1/query";
-import {CHAIN} from "../constants/ChainConstants";
 import {PERMISSIONS} from "../constants/Permissions";
 import {transferAddress, transferIntent} from "../util/TransferIntent";
 import {readVaultFunding, collectVaultFunding} from "./VaultFunding";
 import {FEE, STRUCTS_FREE_GAS} from "../constants/Fee";
-import {protocolAtHeight} from "../util/ChainProtocol";
 import {isUint64} from "../util/ExactInteger";
 
 /**
  * Build the signed messages for an Alpha transfer. Reads only within the
- * caller's pinned snapshot and never provisions a vault.
+ * caller's pinned snapshot.
  *
  * @param rpc
  * @param {object} tx
@@ -35,72 +32,42 @@ export async function prepareTransfer(rpc, tx, indexedPlayer) {
     throw new Error('Transfer owner changed');
   }
 
-  const protocol = protocolAtHeight(rpc.chainId, rpc.height);
-  let source;
+  const vault = await query.Vault({ownerId: intent.ownerId});
+  if (vault.ownerId !== intent.ownerId || typeof vault.provisioned !== 'boolean') {
+    throw new Error('Invalid source vault');
+  }
+  const source = transferAddress(vault.address);
+  if (
+    indexedPlayer.vault_address !== source
+    || indexedPlayer.funds_meta?.ready !== true
+    || indexedPlayer.funds_meta.height !== indexedPlayer.snapshot_meta?.height
+  ) {
+    throw new Error('Indexed vault funds are unavailable');
+  }
   let destination;
   let message;
-  if (protocol === CHAIN.PROTOCOL) {
-    const vault = await query.Vault({ownerId: intent.ownerId});
-    if (vault.ownerId !== intent.ownerId || typeof vault.provisioned !== 'boolean') {
-      throw new Error('Invalid source vault');
+  if (intent.recipientId !== null) {
+    const recipient = intent.recipientId === intent.ownerId
+      ? vault
+      : await query.Vault({ownerId: intent.recipientId});
+    if (recipient.ownerId !== intent.recipientId || typeof recipient.provisioned !== 'boolean') {
+      throw new Error('Invalid recipient vault');
     }
-    source = transferAddress(vault.address);
-    if (
-      indexedPlayer.vault_address !== source
-      || indexedPlayer.funds_meta?.ready !== true
-      || indexedPlayer.funds_meta.height !== indexedPlayer.snapshot_meta?.height
-    ) {
-      throw new Error('Indexed vault funds are unavailable');
-    }
-    if (intent.recipientId !== null) {
-      const recipient = intent.recipientId === intent.ownerId
-        ? vault
-        : await query.Vault({ownerId: intent.recipientId});
-      if (recipient.ownerId !== intent.recipientId || typeof recipient.provisioned !== 'boolean') {
-        throw new Error('Invalid recipient vault');
-      }
-      destination = transferAddress(recipient.address);
-      message = {
-        typeUrl: '/structs.structs.MsgVaultSend',
-        payload: {
-          ownerId: intent.ownerId,
-          recipientOwnerId: intent.recipientId,
-          amount: [{denom: 'ualpha', amount: intent.amount}],
-        },
-      };
-    } else {
-      if (!vault.provisioned) {
-        throw new Error('An address transfer requires a provisioned source vault');
-      }
-      destination = intent.recipientAddress;
-    }
+    destination = transferAddress(recipient.address);
+    message = {
+      typeUrl: '/structs.structs.MsgVaultSend',
+      payload: {
+        ownerId: intent.ownerId,
+        recipientOwnerId: intent.recipientId,
+        amount: [{denom: 'ualpha', amount: intent.amount}],
+      },
+    };
   } else {
-    source = transferAddress(player.primaryAddress);
     destination = intent.recipientAddress;
-    if (intent.recipientId !== null) {
-      const recipient = await query.Address({address: destination});
-      if (recipient.address !== destination || recipient.playerId !== intent.recipientId) {
-        throw new Error('Selected recipient address changed owner');
-      }
-    }
   }
 
-  let collection = null;
-  if (protocol === CHAIN.PROTOCOL) {
-    const funds = await readVaultFunding(rpc, intent.ownerId, source, actor, indexedPlayer, BigInt(intent.amount));
-    collection = collectVaultFunding(funds, source, BigInt(intent.amount));
-  } else {
-    const coin = (await new BankQuery(rpc).SpendableBalanceByDenom({address: source, denom: 'ualpha'})).balance;
-    if (
-      coin?.denom !== 'ualpha'
-      || typeof coin.amount !== 'string'
-      || !/^(0|[1-9][0-9]{0,77})$/.test(coin.amount)
-      || BigInt(coin.amount) >= (1n << 256n)
-      || BigInt(coin.amount) < BigInt(intent.amount)
-    ) {
-      throw new Error('Insufficient spendable Alpha for the requested transfer');
-    }
-  }
+  const funds = await readVaultFunding(rpc, intent.ownerId, source, actor, indexedPlayer, BigInt(intent.amount));
+  const collection = collectVaultFunding(funds, source, BigInt(intent.amount));
 
   const spend = message ?? {
     typeUrl: '/structs.structs.MsgPlayerSend',
@@ -108,11 +75,13 @@ export async function prepareTransfer(rpc, tx, indexedPlayer) {
       fromAddress: source,
       toAddress: destination,
       amount: [{denom: 'ualpha', amount: intent.amount}],
+      // Funds can reach a vault before the chain knows whose it is. Naming the
+      // owner lets this first withdrawal provision it.
+      ...(vault.provisioned ? {} : {fromOwnerId: intent.ownerId}),
     },
   };
-  const collects = collection?.messages.length > 0;
+  const collects = collection.messages.length > 0;
   return {
-    protocol,
     ...(collects
       ? {messages: [...collection.messages, spend], fee: {...FEE, gas: STRUCTS_FREE_GAS}}
       : {message: spend}),
@@ -123,7 +92,7 @@ export async function prepareTransfer(rpc, tx, indexedPlayer) {
       denom: 'ualpha',
       amount: intent.amount,
       height: rpc.height,
-      ...(collection ? {funding: collection.funding} : {}),
+      funding: collection.funding,
     },
   };
 }

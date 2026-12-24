@@ -8,6 +8,7 @@
 export const SPEAKERS = {
   SNCORP: 'sncorp',
   NOTICE: 'notice',
+  HINT: 'hint',
   JOURNAL: 'journal',
   ARRIVAL: 'arrival',
   RELAY: 'relay',
@@ -48,6 +49,9 @@ export const needs = {
   objectiveAcquired: id => ({kind: 'objective-acquired', id}),
   triggerSeen: trigger => ({kind: 'trigger-seen', trigger}),
   history: fact => ({kind: 'history', fact}),
+  stepDone: (category, step) => ({kind: 'step-done', category, step}),
+  stepReady: (category, step) => ({kind: 'step-ready', category, step}),
+  runUnderway: category => ({kind: 'run-underway', category}),
   haveStructs: (structType, count = 1) => ({kind: 'have-structs', structType, count}),
   haveStructsMatching: (predicate, count = 1) => ({kind: 'have-structs-matching', predicate, count}),
   cmdShipDefended: () => ({kind: 'cmd-ship-defended'}),

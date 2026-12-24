@@ -12,12 +12,12 @@ async function main() {
   const key={subject:'structs.planet.2-1.1-2',player_id:'1-2',planet_id:'2-1',seq:0,time:'2026-10-30T12:34:56.123456+00:00',category:'struct_attack'};
   for(const fixture of captured.fixtures) {
     const detail=JSON.parse(fixture.event.attributes[0].value);
-    pending={...key,seq:'0',detail,block_height:'3353001'};
+    pending={...key,seq:'0',detail,block_height:'4796001'};
     for(const stub of [true,'true']) {
       const message=Object.freeze({...key,stub});
       const result=await resolve(message,state);
       assert.deepEqual(result.detail,detail,fixture.name);assert.equal(result.stub,undefined);
-      assert.equal(result.subject,key.subject);assert.equal(result.block_height,'3353001');
+      assert.equal(result.subject,key.subject);assert.equal(result.block_height,'4796001');
     }
     const full={...key,detail};const before=reads;
     assert.equal(await resolve(full,state),full);assert.equal(reads,before);

@@ -29,6 +29,7 @@ import {
 } from "./keys";
 import { Params } from "./params";
 import { Planet } from "./planet";
+import { ProductionResult } from "./production";
 import { Struct } from "./struct";
 
 export const protobufPackage = "structs.structs";
@@ -56,6 +57,7 @@ export interface MsgAddressRegisterResponse {
 export interface MsgAddressRevoke {
   creator: string;
   address: string;
+  priorityDenoms: string[];
 }
 
 export interface MsgAddressRevokeResponse {
@@ -678,6 +680,7 @@ export interface MsgStructOreMinerComplete {
 }
 
 export interface MsgStructOreMinerStatusResponse {
+  production: ProductionResult | undefined;
   struct: Struct | undefined;
 }
 
@@ -689,6 +692,7 @@ export interface MsgStructOreRefineryComplete {
 }
 
 export interface MsgStructOreRefineryStatusResponse {
+  production: ProductionResult | undefined;
   struct: Struct | undefined;
 }
 
@@ -771,6 +775,12 @@ export interface MsgSubstationPlayerMigrate {
 export interface MsgSubstationPlayerMigrateResponse {
 }
 
+export interface MsgSubstationUpdateConnectionCapacityMaximum {
+  creator: string;
+  substationId: string;
+  connectionCapacityMaximum: string;
+}
+
 export interface MsgSubstationUpdateName {
   creator: string;
   substationId: string;
@@ -832,6 +842,7 @@ export interface MsgProviderCreate {
   durationMinimum: string;
   durationMaximum: string;
   ownerId: string;
+  rateCapacity: string;
 }
 
 export interface MsgProviderWithdrawBalance {
@@ -873,6 +884,7 @@ export interface MsgProviderUpdateAccessPolicy {
 export interface MsgProviderDelete {
   creator: string;
   providerId: string;
+  batchSize: number;
 }
 
 export interface MsgProviderResponse {
@@ -883,6 +895,7 @@ export interface MsgPlayerSend {
   fromAddress: string;
   toAddress: string;
   amount: Coin[];
+  fromOwnerId: string;
 }
 
 export interface MsgPlayerSendResponse {
@@ -896,6 +909,104 @@ export interface MsgVaultSend {
 }
 
 export interface MsgVaultSendResponse {
+}
+
+export interface MsgVaultIBCTransfer {
+  creator: string;
+  ownerId: string;
+  sourceChannel: string;
+  receiver: string;
+  amount: Coin | undefined;
+  timeoutHeight: string;
+  timeoutRevision: string;
+  timeoutTimestamp: string;
+  packetMemo: string;
+}
+
+export interface MsgVaultIBCTransferResponse {
+  sequence: string;
+}
+
+export interface MsgProviderRecoverBalance {
+  creator: string;
+  providerId: string;
+}
+
+export interface MsgProviderRecoverBalanceResponse {
+  incomplete: boolean;
+}
+
+export interface MsgFleetDepotUpdateListing {
+  creator: string;
+  depotId: string;
+  typeId: string;
+  bid: string;
+  ask: string;
+  maximum: string;
+}
+
+export interface MsgFleetDepotUpdateListingResponse {
+}
+
+export interface MsgSubstationFleetDepotConnect {
+  creator: string;
+  depotId: string;
+  substationId: string;
+}
+
+export interface MsgSubstationFleetDepotConnectResponse {
+}
+
+export interface MsgSubstationFleetDepotDisconnect {
+  creator: string;
+  depotId: string;
+  substationId: string;
+}
+
+export interface MsgSubstationFleetDepotDisconnectResponse {
+}
+
+export interface MsgFleetDepotBuy {
+  creator: string;
+  depotId: string;
+  typeId: string;
+  denom: string;
+  maximumTotal: string;
+  deliveryMode: string;
+  operatingAmbit: ambit;
+  slot: string;
+  recipientDepotId: string;
+  quantity: string;
+}
+
+export interface MsgFleetDepotBuyResponse {
+  structId: string;
+  total: string;
+}
+
+export interface MsgFleetDepotSell {
+  creator: string;
+  depotId: string;
+  structId: string;
+  denom: string;
+  minimumTotal: string;
+  referenceHeight: string;
+  proof: string;
+  nonce: string;
+}
+
+export interface MsgFleetDepotSellResponse {
+  total: string;
+}
+
+export interface MsgFleetDepotSabotage {
+  creator: string;
+  depotId: string;
+  typeId: string;
+}
+
+export interface MsgFleetDepotSabotageResponse {
+  quantity: string;
 }
 
 function createBaseMsgUpdateParams(): MsgUpdateParams {
@@ -1203,7 +1314,7 @@ export const MsgAddressRegisterResponse: MessageFns<MsgAddressRegisterResponse> 
 };
 
 function createBaseMsgAddressRevoke(): MsgAddressRevoke {
-  return { creator: "", address: "" };
+  return { creator: "", address: "", priorityDenoms: [] };
 }
 
 export const MsgAddressRevoke: MessageFns<MsgAddressRevoke> = {
@@ -1213,6 +1324,9 @@ export const MsgAddressRevoke: MessageFns<MsgAddressRevoke> = {
     }
     if (message.address !== "") {
       writer.uint32(18).string(message.address);
+    }
+    for (const v of message.priorityDenoms) {
+      writer.uint32(26).string(v!);
     }
     return writer;
   },
@@ -1240,6 +1354,14 @@ export const MsgAddressRevoke: MessageFns<MsgAddressRevoke> = {
           message.address = reader.string();
           continue;
         }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.priorityDenoms.push(reader.string());
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -1253,6 +1375,9 @@ export const MsgAddressRevoke: MessageFns<MsgAddressRevoke> = {
     return {
       creator: isSet(object.creator) ? globalThis.String(object.creator) : "",
       address: isSet(object.address) ? globalThis.String(object.address) : "",
+      priorityDenoms: globalThis.Array.isArray(object?.priorityDenoms)
+        ? object.priorityDenoms.map((e: any) => globalThis.String(e))
+        : [],
     };
   },
 
@@ -1264,6 +1389,9 @@ export const MsgAddressRevoke: MessageFns<MsgAddressRevoke> = {
     if (message.address !== "") {
       obj.address = message.address;
     }
+    if (message.priorityDenoms?.length) {
+      obj.priorityDenoms = message.priorityDenoms;
+    }
     return obj;
   },
 
@@ -1274,6 +1402,7 @@ export const MsgAddressRevoke: MessageFns<MsgAddressRevoke> = {
     const message = createBaseMsgAddressRevoke();
     message.creator = object.creator ?? "";
     message.address = object.address ?? "";
+    message.priorityDenoms = object.priorityDenoms?.map((e) => e) || [];
     return message;
   },
 };
@@ -10801,11 +10930,14 @@ export const MsgStructOreMinerComplete: MessageFns<MsgStructOreMinerComplete> = 
 };
 
 function createBaseMsgStructOreMinerStatusResponse(): MsgStructOreMinerStatusResponse {
-  return { struct: undefined };
+  return { production: undefined, struct: undefined };
 }
 
 export const MsgStructOreMinerStatusResponse: MessageFns<MsgStructOreMinerStatusResponse> = {
   encode(message: MsgStructOreMinerStatusResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.production !== undefined) {
+      ProductionResult.encode(message.production, writer.uint32(18).fork()).join();
+    }
     if (message.struct !== undefined) {
       Struct.encode(message.struct, writer.uint32(10).fork()).join();
     }
@@ -10819,6 +10951,14 @@ export const MsgStructOreMinerStatusResponse: MessageFns<MsgStructOreMinerStatus
     while (reader.pos < end) {
       const tag = reader.uint32();
       switch (tag >>> 3) {
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.production = ProductionResult.decode(reader, reader.uint32());
+          continue;
+        }
         case 1: {
           if (tag !== 10) {
             break;
@@ -10837,11 +10977,17 @@ export const MsgStructOreMinerStatusResponse: MessageFns<MsgStructOreMinerStatus
   },
 
   fromJSON(object: any): MsgStructOreMinerStatusResponse {
-    return { struct: isSet(object.struct) ? Struct.fromJSON(object.struct) : undefined };
+    return {
+      production: isSet(object.production) ? ProductionResult.fromJSON(object.production) : undefined,
+      struct: isSet(object.struct) ? Struct.fromJSON(object.struct) : undefined,
+    };
   },
 
   toJSON(message: MsgStructOreMinerStatusResponse): unknown {
     const obj: any = {};
+    if (message.production !== undefined) {
+      obj.production = ProductionResult.toJSON(message.production);
+    }
     if (message.struct !== undefined) {
       obj.struct = Struct.toJSON(message.struct);
     }
@@ -10855,6 +11001,9 @@ export const MsgStructOreMinerStatusResponse: MessageFns<MsgStructOreMinerStatus
     object: I,
   ): MsgStructOreMinerStatusResponse {
     const message = createBaseMsgStructOreMinerStatusResponse();
+    message.production = (object.production !== undefined && object.production !== null)
+      ? ProductionResult.fromPartial(object.production)
+      : undefined;
     message.struct = (object.struct !== undefined && object.struct !== null)
       ? Struct.fromPartial(object.struct)
       : undefined;
@@ -10971,11 +11120,14 @@ export const MsgStructOreRefineryComplete: MessageFns<MsgStructOreRefineryComple
 };
 
 function createBaseMsgStructOreRefineryStatusResponse(): MsgStructOreRefineryStatusResponse {
-  return { struct: undefined };
+  return { production: undefined, struct: undefined };
 }
 
 export const MsgStructOreRefineryStatusResponse: MessageFns<MsgStructOreRefineryStatusResponse> = {
   encode(message: MsgStructOreRefineryStatusResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.production !== undefined) {
+      ProductionResult.encode(message.production, writer.uint32(18).fork()).join();
+    }
     if (message.struct !== undefined) {
       Struct.encode(message.struct, writer.uint32(10).fork()).join();
     }
@@ -10989,6 +11141,14 @@ export const MsgStructOreRefineryStatusResponse: MessageFns<MsgStructOreRefinery
     while (reader.pos < end) {
       const tag = reader.uint32();
       switch (tag >>> 3) {
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.production = ProductionResult.decode(reader, reader.uint32());
+          continue;
+        }
         case 1: {
           if (tag !== 10) {
             break;
@@ -11007,11 +11167,17 @@ export const MsgStructOreRefineryStatusResponse: MessageFns<MsgStructOreRefinery
   },
 
   fromJSON(object: any): MsgStructOreRefineryStatusResponse {
-    return { struct: isSet(object.struct) ? Struct.fromJSON(object.struct) : undefined };
+    return {
+      production: isSet(object.production) ? ProductionResult.fromJSON(object.production) : undefined,
+      struct: isSet(object.struct) ? Struct.fromJSON(object.struct) : undefined,
+    };
   },
 
   toJSON(message: MsgStructOreRefineryStatusResponse): unknown {
     const obj: any = {};
+    if (message.production !== undefined) {
+      obj.production = ProductionResult.toJSON(message.production);
+    }
     if (message.struct !== undefined) {
       obj.struct = Struct.toJSON(message.struct);
     }
@@ -11027,6 +11193,9 @@ export const MsgStructOreRefineryStatusResponse: MessageFns<MsgStructOreRefinery
     object: I,
   ): MsgStructOreRefineryStatusResponse {
     const message = createBaseMsgStructOreRefineryStatusResponse();
+    message.production = (object.production !== undefined && object.production !== null)
+      ? ProductionResult.fromPartial(object.production)
+      : undefined;
     message.struct = (object.struct !== undefined && object.struct !== null)
       ? Struct.fromPartial(object.struct)
       : undefined;
@@ -12254,6 +12423,107 @@ export const MsgSubstationPlayerMigrateResponse: MessageFns<MsgSubstationPlayerM
   },
 };
 
+function createBaseMsgSubstationUpdateConnectionCapacityMaximum(): MsgSubstationUpdateConnectionCapacityMaximum {
+  return { creator: "", substationId: "", connectionCapacityMaximum: "0" };
+}
+
+export const MsgSubstationUpdateConnectionCapacityMaximum: MessageFns<MsgSubstationUpdateConnectionCapacityMaximum> = {
+  encode(
+    message: MsgSubstationUpdateConnectionCapacityMaximum,
+    writer: BinaryWriter = new BinaryWriter(),
+  ): BinaryWriter {
+    if (message.creator !== "") {
+      writer.uint32(10).string(message.creator);
+    }
+    if (message.substationId !== "") {
+      writer.uint32(18).string(message.substationId);
+    }
+    if (message.connectionCapacityMaximum !== "0") {
+      writer.uint32(24).uint64(message.connectionCapacityMaximum);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgSubstationUpdateConnectionCapacityMaximum {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgSubstationUpdateConnectionCapacityMaximum();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.creator = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.substationId = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.connectionCapacityMaximum = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgSubstationUpdateConnectionCapacityMaximum {
+    return {
+      creator: isSet(object.creator) ? globalThis.String(object.creator) : "",
+      substationId: isSet(object.substationId) ? globalThis.String(object.substationId) : "",
+      connectionCapacityMaximum: isSet(object.connectionCapacityMaximum)
+        ? globalThis.String(object.connectionCapacityMaximum)
+        : "0",
+    };
+  },
+
+  toJSON(message: MsgSubstationUpdateConnectionCapacityMaximum): unknown {
+    const obj: any = {};
+    if (message.creator !== "") {
+      obj.creator = message.creator;
+    }
+    if (message.substationId !== "") {
+      obj.substationId = message.substationId;
+    }
+    if (message.connectionCapacityMaximum !== "0") {
+      obj.connectionCapacityMaximum = message.connectionCapacityMaximum;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgSubstationUpdateConnectionCapacityMaximum>, I>>(
+    base?: I,
+  ): MsgSubstationUpdateConnectionCapacityMaximum {
+    return MsgSubstationUpdateConnectionCapacityMaximum.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgSubstationUpdateConnectionCapacityMaximum>, I>>(
+    object: I,
+  ): MsgSubstationUpdateConnectionCapacityMaximum {
+    const message = createBaseMsgSubstationUpdateConnectionCapacityMaximum();
+    message.creator = object.creator ?? "";
+    message.substationId = object.substationId ?? "";
+    message.connectionCapacityMaximum = object.connectionCapacityMaximum ?? "0";
+    return message;
+  },
+};
+
 function createBaseMsgSubstationUpdateName(): MsgSubstationUpdateName {
   return { creator: "", substationId: "", name: "" };
 }
@@ -13013,6 +13283,7 @@ function createBaseMsgProviderCreate(): MsgProviderCreate {
     durationMinimum: "0",
     durationMaximum: "0",
     ownerId: "",
+    rateCapacity: "0",
   };
 }
 
@@ -13050,6 +13321,9 @@ export const MsgProviderCreate: MessageFns<MsgProviderCreate> = {
     }
     if (message.ownerId !== "") {
       writer.uint32(90).string(message.ownerId);
+    }
+    if (message.rateCapacity !== "0") {
+      writer.uint32(96).uint64(message.rateCapacity);
     }
     return writer;
   },
@@ -13149,6 +13423,14 @@ export const MsgProviderCreate: MessageFns<MsgProviderCreate> = {
           message.ownerId = reader.string();
           continue;
         }
+        case 12: {
+          if (tag !== 96) {
+            break;
+          }
+
+          message.rateCapacity = reader.uint64().toString();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -13175,6 +13457,7 @@ export const MsgProviderCreate: MessageFns<MsgProviderCreate> = {
       durationMinimum: isSet(object.durationMinimum) ? globalThis.String(object.durationMinimum) : "0",
       durationMaximum: isSet(object.durationMaximum) ? globalThis.String(object.durationMaximum) : "0",
       ownerId: isSet(object.ownerId) ? globalThis.String(object.ownerId) : "",
+      rateCapacity: isSet(object.rateCapacity) ? globalThis.String(object.rateCapacity) : "0",
     };
   },
 
@@ -13213,6 +13496,9 @@ export const MsgProviderCreate: MessageFns<MsgProviderCreate> = {
     if (message.ownerId !== "") {
       obj.ownerId = message.ownerId;
     }
+    if (message.rateCapacity !== "0") {
+      obj.rateCapacity = message.rateCapacity;
+    }
     return obj;
   },
 
@@ -13232,6 +13518,7 @@ export const MsgProviderCreate: MessageFns<MsgProviderCreate> = {
     message.durationMinimum = object.durationMinimum ?? "0";
     message.durationMaximum = object.durationMaximum ?? "0";
     message.ownerId = object.ownerId ?? "";
+    message.rateCapacity = object.rateCapacity ?? "0";
     return message;
   },
 };
@@ -13807,7 +14094,7 @@ export const MsgProviderUpdateAccessPolicy: MessageFns<MsgProviderUpdateAccessPo
 };
 
 function createBaseMsgProviderDelete(): MsgProviderDelete {
-  return { creator: "", providerId: "" };
+  return { creator: "", providerId: "", batchSize: 0 };
 }
 
 export const MsgProviderDelete: MessageFns<MsgProviderDelete> = {
@@ -13817,6 +14104,9 @@ export const MsgProviderDelete: MessageFns<MsgProviderDelete> = {
     }
     if (message.providerId !== "") {
       writer.uint32(18).string(message.providerId);
+    }
+    if (message.batchSize !== 0) {
+      writer.uint32(24).uint32(message.batchSize);
     }
     return writer;
   },
@@ -13844,6 +14134,14 @@ export const MsgProviderDelete: MessageFns<MsgProviderDelete> = {
           message.providerId = reader.string();
           continue;
         }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.batchSize = reader.uint32();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -13857,6 +14155,7 @@ export const MsgProviderDelete: MessageFns<MsgProviderDelete> = {
     return {
       creator: isSet(object.creator) ? globalThis.String(object.creator) : "",
       providerId: isSet(object.providerId) ? globalThis.String(object.providerId) : "",
+      batchSize: isSet(object.batchSize) ? globalThis.Number(object.batchSize) : 0,
     };
   },
 
@@ -13868,6 +14167,9 @@ export const MsgProviderDelete: MessageFns<MsgProviderDelete> = {
     if (message.providerId !== "") {
       obj.providerId = message.providerId;
     }
+    if (message.batchSize !== 0) {
+      obj.batchSize = Math.round(message.batchSize);
+    }
     return obj;
   },
 
@@ -13878,6 +14180,7 @@ export const MsgProviderDelete: MessageFns<MsgProviderDelete> = {
     const message = createBaseMsgProviderDelete();
     message.creator = object.creator ?? "";
     message.providerId = object.providerId ?? "";
+    message.batchSize = object.batchSize ?? 0;
     return message;
   },
 };
@@ -13926,7 +14229,7 @@ export const MsgProviderResponse: MessageFns<MsgProviderResponse> = {
 };
 
 function createBaseMsgPlayerSend(): MsgPlayerSend {
-  return { creator: "", fromAddress: "", toAddress: "", amount: [] };
+  return { creator: "", fromAddress: "", toAddress: "", amount: [], fromOwnerId: "" };
 }
 
 export const MsgPlayerSend: MessageFns<MsgPlayerSend> = {
@@ -13942,6 +14245,9 @@ export const MsgPlayerSend: MessageFns<MsgPlayerSend> = {
     }
     for (const v of message.amount) {
       Coin.encode(v!, writer.uint32(34).fork()).join();
+    }
+    if (message.fromOwnerId !== "") {
+      writer.uint32(42).string(message.fromOwnerId);
     }
     return writer;
   },
@@ -13985,6 +14291,14 @@ export const MsgPlayerSend: MessageFns<MsgPlayerSend> = {
           message.amount.push(Coin.decode(reader, reader.uint32()));
           continue;
         }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.fromOwnerId = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -14000,6 +14314,7 @@ export const MsgPlayerSend: MessageFns<MsgPlayerSend> = {
       fromAddress: isSet(object.fromAddress) ? globalThis.String(object.fromAddress) : "",
       toAddress: isSet(object.toAddress) ? globalThis.String(object.toAddress) : "",
       amount: globalThis.Array.isArray(object?.amount) ? object.amount.map((e: any) => Coin.fromJSON(e)) : [],
+      fromOwnerId: isSet(object.fromOwnerId) ? globalThis.String(object.fromOwnerId) : "",
     };
   },
 
@@ -14017,6 +14332,9 @@ export const MsgPlayerSend: MessageFns<MsgPlayerSend> = {
     if (message.amount?.length) {
       obj.amount = message.amount.map((e) => Coin.toJSON(e));
     }
+    if (message.fromOwnerId !== "") {
+      obj.fromOwnerId = message.fromOwnerId;
+    }
     return obj;
   },
 
@@ -14029,6 +14347,7 @@ export const MsgPlayerSend: MessageFns<MsgPlayerSend> = {
     message.fromAddress = object.fromAddress ?? "";
     message.toAddress = object.toAddress ?? "";
     message.amount = object.amount?.map((e) => Coin.fromPartial(e)) || [];
+    message.fromOwnerId = object.fromOwnerId ?? "";
     return message;
   },
 };
@@ -14227,8 +14546,1566 @@ export const MsgVaultSendResponse: MessageFns<MsgVaultSendResponse> = {
   },
 };
 
+function createBaseMsgVaultIBCTransfer(): MsgVaultIBCTransfer {
+  return {
+    creator: "",
+    ownerId: "",
+    sourceChannel: "",
+    receiver: "",
+    amount: undefined,
+    timeoutHeight: "0",
+    timeoutRevision: "0",
+    timeoutTimestamp: "0",
+    packetMemo: "",
+  };
+}
+
+export const MsgVaultIBCTransfer: MessageFns<MsgVaultIBCTransfer> = {
+  encode(message: MsgVaultIBCTransfer, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.creator !== "") {
+      writer.uint32(10).string(message.creator);
+    }
+    if (message.ownerId !== "") {
+      writer.uint32(18).string(message.ownerId);
+    }
+    if (message.sourceChannel !== "") {
+      writer.uint32(26).string(message.sourceChannel);
+    }
+    if (message.receiver !== "") {
+      writer.uint32(34).string(message.receiver);
+    }
+    if (message.amount !== undefined) {
+      Coin.encode(message.amount, writer.uint32(42).fork()).join();
+    }
+    if (message.timeoutHeight !== "0") {
+      writer.uint32(48).uint64(message.timeoutHeight);
+    }
+    if (message.timeoutRevision !== "0") {
+      writer.uint32(56).uint64(message.timeoutRevision);
+    }
+    if (message.timeoutTimestamp !== "0") {
+      writer.uint32(64).uint64(message.timeoutTimestamp);
+    }
+    if (message.packetMemo !== "") {
+      writer.uint32(74).string(message.packetMemo);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgVaultIBCTransfer {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgVaultIBCTransfer();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.creator = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.ownerId = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.sourceChannel = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.receiver = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 42) {
+            break;
+          }
+
+          message.amount = Coin.decode(reader, reader.uint32());
+          continue;
+        }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.timeoutHeight = reader.uint64().toString();
+          continue;
+        }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.timeoutRevision = reader.uint64().toString();
+          continue;
+        }
+        case 8: {
+          if (tag !== 64) {
+            break;
+          }
+
+          message.timeoutTimestamp = reader.uint64().toString();
+          continue;
+        }
+        case 9: {
+          if (tag !== 74) {
+            break;
+          }
+
+          message.packetMemo = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgVaultIBCTransfer {
+    return {
+      creator: isSet(object.creator) ? globalThis.String(object.creator) : "",
+      ownerId: isSet(object.ownerId) ? globalThis.String(object.ownerId) : "",
+      sourceChannel: isSet(object.sourceChannel) ? globalThis.String(object.sourceChannel) : "",
+      receiver: isSet(object.receiver) ? globalThis.String(object.receiver) : "",
+      amount: isSet(object.amount) ? Coin.fromJSON(object.amount) : undefined,
+      timeoutHeight: isSet(object.timeoutHeight) ? globalThis.String(object.timeoutHeight) : "0",
+      timeoutRevision: isSet(object.timeoutRevision) ? globalThis.String(object.timeoutRevision) : "0",
+      timeoutTimestamp: isSet(object.timeoutTimestamp) ? globalThis.String(object.timeoutTimestamp) : "0",
+      packetMemo: isSet(object.packetMemo) ? globalThis.String(object.packetMemo) : "",
+    };
+  },
+
+  toJSON(message: MsgVaultIBCTransfer): unknown {
+    const obj: any = {};
+    if (message.creator !== "") {
+      obj.creator = message.creator;
+    }
+    if (message.ownerId !== "") {
+      obj.ownerId = message.ownerId;
+    }
+    if (message.sourceChannel !== "") {
+      obj.sourceChannel = message.sourceChannel;
+    }
+    if (message.receiver !== "") {
+      obj.receiver = message.receiver;
+    }
+    if (message.amount !== undefined) {
+      obj.amount = Coin.toJSON(message.amount);
+    }
+    if (message.timeoutHeight !== "0") {
+      obj.timeoutHeight = message.timeoutHeight;
+    }
+    if (message.timeoutRevision !== "0") {
+      obj.timeoutRevision = message.timeoutRevision;
+    }
+    if (message.timeoutTimestamp !== "0") {
+      obj.timeoutTimestamp = message.timeoutTimestamp;
+    }
+    if (message.packetMemo !== "") {
+      obj.packetMemo = message.packetMemo;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgVaultIBCTransfer>, I>>(base?: I): MsgVaultIBCTransfer {
+    return MsgVaultIBCTransfer.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgVaultIBCTransfer>, I>>(object: I): MsgVaultIBCTransfer {
+    const message = createBaseMsgVaultIBCTransfer();
+    message.creator = object.creator ?? "";
+    message.ownerId = object.ownerId ?? "";
+    message.sourceChannel = object.sourceChannel ?? "";
+    message.receiver = object.receiver ?? "";
+    message.amount = (object.amount !== undefined && object.amount !== null)
+      ? Coin.fromPartial(object.amount)
+      : undefined;
+    message.timeoutHeight = object.timeoutHeight ?? "0";
+    message.timeoutRevision = object.timeoutRevision ?? "0";
+    message.timeoutTimestamp = object.timeoutTimestamp ?? "0";
+    message.packetMemo = object.packetMemo ?? "";
+    return message;
+  },
+};
+
+function createBaseMsgVaultIBCTransferResponse(): MsgVaultIBCTransferResponse {
+  return { sequence: "0" };
+}
+
+export const MsgVaultIBCTransferResponse: MessageFns<MsgVaultIBCTransferResponse> = {
+  encode(message: MsgVaultIBCTransferResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.sequence !== "0") {
+      writer.uint32(8).uint64(message.sequence);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgVaultIBCTransferResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgVaultIBCTransferResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.sequence = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgVaultIBCTransferResponse {
+    return { sequence: isSet(object.sequence) ? globalThis.String(object.sequence) : "0" };
+  },
+
+  toJSON(message: MsgVaultIBCTransferResponse): unknown {
+    const obj: any = {};
+    if (message.sequence !== "0") {
+      obj.sequence = message.sequence;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgVaultIBCTransferResponse>, I>>(base?: I): MsgVaultIBCTransferResponse {
+    return MsgVaultIBCTransferResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgVaultIBCTransferResponse>, I>>(object: I): MsgVaultIBCTransferResponse {
+    const message = createBaseMsgVaultIBCTransferResponse();
+    message.sequence = object.sequence ?? "0";
+    return message;
+  },
+};
+
+function createBaseMsgProviderRecoverBalance(): MsgProviderRecoverBalance {
+  return { creator: "", providerId: "" };
+}
+
+export const MsgProviderRecoverBalance: MessageFns<MsgProviderRecoverBalance> = {
+  encode(message: MsgProviderRecoverBalance, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.creator !== "") {
+      writer.uint32(10).string(message.creator);
+    }
+    if (message.providerId !== "") {
+      writer.uint32(18).string(message.providerId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgProviderRecoverBalance {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgProviderRecoverBalance();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.creator = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.providerId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgProviderRecoverBalance {
+    return {
+      creator: isSet(object.creator) ? globalThis.String(object.creator) : "",
+      providerId: isSet(object.providerId) ? globalThis.String(object.providerId) : "",
+    };
+  },
+
+  toJSON(message: MsgProviderRecoverBalance): unknown {
+    const obj: any = {};
+    if (message.creator !== "") {
+      obj.creator = message.creator;
+    }
+    if (message.providerId !== "") {
+      obj.providerId = message.providerId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgProviderRecoverBalance>, I>>(base?: I): MsgProviderRecoverBalance {
+    return MsgProviderRecoverBalance.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgProviderRecoverBalance>, I>>(object: I): MsgProviderRecoverBalance {
+    const message = createBaseMsgProviderRecoverBalance();
+    message.creator = object.creator ?? "";
+    message.providerId = object.providerId ?? "";
+    return message;
+  },
+};
+
+function createBaseMsgProviderRecoverBalanceResponse(): MsgProviderRecoverBalanceResponse {
+  return { incomplete: false };
+}
+
+export const MsgProviderRecoverBalanceResponse: MessageFns<MsgProviderRecoverBalanceResponse> = {
+  encode(message: MsgProviderRecoverBalanceResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.incomplete !== false) {
+      writer.uint32(8).bool(message.incomplete);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgProviderRecoverBalanceResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgProviderRecoverBalanceResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.incomplete = reader.bool();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgProviderRecoverBalanceResponse {
+    return { incomplete: isSet(object.incomplete) ? globalThis.Boolean(object.incomplete) : false };
+  },
+
+  toJSON(message: MsgProviderRecoverBalanceResponse): unknown {
+    const obj: any = {};
+    if (message.incomplete !== false) {
+      obj.incomplete = message.incomplete;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgProviderRecoverBalanceResponse>, I>>(
+    base?: I,
+  ): MsgProviderRecoverBalanceResponse {
+    return MsgProviderRecoverBalanceResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgProviderRecoverBalanceResponse>, I>>(
+    object: I,
+  ): MsgProviderRecoverBalanceResponse {
+    const message = createBaseMsgProviderRecoverBalanceResponse();
+    message.incomplete = object.incomplete ?? false;
+    return message;
+  },
+};
+
+function createBaseMsgFleetDepotUpdateListing(): MsgFleetDepotUpdateListing {
+  return { creator: "", depotId: "", typeId: "0", bid: "0", ask: "0", maximum: "0" };
+}
+
+export const MsgFleetDepotUpdateListing: MessageFns<MsgFleetDepotUpdateListing> = {
+  encode(message: MsgFleetDepotUpdateListing, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.creator !== "") {
+      writer.uint32(10).string(message.creator);
+    }
+    if (message.depotId !== "") {
+      writer.uint32(18).string(message.depotId);
+    }
+    if (message.typeId !== "0") {
+      writer.uint32(24).uint64(message.typeId);
+    }
+    if (message.bid !== "0") {
+      writer.uint32(32).uint64(message.bid);
+    }
+    if (message.ask !== "0") {
+      writer.uint32(40).uint64(message.ask);
+    }
+    if (message.maximum !== "0") {
+      writer.uint32(48).uint64(message.maximum);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgFleetDepotUpdateListing {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgFleetDepotUpdateListing();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.creator = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.depotId = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.typeId = reader.uint64().toString();
+          continue;
+        }
+        case 4: {
+          if (tag !== 32) {
+            break;
+          }
+
+          message.bid = reader.uint64().toString();
+          continue;
+        }
+        case 5: {
+          if (tag !== 40) {
+            break;
+          }
+
+          message.ask = reader.uint64().toString();
+          continue;
+        }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.maximum = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgFleetDepotUpdateListing {
+    return {
+      creator: isSet(object.creator) ? globalThis.String(object.creator) : "",
+      depotId: isSet(object.depotId) ? globalThis.String(object.depotId) : "",
+      typeId: isSet(object.typeId) ? globalThis.String(object.typeId) : "0",
+      bid: isSet(object.bid) ? globalThis.String(object.bid) : "0",
+      ask: isSet(object.ask) ? globalThis.String(object.ask) : "0",
+      maximum: isSet(object.maximum) ? globalThis.String(object.maximum) : "0",
+    };
+  },
+
+  toJSON(message: MsgFleetDepotUpdateListing): unknown {
+    const obj: any = {};
+    if (message.creator !== "") {
+      obj.creator = message.creator;
+    }
+    if (message.depotId !== "") {
+      obj.depotId = message.depotId;
+    }
+    if (message.typeId !== "0") {
+      obj.typeId = message.typeId;
+    }
+    if (message.bid !== "0") {
+      obj.bid = message.bid;
+    }
+    if (message.ask !== "0") {
+      obj.ask = message.ask;
+    }
+    if (message.maximum !== "0") {
+      obj.maximum = message.maximum;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgFleetDepotUpdateListing>, I>>(base?: I): MsgFleetDepotUpdateListing {
+    return MsgFleetDepotUpdateListing.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgFleetDepotUpdateListing>, I>>(object: I): MsgFleetDepotUpdateListing {
+    const message = createBaseMsgFleetDepotUpdateListing();
+    message.creator = object.creator ?? "";
+    message.depotId = object.depotId ?? "";
+    message.typeId = object.typeId ?? "0";
+    message.bid = object.bid ?? "0";
+    message.ask = object.ask ?? "0";
+    message.maximum = object.maximum ?? "0";
+    return message;
+  },
+};
+
+function createBaseMsgFleetDepotUpdateListingResponse(): MsgFleetDepotUpdateListingResponse {
+  return {};
+}
+
+export const MsgFleetDepotUpdateListingResponse: MessageFns<MsgFleetDepotUpdateListingResponse> = {
+  encode(_: MsgFleetDepotUpdateListingResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgFleetDepotUpdateListingResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgFleetDepotUpdateListingResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(_: any): MsgFleetDepotUpdateListingResponse {
+    return {};
+  },
+
+  toJSON(_: MsgFleetDepotUpdateListingResponse): unknown {
+    const obj: any = {};
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgFleetDepotUpdateListingResponse>, I>>(
+    base?: I,
+  ): MsgFleetDepotUpdateListingResponse {
+    return MsgFleetDepotUpdateListingResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgFleetDepotUpdateListingResponse>, I>>(
+    _: I,
+  ): MsgFleetDepotUpdateListingResponse {
+    const message = createBaseMsgFleetDepotUpdateListingResponse();
+    return message;
+  },
+};
+
+function createBaseMsgSubstationFleetDepotConnect(): MsgSubstationFleetDepotConnect {
+  return { creator: "", depotId: "", substationId: "" };
+}
+
+export const MsgSubstationFleetDepotConnect: MessageFns<MsgSubstationFleetDepotConnect> = {
+  encode(message: MsgSubstationFleetDepotConnect, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.creator !== "") {
+      writer.uint32(10).string(message.creator);
+    }
+    if (message.depotId !== "") {
+      writer.uint32(18).string(message.depotId);
+    }
+    if (message.substationId !== "") {
+      writer.uint32(26).string(message.substationId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgSubstationFleetDepotConnect {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgSubstationFleetDepotConnect();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.creator = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.depotId = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.substationId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgSubstationFleetDepotConnect {
+    return {
+      creator: isSet(object.creator) ? globalThis.String(object.creator) : "",
+      depotId: isSet(object.depotId) ? globalThis.String(object.depotId) : "",
+      substationId: isSet(object.substationId) ? globalThis.String(object.substationId) : "",
+    };
+  },
+
+  toJSON(message: MsgSubstationFleetDepotConnect): unknown {
+    const obj: any = {};
+    if (message.creator !== "") {
+      obj.creator = message.creator;
+    }
+    if (message.depotId !== "") {
+      obj.depotId = message.depotId;
+    }
+    if (message.substationId !== "") {
+      obj.substationId = message.substationId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgSubstationFleetDepotConnect>, I>>(base?: I): MsgSubstationFleetDepotConnect {
+    return MsgSubstationFleetDepotConnect.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgSubstationFleetDepotConnect>, I>>(
+    object: I,
+  ): MsgSubstationFleetDepotConnect {
+    const message = createBaseMsgSubstationFleetDepotConnect();
+    message.creator = object.creator ?? "";
+    message.depotId = object.depotId ?? "";
+    message.substationId = object.substationId ?? "";
+    return message;
+  },
+};
+
+function createBaseMsgSubstationFleetDepotConnectResponse(): MsgSubstationFleetDepotConnectResponse {
+  return {};
+}
+
+export const MsgSubstationFleetDepotConnectResponse: MessageFns<MsgSubstationFleetDepotConnectResponse> = {
+  encode(_: MsgSubstationFleetDepotConnectResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgSubstationFleetDepotConnectResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgSubstationFleetDepotConnectResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(_: any): MsgSubstationFleetDepotConnectResponse {
+    return {};
+  },
+
+  toJSON(_: MsgSubstationFleetDepotConnectResponse): unknown {
+    const obj: any = {};
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgSubstationFleetDepotConnectResponse>, I>>(
+    base?: I,
+  ): MsgSubstationFleetDepotConnectResponse {
+    return MsgSubstationFleetDepotConnectResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgSubstationFleetDepotConnectResponse>, I>>(
+    _: I,
+  ): MsgSubstationFleetDepotConnectResponse {
+    const message = createBaseMsgSubstationFleetDepotConnectResponse();
+    return message;
+  },
+};
+
+function createBaseMsgSubstationFleetDepotDisconnect(): MsgSubstationFleetDepotDisconnect {
+  return { creator: "", depotId: "", substationId: "" };
+}
+
+export const MsgSubstationFleetDepotDisconnect: MessageFns<MsgSubstationFleetDepotDisconnect> = {
+  encode(message: MsgSubstationFleetDepotDisconnect, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.creator !== "") {
+      writer.uint32(10).string(message.creator);
+    }
+    if (message.depotId !== "") {
+      writer.uint32(18).string(message.depotId);
+    }
+    if (message.substationId !== "") {
+      writer.uint32(26).string(message.substationId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgSubstationFleetDepotDisconnect {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgSubstationFleetDepotDisconnect();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.creator = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.depotId = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.substationId = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgSubstationFleetDepotDisconnect {
+    return {
+      creator: isSet(object.creator) ? globalThis.String(object.creator) : "",
+      depotId: isSet(object.depotId) ? globalThis.String(object.depotId) : "",
+      substationId: isSet(object.substationId) ? globalThis.String(object.substationId) : "",
+    };
+  },
+
+  toJSON(message: MsgSubstationFleetDepotDisconnect): unknown {
+    const obj: any = {};
+    if (message.creator !== "") {
+      obj.creator = message.creator;
+    }
+    if (message.depotId !== "") {
+      obj.depotId = message.depotId;
+    }
+    if (message.substationId !== "") {
+      obj.substationId = message.substationId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgSubstationFleetDepotDisconnect>, I>>(
+    base?: I,
+  ): MsgSubstationFleetDepotDisconnect {
+    return MsgSubstationFleetDepotDisconnect.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgSubstationFleetDepotDisconnect>, I>>(
+    object: I,
+  ): MsgSubstationFleetDepotDisconnect {
+    const message = createBaseMsgSubstationFleetDepotDisconnect();
+    message.creator = object.creator ?? "";
+    message.depotId = object.depotId ?? "";
+    message.substationId = object.substationId ?? "";
+    return message;
+  },
+};
+
+function createBaseMsgSubstationFleetDepotDisconnectResponse(): MsgSubstationFleetDepotDisconnectResponse {
+  return {};
+}
+
+export const MsgSubstationFleetDepotDisconnectResponse: MessageFns<MsgSubstationFleetDepotDisconnectResponse> = {
+  encode(_: MsgSubstationFleetDepotDisconnectResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgSubstationFleetDepotDisconnectResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgSubstationFleetDepotDisconnectResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(_: any): MsgSubstationFleetDepotDisconnectResponse {
+    return {};
+  },
+
+  toJSON(_: MsgSubstationFleetDepotDisconnectResponse): unknown {
+    const obj: any = {};
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgSubstationFleetDepotDisconnectResponse>, I>>(
+    base?: I,
+  ): MsgSubstationFleetDepotDisconnectResponse {
+    return MsgSubstationFleetDepotDisconnectResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgSubstationFleetDepotDisconnectResponse>, I>>(
+    _: I,
+  ): MsgSubstationFleetDepotDisconnectResponse {
+    const message = createBaseMsgSubstationFleetDepotDisconnectResponse();
+    return message;
+  },
+};
+
+function createBaseMsgFleetDepotBuy(): MsgFleetDepotBuy {
+  return {
+    creator: "",
+    depotId: "",
+    typeId: "0",
+    denom: "",
+    maximumTotal: "0",
+    deliveryMode: "",
+    operatingAmbit: 0,
+    slot: "0",
+    recipientDepotId: "",
+    quantity: "0",
+  };
+}
+
+export const MsgFleetDepotBuy: MessageFns<MsgFleetDepotBuy> = {
+  encode(message: MsgFleetDepotBuy, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.creator !== "") {
+      writer.uint32(10).string(message.creator);
+    }
+    if (message.depotId !== "") {
+      writer.uint32(18).string(message.depotId);
+    }
+    if (message.typeId !== "0") {
+      writer.uint32(24).uint64(message.typeId);
+    }
+    if (message.denom !== "") {
+      writer.uint32(34).string(message.denom);
+    }
+    if (message.maximumTotal !== "0") {
+      writer.uint32(40).uint64(message.maximumTotal);
+    }
+    if (message.deliveryMode !== "") {
+      writer.uint32(50).string(message.deliveryMode);
+    }
+    if (message.operatingAmbit !== 0) {
+      writer.uint32(56).int32(message.operatingAmbit);
+    }
+    if (message.slot !== "0") {
+      writer.uint32(64).uint64(message.slot);
+    }
+    if (message.recipientDepotId !== "") {
+      writer.uint32(74).string(message.recipientDepotId);
+    }
+    if (message.quantity !== "0") {
+      writer.uint32(80).uint64(message.quantity);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgFleetDepotBuy {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgFleetDepotBuy();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.creator = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.depotId = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.typeId = reader.uint64().toString();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.denom = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 40) {
+            break;
+          }
+
+          message.maximumTotal = reader.uint64().toString();
+          continue;
+        }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.deliveryMode = reader.string();
+          continue;
+        }
+        case 7: {
+          if (tag !== 56) {
+            break;
+          }
+
+          message.operatingAmbit = reader.int32() as any;
+          continue;
+        }
+        case 8: {
+          if (tag !== 64) {
+            break;
+          }
+
+          message.slot = reader.uint64().toString();
+          continue;
+        }
+        case 9: {
+          if (tag !== 74) {
+            break;
+          }
+
+          message.recipientDepotId = reader.string();
+          continue;
+        }
+        case 10: {
+          if (tag !== 80) {
+            break;
+          }
+
+          message.quantity = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgFleetDepotBuy {
+    return {
+      creator: isSet(object.creator) ? globalThis.String(object.creator) : "",
+      depotId: isSet(object.depotId) ? globalThis.String(object.depotId) : "",
+      typeId: isSet(object.typeId) ? globalThis.String(object.typeId) : "0",
+      denom: isSet(object.denom) ? globalThis.String(object.denom) : "",
+      maximumTotal: isSet(object.maximumTotal) ? globalThis.String(object.maximumTotal) : "0",
+      deliveryMode: isSet(object.deliveryMode) ? globalThis.String(object.deliveryMode) : "",
+      operatingAmbit: isSet(object.operatingAmbit) ? ambitFromJSON(object.operatingAmbit) : 0,
+      slot: isSet(object.slot) ? globalThis.String(object.slot) : "0",
+      recipientDepotId: isSet(object.recipientDepotId) ? globalThis.String(object.recipientDepotId) : "",
+      quantity: isSet(object.quantity) ? globalThis.String(object.quantity) : "0",
+    };
+  },
+
+  toJSON(message: MsgFleetDepotBuy): unknown {
+    const obj: any = {};
+    if (message.creator !== "") {
+      obj.creator = message.creator;
+    }
+    if (message.depotId !== "") {
+      obj.depotId = message.depotId;
+    }
+    if (message.typeId !== "0") {
+      obj.typeId = message.typeId;
+    }
+    if (message.denom !== "") {
+      obj.denom = message.denom;
+    }
+    if (message.maximumTotal !== "0") {
+      obj.maximumTotal = message.maximumTotal;
+    }
+    if (message.deliveryMode !== "") {
+      obj.deliveryMode = message.deliveryMode;
+    }
+    if (message.operatingAmbit !== 0) {
+      obj.operatingAmbit = ambitToJSON(message.operatingAmbit);
+    }
+    if (message.slot !== "0") {
+      obj.slot = message.slot;
+    }
+    if (message.recipientDepotId !== "") {
+      obj.recipientDepotId = message.recipientDepotId;
+    }
+    if (message.quantity !== "0") {
+      obj.quantity = message.quantity;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgFleetDepotBuy>, I>>(base?: I): MsgFleetDepotBuy {
+    return MsgFleetDepotBuy.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgFleetDepotBuy>, I>>(object: I): MsgFleetDepotBuy {
+    const message = createBaseMsgFleetDepotBuy();
+    message.creator = object.creator ?? "";
+    message.depotId = object.depotId ?? "";
+    message.typeId = object.typeId ?? "0";
+    message.denom = object.denom ?? "";
+    message.maximumTotal = object.maximumTotal ?? "0";
+    message.deliveryMode = object.deliveryMode ?? "";
+    message.operatingAmbit = object.operatingAmbit ?? 0;
+    message.slot = object.slot ?? "0";
+    message.recipientDepotId = object.recipientDepotId ?? "";
+    message.quantity = object.quantity ?? "0";
+    return message;
+  },
+};
+
+function createBaseMsgFleetDepotBuyResponse(): MsgFleetDepotBuyResponse {
+  return { structId: "", total: "0" };
+}
+
+export const MsgFleetDepotBuyResponse: MessageFns<MsgFleetDepotBuyResponse> = {
+  encode(message: MsgFleetDepotBuyResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.structId !== "") {
+      writer.uint32(10).string(message.structId);
+    }
+    if (message.total !== "0") {
+      writer.uint32(16).uint64(message.total);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgFleetDepotBuyResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgFleetDepotBuyResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.structId = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 16) {
+            break;
+          }
+
+          message.total = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgFleetDepotBuyResponse {
+    return {
+      structId: isSet(object.structId) ? globalThis.String(object.structId) : "",
+      total: isSet(object.total) ? globalThis.String(object.total) : "0",
+    };
+  },
+
+  toJSON(message: MsgFleetDepotBuyResponse): unknown {
+    const obj: any = {};
+    if (message.structId !== "") {
+      obj.structId = message.structId;
+    }
+    if (message.total !== "0") {
+      obj.total = message.total;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgFleetDepotBuyResponse>, I>>(base?: I): MsgFleetDepotBuyResponse {
+    return MsgFleetDepotBuyResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgFleetDepotBuyResponse>, I>>(object: I): MsgFleetDepotBuyResponse {
+    const message = createBaseMsgFleetDepotBuyResponse();
+    message.structId = object.structId ?? "";
+    message.total = object.total ?? "0";
+    return message;
+  },
+};
+
+function createBaseMsgFleetDepotSell(): MsgFleetDepotSell {
+  return {
+    creator: "",
+    depotId: "",
+    structId: "",
+    denom: "",
+    minimumTotal: "0",
+    referenceHeight: "0",
+    proof: "",
+    nonce: "",
+  };
+}
+
+export const MsgFleetDepotSell: MessageFns<MsgFleetDepotSell> = {
+  encode(message: MsgFleetDepotSell, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.creator !== "") {
+      writer.uint32(10).string(message.creator);
+    }
+    if (message.depotId !== "") {
+      writer.uint32(18).string(message.depotId);
+    }
+    if (message.structId !== "") {
+      writer.uint32(26).string(message.structId);
+    }
+    if (message.denom !== "") {
+      writer.uint32(34).string(message.denom);
+    }
+    if (message.minimumTotal !== "0") {
+      writer.uint32(40).uint64(message.minimumTotal);
+    }
+    if (message.referenceHeight !== "0") {
+      writer.uint32(48).uint64(message.referenceHeight);
+    }
+    if (message.proof !== "") {
+      writer.uint32(58).string(message.proof);
+    }
+    if (message.nonce !== "") {
+      writer.uint32(66).string(message.nonce);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgFleetDepotSell {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgFleetDepotSell();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.creator = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.depotId = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 26) {
+            break;
+          }
+
+          message.structId = reader.string();
+          continue;
+        }
+        case 4: {
+          if (tag !== 34) {
+            break;
+          }
+
+          message.denom = reader.string();
+          continue;
+        }
+        case 5: {
+          if (tag !== 40) {
+            break;
+          }
+
+          message.minimumTotal = reader.uint64().toString();
+          continue;
+        }
+        case 6: {
+          if (tag !== 48) {
+            break;
+          }
+
+          message.referenceHeight = reader.uint64().toString();
+          continue;
+        }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.proof = reader.string();
+          continue;
+        }
+        case 8: {
+          if (tag !== 66) {
+            break;
+          }
+
+          message.nonce = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgFleetDepotSell {
+    return {
+      creator: isSet(object.creator) ? globalThis.String(object.creator) : "",
+      depotId: isSet(object.depotId) ? globalThis.String(object.depotId) : "",
+      structId: isSet(object.structId) ? globalThis.String(object.structId) : "",
+      denom: isSet(object.denom) ? globalThis.String(object.denom) : "",
+      minimumTotal: isSet(object.minimumTotal) ? globalThis.String(object.minimumTotal) : "0",
+      referenceHeight: isSet(object.referenceHeight) ? globalThis.String(object.referenceHeight) : "0",
+      proof: isSet(object.proof) ? globalThis.String(object.proof) : "",
+      nonce: isSet(object.nonce) ? globalThis.String(object.nonce) : "",
+    };
+  },
+
+  toJSON(message: MsgFleetDepotSell): unknown {
+    const obj: any = {};
+    if (message.creator !== "") {
+      obj.creator = message.creator;
+    }
+    if (message.depotId !== "") {
+      obj.depotId = message.depotId;
+    }
+    if (message.structId !== "") {
+      obj.structId = message.structId;
+    }
+    if (message.denom !== "") {
+      obj.denom = message.denom;
+    }
+    if (message.minimumTotal !== "0") {
+      obj.minimumTotal = message.minimumTotal;
+    }
+    if (message.referenceHeight !== "0") {
+      obj.referenceHeight = message.referenceHeight;
+    }
+    if (message.proof !== "") {
+      obj.proof = message.proof;
+    }
+    if (message.nonce !== "") {
+      obj.nonce = message.nonce;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgFleetDepotSell>, I>>(base?: I): MsgFleetDepotSell {
+    return MsgFleetDepotSell.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgFleetDepotSell>, I>>(object: I): MsgFleetDepotSell {
+    const message = createBaseMsgFleetDepotSell();
+    message.creator = object.creator ?? "";
+    message.depotId = object.depotId ?? "";
+    message.structId = object.structId ?? "";
+    message.denom = object.denom ?? "";
+    message.minimumTotal = object.minimumTotal ?? "0";
+    message.referenceHeight = object.referenceHeight ?? "0";
+    message.proof = object.proof ?? "";
+    message.nonce = object.nonce ?? "";
+    return message;
+  },
+};
+
+function createBaseMsgFleetDepotSellResponse(): MsgFleetDepotSellResponse {
+  return { total: "0" };
+}
+
+export const MsgFleetDepotSellResponse: MessageFns<MsgFleetDepotSellResponse> = {
+  encode(message: MsgFleetDepotSellResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.total !== "0") {
+      writer.uint32(8).uint64(message.total);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgFleetDepotSellResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgFleetDepotSellResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.total = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgFleetDepotSellResponse {
+    return { total: isSet(object.total) ? globalThis.String(object.total) : "0" };
+  },
+
+  toJSON(message: MsgFleetDepotSellResponse): unknown {
+    const obj: any = {};
+    if (message.total !== "0") {
+      obj.total = message.total;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgFleetDepotSellResponse>, I>>(base?: I): MsgFleetDepotSellResponse {
+    return MsgFleetDepotSellResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgFleetDepotSellResponse>, I>>(object: I): MsgFleetDepotSellResponse {
+    const message = createBaseMsgFleetDepotSellResponse();
+    message.total = object.total ?? "0";
+    return message;
+  },
+};
+
+function createBaseMsgFleetDepotSabotage(): MsgFleetDepotSabotage {
+  return { creator: "", depotId: "", typeId: "0" };
+}
+
+export const MsgFleetDepotSabotage: MessageFns<MsgFleetDepotSabotage> = {
+  encode(message: MsgFleetDepotSabotage, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.creator !== "") {
+      writer.uint32(10).string(message.creator);
+    }
+    if (message.depotId !== "") {
+      writer.uint32(18).string(message.depotId);
+    }
+    if (message.typeId !== "0") {
+      writer.uint32(24).uint64(message.typeId);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgFleetDepotSabotage {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgFleetDepotSabotage();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.creator = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.depotId = reader.string();
+          continue;
+        }
+        case 3: {
+          if (tag !== 24) {
+            break;
+          }
+
+          message.typeId = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgFleetDepotSabotage {
+    return {
+      creator: isSet(object.creator) ? globalThis.String(object.creator) : "",
+      depotId: isSet(object.depotId) ? globalThis.String(object.depotId) : "",
+      typeId: isSet(object.typeId) ? globalThis.String(object.typeId) : "0",
+    };
+  },
+
+  toJSON(message: MsgFleetDepotSabotage): unknown {
+    const obj: any = {};
+    if (message.creator !== "") {
+      obj.creator = message.creator;
+    }
+    if (message.depotId !== "") {
+      obj.depotId = message.depotId;
+    }
+    if (message.typeId !== "0") {
+      obj.typeId = message.typeId;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgFleetDepotSabotage>, I>>(base?: I): MsgFleetDepotSabotage {
+    return MsgFleetDepotSabotage.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgFleetDepotSabotage>, I>>(object: I): MsgFleetDepotSabotage {
+    const message = createBaseMsgFleetDepotSabotage();
+    message.creator = object.creator ?? "";
+    message.depotId = object.depotId ?? "";
+    message.typeId = object.typeId ?? "0";
+    return message;
+  },
+};
+
+function createBaseMsgFleetDepotSabotageResponse(): MsgFleetDepotSabotageResponse {
+  return { quantity: "0" };
+}
+
+export const MsgFleetDepotSabotageResponse: MessageFns<MsgFleetDepotSabotageResponse> = {
+  encode(message: MsgFleetDepotSabotageResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.quantity !== "0") {
+      writer.uint32(8).uint64(message.quantity);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MsgFleetDepotSabotageResponse {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    let end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMsgFleetDepotSabotageResponse();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 8) {
+            break;
+          }
+
+          message.quantity = reader.uint64().toString();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MsgFleetDepotSabotageResponse {
+    return { quantity: isSet(object.quantity) ? globalThis.String(object.quantity) : "0" };
+  },
+
+  toJSON(message: MsgFleetDepotSabotageResponse): unknown {
+    const obj: any = {};
+    if (message.quantity !== "0") {
+      obj.quantity = message.quantity;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MsgFleetDepotSabotageResponse>, I>>(base?: I): MsgFleetDepotSabotageResponse {
+    return MsgFleetDepotSabotageResponse.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MsgFleetDepotSabotageResponse>, I>>(
+    object: I,
+  ): MsgFleetDepotSabotageResponse {
+    const message = createBaseMsgFleetDepotSabotageResponse();
+    message.quantity = object.quantity ?? "0";
+    return message;
+  },
+};
+
 export interface Msg {
+  FleetDepotUpdateListing(request: MsgFleetDepotUpdateListing): Promise<MsgFleetDepotUpdateListingResponse>;
+  SubstationFleetDepotConnect(request: MsgSubstationFleetDepotConnect): Promise<MsgSubstationFleetDepotConnectResponse>;
+  SubstationFleetDepotDisconnect(
+    request: MsgSubstationFleetDepotDisconnect,
+  ): Promise<MsgSubstationFleetDepotDisconnectResponse>;
+  FleetDepotBuy(request: MsgFleetDepotBuy): Promise<MsgFleetDepotBuyResponse>;
+  FleetDepotSell(request: MsgFleetDepotSell): Promise<MsgFleetDepotSellResponse>;
+  FleetDepotSabotage(request: MsgFleetDepotSabotage): Promise<MsgFleetDepotSabotageResponse>;
   VaultSend(request: MsgVaultSend): Promise<MsgVaultSendResponse>;
+  VaultIBCTransfer(request: MsgVaultIBCTransfer): Promise<MsgVaultIBCTransferResponse>;
   GuildUpdateRankPurchase(request: MsgGuildUpdateRankPurchase): Promise<MsgGuildUpdateResponse>;
   GuildRankPurchase(request: MsgGuildRankPurchase): Promise<MsgGuildRankPurchaseResponse>;
   GuildMembershipJoinByRankPurchase(
@@ -14300,6 +16177,7 @@ export interface Msg {
   ): Promise<MsgPlayerUpdateResponse>;
   PlayerSend(request: MsgPlayerSend): Promise<MsgPlayerSendResponse>;
   ProviderCreate(request: MsgProviderCreate): Promise<MsgProviderResponse>;
+  ProviderRecoverBalance(request: MsgProviderRecoverBalance): Promise<MsgProviderRecoverBalanceResponse>;
   ProviderWithdrawBalance(request: MsgProviderWithdrawBalance): Promise<MsgProviderResponse>;
   ProviderUpdateCapacityMinimum(request: MsgProviderUpdateCapacityMinimum): Promise<MsgProviderResponse>;
   ProviderUpdateCapacityMaximum(request: MsgProviderUpdateCapacityMaximum): Promise<MsgProviderResponse>;
@@ -14328,6 +16206,9 @@ export interface Msg {
   StructGeneratorInfuse(request: MsgStructGeneratorInfuse): Promise<MsgStructGeneratorStatusResponse>;
   StructOreMinerComplete(request: MsgStructOreMinerComplete): Promise<MsgStructOreMinerStatusResponse>;
   StructOreRefineryComplete(request: MsgStructOreRefineryComplete): Promise<MsgStructOreRefineryStatusResponse>;
+  SubstationUpdateConnectionCapacityMaximum(
+    request: MsgSubstationUpdateConnectionCapacityMaximum,
+  ): Promise<MsgSubstationUpdateResponse>;
   SubstationUpdateName(request: MsgSubstationUpdateName): Promise<MsgSubstationUpdateResponse>;
   SubstationUpdatePfp(request: MsgSubstationUpdatePfp): Promise<MsgSubstationUpdateResponse>;
   SubstationCreate(request: MsgSubstationCreate): Promise<MsgSubstationCreateResponse>;
@@ -14348,7 +16229,14 @@ export class MsgClientImpl implements Msg {
   constructor(rpc: Rpc, opts?: { service?: string }) {
     this.service = opts?.service || MsgServiceName;
     this.rpc = rpc;
+    this.FleetDepotUpdateListing = this.FleetDepotUpdateListing.bind(this);
+    this.SubstationFleetDepotConnect = this.SubstationFleetDepotConnect.bind(this);
+    this.SubstationFleetDepotDisconnect = this.SubstationFleetDepotDisconnect.bind(this);
+    this.FleetDepotBuy = this.FleetDepotBuy.bind(this);
+    this.FleetDepotSell = this.FleetDepotSell.bind(this);
+    this.FleetDepotSabotage = this.FleetDepotSabotage.bind(this);
     this.VaultSend = this.VaultSend.bind(this);
+    this.VaultIBCTransfer = this.VaultIBCTransfer.bind(this);
     this.GuildUpdateRankPurchase = this.GuildUpdateRankPurchase.bind(this);
     this.GuildRankPurchase = this.GuildRankPurchase.bind(this);
     this.GuildMembershipJoinByRankPurchase = this.GuildMembershipJoinByRankPurchase.bind(this);
@@ -14412,6 +16300,7 @@ export class MsgClientImpl implements Msg {
     this.PlayerUpdatePfpClientRenderAttributes = this.PlayerUpdatePfpClientRenderAttributes.bind(this);
     this.PlayerSend = this.PlayerSend.bind(this);
     this.ProviderCreate = this.ProviderCreate.bind(this);
+    this.ProviderRecoverBalance = this.ProviderRecoverBalance.bind(this);
     this.ProviderWithdrawBalance = this.ProviderWithdrawBalance.bind(this);
     this.ProviderUpdateCapacityMinimum = this.ProviderUpdateCapacityMinimum.bind(this);
     this.ProviderUpdateCapacityMaximum = this.ProviderUpdateCapacityMaximum.bind(this);
@@ -14440,6 +16329,7 @@ export class MsgClientImpl implements Msg {
     this.StructGeneratorInfuse = this.StructGeneratorInfuse.bind(this);
     this.StructOreMinerComplete = this.StructOreMinerComplete.bind(this);
     this.StructOreRefineryComplete = this.StructOreRefineryComplete.bind(this);
+    this.SubstationUpdateConnectionCapacityMaximum = this.SubstationUpdateConnectionCapacityMaximum.bind(this);
     this.SubstationUpdateName = this.SubstationUpdateName.bind(this);
     this.SubstationUpdatePfp = this.SubstationUpdatePfp.bind(this);
     this.SubstationCreate = this.SubstationCreate.bind(this);
@@ -14450,10 +16340,56 @@ export class MsgClientImpl implements Msg {
     this.SubstationPlayerDisconnect = this.SubstationPlayerDisconnect.bind(this);
     this.SubstationPlayerMigrate = this.SubstationPlayerMigrate.bind(this);
   }
+  FleetDepotUpdateListing(request: MsgFleetDepotUpdateListing): Promise<MsgFleetDepotUpdateListingResponse> {
+    const data = MsgFleetDepotUpdateListing.encode(request).finish();
+    const promise = this.rpc.request(this.service, "FleetDepotUpdateListing", data);
+    return promise.then((data) => MsgFleetDepotUpdateListingResponse.decode(new BinaryReader(data)));
+  }
+
+  SubstationFleetDepotConnect(
+    request: MsgSubstationFleetDepotConnect,
+  ): Promise<MsgSubstationFleetDepotConnectResponse> {
+    const data = MsgSubstationFleetDepotConnect.encode(request).finish();
+    const promise = this.rpc.request(this.service, "SubstationFleetDepotConnect", data);
+    return promise.then((data) => MsgSubstationFleetDepotConnectResponse.decode(new BinaryReader(data)));
+  }
+
+  SubstationFleetDepotDisconnect(
+    request: MsgSubstationFleetDepotDisconnect,
+  ): Promise<MsgSubstationFleetDepotDisconnectResponse> {
+    const data = MsgSubstationFleetDepotDisconnect.encode(request).finish();
+    const promise = this.rpc.request(this.service, "SubstationFleetDepotDisconnect", data);
+    return promise.then((data) => MsgSubstationFleetDepotDisconnectResponse.decode(new BinaryReader(data)));
+  }
+
+  FleetDepotBuy(request: MsgFleetDepotBuy): Promise<MsgFleetDepotBuyResponse> {
+    const data = MsgFleetDepotBuy.encode(request).finish();
+    const promise = this.rpc.request(this.service, "FleetDepotBuy", data);
+    return promise.then((data) => MsgFleetDepotBuyResponse.decode(new BinaryReader(data)));
+  }
+
+  FleetDepotSell(request: MsgFleetDepotSell): Promise<MsgFleetDepotSellResponse> {
+    const data = MsgFleetDepotSell.encode(request).finish();
+    const promise = this.rpc.request(this.service, "FleetDepotSell", data);
+    return promise.then((data) => MsgFleetDepotSellResponse.decode(new BinaryReader(data)));
+  }
+
+  FleetDepotSabotage(request: MsgFleetDepotSabotage): Promise<MsgFleetDepotSabotageResponse> {
+    const data = MsgFleetDepotSabotage.encode(request).finish();
+    const promise = this.rpc.request(this.service, "FleetDepotSabotage", data);
+    return promise.then((data) => MsgFleetDepotSabotageResponse.decode(new BinaryReader(data)));
+  }
+
   VaultSend(request: MsgVaultSend): Promise<MsgVaultSendResponse> {
     const data = MsgVaultSend.encode(request).finish();
     const promise = this.rpc.request(this.service, "VaultSend", data);
     return promise.then((data) => MsgVaultSendResponse.decode(new BinaryReader(data)));
+  }
+
+  VaultIBCTransfer(request: MsgVaultIBCTransfer): Promise<MsgVaultIBCTransferResponse> {
+    const data = MsgVaultIBCTransfer.encode(request).finish();
+    const promise = this.rpc.request(this.service, "VaultIBCTransfer", data);
+    return promise.then((data) => MsgVaultIBCTransferResponse.decode(new BinaryReader(data)));
   }
 
   GuildUpdateRankPurchase(request: MsgGuildUpdateRankPurchase): Promise<MsgGuildUpdateResponse> {
@@ -14842,6 +16778,12 @@ export class MsgClientImpl implements Msg {
     return promise.then((data) => MsgProviderResponse.decode(new BinaryReader(data)));
   }
 
+  ProviderRecoverBalance(request: MsgProviderRecoverBalance): Promise<MsgProviderRecoverBalanceResponse> {
+    const data = MsgProviderRecoverBalance.encode(request).finish();
+    const promise = this.rpc.request(this.service, "ProviderRecoverBalance", data);
+    return promise.then((data) => MsgProviderRecoverBalanceResponse.decode(new BinaryReader(data)));
+  }
+
   ProviderWithdrawBalance(request: MsgProviderWithdrawBalance): Promise<MsgProviderResponse> {
     const data = MsgProviderWithdrawBalance.encode(request).finish();
     const promise = this.rpc.request(this.service, "ProviderWithdrawBalance", data);
@@ -15008,6 +16950,14 @@ export class MsgClientImpl implements Msg {
     const data = MsgStructOreRefineryComplete.encode(request).finish();
     const promise = this.rpc.request(this.service, "StructOreRefineryComplete", data);
     return promise.then((data) => MsgStructOreRefineryStatusResponse.decode(new BinaryReader(data)));
+  }
+
+  SubstationUpdateConnectionCapacityMaximum(
+    request: MsgSubstationUpdateConnectionCapacityMaximum,
+  ): Promise<MsgSubstationUpdateResponse> {
+    const data = MsgSubstationUpdateConnectionCapacityMaximum.encode(request).finish();
+    const promise = this.rpc.request(this.service, "SubstationUpdateConnectionCapacityMaximum", data);
+    return promise.then((data) => MsgSubstationUpdateResponse.decode(new BinaryReader(data)));
   }
 
   SubstationUpdateName(request: MsgSubstationUpdateName): Promise<MsgSubstationUpdateResponse> {

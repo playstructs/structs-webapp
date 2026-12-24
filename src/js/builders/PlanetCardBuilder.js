@@ -7,6 +7,7 @@ import {MAP_CONTAINER_IDS} from "../constants/MapConstants";
 import {PLAYER_TYPES} from "../constants/PlayerTypes";
 import {ClearTileSelectionEvent} from "../events/ClearTileSelectionEvent";
 import {TX_STATUS} from "../models/SigningTransaction";
+import {NumberFormatter} from "../util/NumberFormatter";
 
 export class PlanetCardBuilder {
 
@@ -40,6 +41,7 @@ export class PlanetCardBuilder {
     this.mapManager = mapManager;
     this.raidManager = raidManager;
     this.structManager = structManager;
+    this.numberFormatter = new NumberFormatter();
     this.sectorBlitzManager = sectorBlitzManager;
     this.alphaBaseLoadingId = 'alpha-base-planet-card-loading';
     this.insufficientEnergyTooltip = 'Insufficient Energy. Deactivate Structs to reduce Energy draw.';
@@ -101,7 +103,7 @@ export class PlanetCardBuilder {
       }
       const display = document.getElementById(`${alphaBaseCard.undiscoveredOreId}-value`);
       if (display) {
-        display.innerHTML = this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].planet.undiscovered_ore;
+        display.innerHTML = this.numberFormatter.formatGramsHTML(this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].planet.undiscovered_ore);
       }
     };
     alphaBaseCard.alphaOreUpdateHandler = (event) => {
@@ -110,7 +112,7 @@ export class PlanetCardBuilder {
       }
       const display = document.getElementById(`${alphaBaseCard.alphaOreId}-value`);
       if (display) {
-        display.innerHTML = this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].player.ore;
+        display.innerHTML = this.numberFormatter.formatGramsHTML(this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].player.ore);
       }
     };
     alphaBaseCard.deployedStructsUpdateHandler = (event) => {
@@ -258,7 +260,8 @@ export class PlanetCardBuilder {
       const newPlanetListener = new NewPlanetListener(
         this.gameState,
         this.guildAPI,
-        this.mapManager
+        this.mapManager,
+        this.structManager
       );
 
       this.grassManager.registerListener(newPlanetListener);
@@ -399,7 +402,7 @@ export class PlanetCardBuilder {
       }
       const display = document.getElementById(`${raidCard.undiscoveredOreId}-value`);
       if (display) {
-        display.innerHTML = this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].planet.undiscovered_ore;
+        display.innerHTML = this.numberFormatter.formatGramsHTML(this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].planet.undiscovered_ore);
       }
     };
     raidCard.alphaOreUpdateHandler = (event) => {
@@ -408,7 +411,7 @@ export class PlanetCardBuilder {
       }
       const display = document.getElementById(`${raidCard.alphaOreId}-value`);
       if (display) {
-        display.innerHTML = this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].player.ore;
+        display.innerHTML = this.numberFormatter.formatGramsHTML(this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].player.ore);
       }
     };
     raidCard.deployedStructsUpdateHandler = (event) => {

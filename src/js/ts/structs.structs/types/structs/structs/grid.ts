@@ -30,6 +30,7 @@ export interface GridAttributes {
   nonce: string;
   ready: string;
   checkpointBlock: string;
+  connectionCapacityMaximum: string;
 }
 
 function createBaseGridRecord(): GridRecord {
@@ -125,6 +126,7 @@ function createBaseGridAttributes(): GridAttributes {
     nonce: "0",
     ready: "0",
     checkpointBlock: "0",
+    connectionCapacityMaximum: "0",
   };
 }
 
@@ -174,6 +176,9 @@ export const GridAttributes: MessageFns<GridAttributes> = {
     }
     if (message.checkpointBlock !== "0") {
       writer.uint32(120).uint64(message.checkpointBlock);
+    }
+    if (message.connectionCapacityMaximum !== "0") {
+      writer.uint32(128).uint64(message.connectionCapacityMaximum);
     }
     return writer;
   },
@@ -305,6 +310,14 @@ export const GridAttributes: MessageFns<GridAttributes> = {
           message.checkpointBlock = reader.uint64().toString();
           continue;
         }
+        case 16: {
+          if (tag !== 128) {
+            break;
+          }
+
+          message.connectionCapacityMaximum = reader.uint64().toString();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -333,6 +346,9 @@ export const GridAttributes: MessageFns<GridAttributes> = {
       nonce: isSet(object.nonce) ? globalThis.String(object.nonce) : "0",
       ready: isSet(object.ready) ? globalThis.String(object.ready) : "0",
       checkpointBlock: isSet(object.checkpointBlock) ? globalThis.String(object.checkpointBlock) : "0",
+      connectionCapacityMaximum: isSet(object.connectionCapacityMaximum)
+        ? globalThis.String(object.connectionCapacityMaximum)
+        : "0",
     };
   },
 
@@ -383,6 +399,9 @@ export const GridAttributes: MessageFns<GridAttributes> = {
     if (message.checkpointBlock !== "0") {
       obj.checkpointBlock = message.checkpointBlock;
     }
+    if (message.connectionCapacityMaximum !== "0") {
+      obj.connectionCapacityMaximum = message.connectionCapacityMaximum;
+    }
     return obj;
   },
 
@@ -406,6 +425,7 @@ export const GridAttributes: MessageFns<GridAttributes> = {
     message.nonce = object.nonce ?? "0";
     message.ready = object.ready ?? "0";
     message.checkpointBlock = object.checkpointBlock ?? "0";
+    message.connectionCapacityMaximum = object.connectionCapacityMaximum ?? "0";
     return message;
   },
 };

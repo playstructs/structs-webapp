@@ -13,7 +13,7 @@ import {SigningQueueManager} from '../../src/js/managers/SigningQueueManager';
 import {TransactionJournal} from '../../src/js/managers/TransactionJournal';
 import {SigningSubmission} from '../../src/js/managers/SigningSubmission';
 import {selectedDevicePermissions, deviceChangeIntent} from '../../src/js/util/DeviceChangeIntent';
-import {readDeviceContext} from '../../src/js/managers/DeviceChangePreparation';
+import {PartialSweep,readDeviceContext} from '../../src/js/managers/DeviceChangePreparation';
 import {deviceChangeCommit, deviceChangeRefreshReady, waitForDeviceChange} from '../../src/js/util/DeviceChangeCompletion';
 import {submissionBytes} from '../../src/js/util/SignedSubmission';
 import {PERMISSIONS} from '../../src/js/constants/Permissions';
@@ -23,20 +23,19 @@ import {TEST_MNEMONIC} from './helpers';
 
 const mnemonic=TEST_MNEMONIC;
 let actor,target,registry,offline;
-const meta=(height='3353000')=>{
-  const protocol=BigInt(height)<3353000n?CHAIN.LEGACY_PROTOCOL:CHAIN.PROTOCOL;
+const meta=(height='4796000')=>{
+  const protocol=CHAIN.PROTOCOL;
   return {chain_id:CHAIN.ID,height,indexed_height:height,observed_tip:height,activation_height:CHAIN.UPGRADE_HEIGHT,
     api_contract:CHAIN.API_CONTRACT,cache_epoch:`${CHAIN.API_CONTRACT}:${protocol}`,protocol,observed_protocol:protocol,
     data_ready:true,transaction_ready:true,required_models:[],models:{},inventory_authority:'current-claims-v1'};
 };
-async function fixture(operation='permissions',height='3353000') {
+async function fixture(operation='permissions',height='4796000') {
   const control={height,actorOwner:'1-1',targetOwner:'1-1',actorMask:String(PERMISSIONS.ALL),targetMask:String(PERMISSIONS.ALL),
-    primary:actor.address,nonce:'9007199254740993',signed:0,simulated:0,gas:1000n};
-  const protocol=meta(height).protocol;
+    primary:actor.address,nonce:'9007199254740993',incomplete:false,previews:0,signed:0,simulated:0,gas:1000n};
   const intent=deviceChangeIntent({kind:'device_change',version:1,ownerId:'1-1',address:target.address,operation,
     permissions:operation==='permissions'?selectedDevicePermissions(control.targetMask,false,false):null,
     expectedPermissions:operation==='permissions'?control.targetMask:null,
-    context:{chain_id:CHAIN.ID,protocol,source_height:height,proof_nonce:protocol===CHAIN.PROTOCOL?control.nonce:null}});
+    context:{chain_id:CHAIN.ID,protocol:CHAIN.PROTOCOL,source_height:height,proof_nonce:control.nonce}});
   const encode=(type,value)=>type.encode(type.fromPartial(value)).finish();
   const request=async(service,method,bytes)=>{
     if(service==='cosmos.auth.v1beta1.Query')return encode(QueryAccountResponse,{account:{typeUrl:'/cosmos.auth.v1beta1.BaseAccount',
@@ -47,6 +46,11 @@ async function fixture(operation='permissions',height='3353000') {
         permissions:address===actor.address?control.actorMask:control.targetMask,proofNonce:control.nonce});
     }
     if(service==='structs.structs.Query' && method==='Player') return encode(Structs.QueryGetPlayerResponse,{Player:{id:'1-1',primaryAddress:control.primary}});
+    if(service==='structs.structs.Query' && method==='SweepPreview'){
+      control.previews++;assert.equal(Structs.QuerySweepPreviewRequest.decode(bytes).address,target.address);
+      if(control.incomplete==='fail')throw new Error('Preview refused');
+      return encode(Structs.QuerySweepPreviewResponse,{coins:[],incomplete:control.incomplete,ownerId:'1-1'});
+    }
     if(service==='cosmos.tx.v1beta1.Service' && method==='Simulate'){
       control.simulated++;control.bytes=SimulateRequest.decode(bytes).txBytes;
       return encode(SimulateResponse,{gasInfo:{gasUsed:control.gas}});
@@ -63,7 +67,7 @@ async function fixture(operation='permissions',height='3353000') {
   const tx=SigningTransaction.create({intent,accountAddress:actor.address,isAction:false,retryLimit:0,enqueuedAtBlock:Number(height)});
   return {manager,control,tx,submission:new SigningSubmission(manager)};
 }
-function response(tx,{owner='1-1',permissions=tx.intent.permissions??'0',height='3353001',nonce=tx.intent.context.proof_nonce}={}){
+function response(tx,{owner='1-1',permissions=tx.intent.permissions??'0',height='4796001',nonce=tx.intent.context.proof_nonce}={}){
   return {meta:meta(height),data:{indexed:{address:target.address,player_id:owner||'1-1',guild_id:'0-1',status:owner?'approved':'revoked',permissions},
     chain:{address:target.address,player_id:'1-1',registered_player_id:owner,permissions,chain_id:CHAIN.ID,
       source_height:height,protocol:meta(height).protocol,proof_nonce:nonce,timeout_height:'0'}}};
@@ -152,6 +156,27 @@ async function flowTests(memory) {
   memory.clear();const remote=await fixture('revoke'),r=auth(remote);remote.control.actorMask='1';let remoteAttempts=0;
   r.logout=()=>{throw new Error('Remote revocation cannot log this browser out');};r.changeDevice=async()=>{remoteAttempts++;return false;};
   assert.equal(await r.revokeAddress(target.address,signal),false);assert.equal(remoteAttempts,1);
+  // Balances the chain would leave behind are the player's call, made before anything is queued.
+  for(const incomplete of [true,'fail']) {
+    remote.control.incomplete=incomplete;remoteAttempts=0;
+    await assert.rejects(()=>r.revokeAddress(target.address,signal),PartialSweep);assert.equal(remoteAttempts,0);
+    const seen=remote.control.previews;
+    assert.equal(await r.revokeAddress(target.address,signal,{acceptPartialSweep:true}),false);
+    assert.equal(remoteAttempts,1);assert.equal(remote.control.previews,seen,'A device can always be revoked');
+    // Resuming one that is already under way asks nothing again.
+    localStorage.setItem(r.deviceActionKey(target.address),'{"id":"under-way"}');
+    await r.revokeAddress(target.address,signal);assert.equal(remoteAttempts,2);localStorage.clear?.();memory.clear();
+  }
+  // A change finished under an earlier release is a known outcome, not an obstacle.
+  memory.clear();const past=await fixture('revoke'),pa=auth(past),pq=pa.signingClientManager.queue;
+  const old={...(await sign(await fixture())).toJSON(),id:'earlier',intentProtocol:'v0.22.0'};
+  old.intent={...old.intent,context:{...old.intent.context,protocol:'v0.22.0'}};
+  localStorage.setItem(new TransactionJournal(actor.address).prefix+'earlier',JSON.stringify({version:1,chainId:CHAIN.ID,
+    accountAddress:actor.address,phase:'settled',updatedAt:Date.now(),transaction:old}));
+  localStorage.setItem(pa.deviceActionKey(target.address),'{"id":"earlier"}');
+  pq.whenSettled=async id=>{assert.notEqual(id,'earlier');past.tx=pq.getTransaction(id);await sign(past);
+    new TransactionJournal(actor.address).write(past.tx,'settled');return past.tx;};
+  assert.equal(await pa.changeDevice(target.address,'revoke',null,null,signal),true);assert.equal(past.control.signed,1);
   // Local key erasure cannot depend on an HTTP logout response; a tutorial never erases it.
   memory.clear();const out=auth(await fixture());let resolveLogout,reloaded=0,stopped=0;
   out.gameState.mnemonic='private fixture';out.gameState.wallet={};out.gameState.pubkey='fixture';
@@ -180,7 +205,7 @@ async function flowTests(memory) {
     elements.clear();const router=MenuPage.router=new MenuPageRouter();
     router.registerController({name:'Account',devices(){},manageDevice(){}});
     router.registerController({name:'Generic',menuWaiting(){}});
-    router.registerController({name:'Auth',logout(){},logoutAssetsWarning(){},logoutPermissionsWarning(){}});
+    router.registerController({name:'Auth',logout(){},logoutAssetsWarning(){},logoutPermissionsWarning(){},logoutDeviceConfirm(){},logoutAssetsRemain(){}});
     router.goto('Account','devices');return router;
   }
   for(const outcome of [true,false,'reject','navigate']) {
@@ -199,7 +224,7 @@ async function flowTests(memory) {
   for(const outcome of ['missing','reject','navigate']) {
     const router=page();router.goto('Account','manageDevice');const a=auth(await fixture());let complete;
     const device={address:target.address,permissions:String(PERMISSIONS.ALL)};
-    const api={getPlayerAddress:()=>new Promise((resolve,reject)=>{complete=outcome==='reject'?()=>reject(new Error('Read failed')):()=>resolve(null);})};
+    const api={getPlayerAddressList:async()=>[],getPlayerAddress:()=>new Promise((resolve,reject)=>{complete=outcome==='reject'?()=>reject(new Error('Read failed')):()=>resolve(null);})};
     // Reuse one pending read for a current device, as the actual view does.
     device.address=actor.address;
     const view=new AccountDeviceViewModel(a.gameState,api,{},device,a);view.render();
@@ -211,7 +236,8 @@ async function flowTests(memory) {
   const self={address:actor.address,permissions:'1',alpha:'100'};
   const v=new AccountDeviceViewModel(l.gameState,{}, {},self,l);v.playerAddressDetails=self;v.canEditPermissions=false;v.initPageCode();
   document.getElementById(v.deviceLogoutBtnId).dispatchEvent(new Event('click'));
-  assert.equal(router.currentController,'Auth');assert.equal(router.currentPage,'logout');assert.deepEqual(router.currentOptions,{});
+  assert.equal(router.currentController,'Auth');assert.equal(router.currentPage,'logoutDeviceConfirm');
+  assert.equal(router.currentOptions,self);assert.equal(self.logoutWithAddress,false,'A device that cannot revoke itself only ends its session');
   // Warning navigation preserves the selected device; only the approved wording changes.
   router=page();let rendered;const originalRender=ConfirmTemplate.prototype.render;
   ConfirmTemplate.prototype.render=function(){rendered=this;this.initPageCode();};
@@ -222,8 +248,21 @@ async function flowTests(memory) {
     document.getElementById(rendered.confirmBtn2Id).dispatchEvent(new Event('click'));
     assert.equal(router.currentPage,'logoutPermissionsWarning');assert.equal(router.currentOptions,device);
     elements.clear();new LogoutPermissionsWarningViewModel(a.gameState,device).render();
-    document.getElementById(rendered.confirmBtn1Id).dispatchEvent(new Event('click'));
+    document.getElementById(rendered.confirmBtn2Id).dispatchEvent(new Event('click'));
     assert.equal(router.currentPage,'logout');assert.equal(router.currentOptions,device);
+    // A sweep that would leave balances behind asks before the key can be erased.
+    const {AuthController}=require('../../src/js/controllers/AuthController');
+    const controller=Object.create(AuthController.prototype),asked=[];
+    controller.gameState=a.gameState;
+    controller.authManager={revokeAddress:async(address,_signal,options)=>{asked.push([address,options.acceptPartialSweep]);
+      if(!options.acceptPartialSweep)throw new PartialSweep('Some would stay');return true;}};
+    controller.logout(device);await tick();
+    assert.equal(router.currentPage,'logoutAssetsRemain');assert.equal(router.currentOptions,device);
+    elements.clear();controller.logoutAssetsRemain(device);
+    assert.match(rendered.messageBody1HTML,/may not be swept/);
+    document.getElementById(rendered.confirmBtn2Id).dispatchEvent(new Event('click'));
+    assert.equal(router.currentPage,'logout');controller.logout(router.currentOptions);await tick();
+    assert.deepEqual(asked,[[target.address,false],[target.address,true]]);assert.equal(router.currentPage,'devices');
   }finally{ConfirmTemplate.prototype.render=originalRender;}
 }
 
@@ -257,9 +296,13 @@ async function main(){
   high.tx.intent=deviceChangeIntent({...high.tx.intent,expectedPermissions:high.control.targetMask,permissions:selectedDevicePermissions(high.control.targetMask,false,true)});
   assert.equal(registry.decode(TxBody.decode(TxRaw.decode(submissionBytes((await sign(high)).submission)).bodyBytes).messages[0]).permissions,high.tx.intent.permissions);
   for(const operation of ['permissions','revoke']){
-    const legacy=await fixture(operation,'3352999');await sign(legacy);
-    assert.equal(TxBody.decode(TxRaw.decode(submissionBytes(legacy.tx.submission)).bodyBytes).timeoutHeight,3352999n);
-    const crossed=await fixture(operation,'3352999');crossed.control.height='3353000';await assert.rejects(()=>crossed.submission.prepare(crossed.tx));
+    const later=await fixture(operation);later.control.height='4796005';await sign(later);
+    assert.equal(TxBody.decode(TxRaw.decode(submissionBytes(later.tx.submission)).bodyBytes).timeoutHeight,4796065n);
+    const behind=await fixture(operation,'4796005');behind.control.height='4796004';
+    await assert.rejects(()=>behind.submission.prepare(behind.tx),/newer than the current chain state/);
+    for(const patch of [{protocol:'latest'},{chain_id:'wrong-chain'},{proof_nonce:null},{source_height:4796000}]) {
+      assert.throws(()=>deviceChangeIntent({...later.tx.intent,context:{...later.tx.intent.context,...patch}}));
+    }
   }
   const revoke=await fixture('revoke');revoke.control.actorMask='8';revoke.control.targetMask='0';
   await sign(revoke);const revoked=deviceChangeCommit(revoke.tx);

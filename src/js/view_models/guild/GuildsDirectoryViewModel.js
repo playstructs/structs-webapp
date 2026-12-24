@@ -106,7 +106,7 @@ export class GuildsDirectoryViewModel extends AbstractViewModel {
                   this.alphaInfusedId,
                   'sui-icon-alpha-matter',
                   'Alpha infused with the guild',
-                  this.numberFormatter.format(guildSearchResultDTO.alpha)
+                  this.numberFormatter.formatGramsHTML(guildSearchResultDTO.alpha)
                 )
               }
             </div>

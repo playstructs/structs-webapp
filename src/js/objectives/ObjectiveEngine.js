@@ -3,18 +3,27 @@ import {PLAYER_TYPES} from "../constants/PlayerTypes";
 import {STRUCT_UNIT_DEFENSES, STRUCT_WEAPON_CONTROL, STRUCT_WEAPON_SYSTEM} from "../constants/StructConstants";
 import {OBJECTIVES, OBJECTIVES_BY_ID, ARRIVAL, INTRO, OBJECTIVES_MENU_HINT, JOURNAL_INTRO} from "./definitions/index";
 import {check, CONTEXT_SOURCES} from "./conditions";
-import {OBJECTIVE_FACTS, ObjectiveFactListener} from "../grass_listeners/ObjectiveFactListener";
+import {OBJECTIVE_FACTS, ObjectiveFactListener, stepFact} from "../grass_listeners/ObjectiveFactListener";
 import {ObjectiveStateChangedEvent} from "../events/ObjectiveStateChangedEvent";
 import {t} from "../i18n/Copy";
 
-/** Objectives completed from ledger history, and the fact each needs. */
-const HISTORY_OBJECTIVES = OBJECTIVES.filter(definition => definition.completion.kind === 'history');
+/** Objectives that ledger history can complete. */
+const HISTORY_OBJECTIVES = OBJECTIVES.filter(definition => ['history', 'step-done'].includes(definition.completion.kind));
 
 /** How often a tab coming back into view may re-read the ledger history. */
 const FACTS_REFRESH_MS = 60000;
 
 /** Waits between failed history reads; the last repeats. */
 const FACTS_RETRY_MS = [5000, 15000, 60000, 300000];
+
+/**
+ * How old a player's first Command Ship has to be before its absence means it was
+ * lost. A newer one may simply not have reached this page yet: NewPlanetListener
+ * goes on looking for it for ten minutes.
+ */
+const COMMAND_SHIP_LATE_MS = 15 * 60 * 1000;
+
+const MOVE_CMD_SHIP = 'combat.move-cmd-ship';
 
 /**
  * Decides when Performance Review objectives are given and completed, and
@@ -80,32 +89,33 @@ export class ObjectiveEngine {
    * Attaches listeners first (buffering until ready), then runs catch-up and the
    * intro sequences, then evaluates. Call once the store has the server copy.
    *
-   * @param {object} [options]
-   * @param {boolean} [options.arrivedFromTutorial] first boot after finishing the tutorial
    * @return {Promise<void>}
    */
-  async start({arrivedFromTutorial = false} = {}) {
+  async start() {
     this.stop();
     const lifecycle = new AbortController();
     this.lifecycle = lifecycle;
     this.attachListeners();
 
-    let catchUp = {veteran: false, completed: 0};
+    let facts = null;
     if (!this.state().s?.catchup) {
-      catchUp = await this.runCatchUpUntilDone(lifecycle);
+      facts = await this.readFactsUntilDone(lifecycle);
       // Stopped or restarted (another player signed in) while history loaded.
       if (lifecycle.signal.aborted) {
         return;
       }
+      this.catchUp(facts);
     }
 
-    // A living player has a CMD Ship from their first planet (plan D24), so none means it was lost.
-    if (this.keyPlayer().fleet && !this.keyPlayer().isCommandStructAlive?.()) {
-      this.setTrigger('cmd-ship-destroyed');
-    }
+    this.noticeLostCommandShip(lifecycle, facts).catch(error => {
+      console.warn('[Objectives] Command Ship check failed:', error);
+    });
 
     const s = this.state().s ?? {};
-    if (arrivedFromTutorial && !s.arrival) {
+    // Decided from what the player has seen, not from how this page was opened, so
+    // a reload part way through does not lose the briefing. It leads into the
+    // intro: anyone past that is no longer arriving.
+    if (!s.arrival && !s.intro) {
       this.director.enqueueSequence('arrival', ARRIVAL);
     }
     if (!s.intro) {
@@ -119,6 +129,7 @@ export class ObjectiveEngine {
       this.director.enqueueSequence('first-objective-hints', missed);
     }
 
+    this.recordProduction();
     this.ready = true;
     this.evaluate();
     this.refreshFactsIfNeeded(true);
@@ -151,12 +162,19 @@ export class ObjectiveEngine {
     };
 
     window.addEventListener(EVENTS.STRUCT_BUILT, reevaluate, options);
-    window.addEventListener(EVENTS.STRUCT_MOVED, reevaluate, options);
+    window.addEventListener(EVENTS.STRUCT_MOVED, event => {
+      this.onStructMoved(event);
+      reevaluate();
+    }, options);
     window.addEventListener(EVENTS.STRUCT_DEFENSE_CHANGED, reevaluate, options);
     window.addEventListener(EVENTS.PLAYER_PLANET_CHANGED, reevaluate, options);
     window.addEventListener(EVENTS.FLEET_CHANGED, forPlayer(reevaluate), options);
     window.addEventListener(EVENTS.STRUCT_COUNT_CHANGED, forPlayer(reevaluate), options);
     window.addEventListener(EVENTS.UNDISCOVERED_ORE_COUNT_CHANGED, forPlayer(reevaluate), options);
+    window.addEventListener(EVENTS.PRODUCTION_CHANGED, () => {
+      this.recordProduction();
+      this.requestEvaluate();
+    }, options);
     window.addEventListener(EVENTS.STRUCT_DESTROYED, event => this.onStructDestroyed(event), options);
     window.addEventListener(EVENTS.STRUCT_ATTACK_RESOLVED, event => this.onAttackResolved(event.detail), options);
 
@@ -203,6 +221,7 @@ export class ObjectiveEngine {
    */
   evaluate({silent = false, history = null} = {}) {
     let changes = 0;
+    let news = 0;
 
     for (let pass = 0; pass < 20; pass++) {
       let passChanges = 0;
@@ -214,14 +233,20 @@ export class ObjectiveEngine {
         let entry = this.state().o?.[definition.id];
 
         if (!entry?.a && definition.prerequisites.every(requirement => this.check(requirement, definition, entry, history))) {
+          passChanges++;
+          if (definition.impliedBy && this.state().s?.[`fact.${definition.impliedBy}`]) {
+            this.fillIn(definition);
+            continue;
+          }
           this.acquire(definition, silent);
           entry = this.state().o?.[definition.id];
-          passChanges++;
+          news++;
         }
 
         if (entry?.a && !entry.c && this.check(definition.completion, definition, entry, history)) {
           this.complete(definition, silent);
           passChanges++;
+          news++;
         }
       }
 
@@ -233,13 +258,26 @@ export class ObjectiveEngine {
 
     if (changes > 0) {
       window.dispatchEvent(new ObjectiveStateChangedEvent());
-      if (!silent) {
+      if (!silent && news > 0) {
         this.tick({iconHTML: '<i class="sui-icon sui-icon-objectives"></i>', text: t('ticker.objectives-updated'), status: true});
       }
       this.refreshFactsIfNeeded(false);
     }
     this.director.refresh();
     return changes;
+  }
+
+  /**
+   * Fills in an objective silently and already dismissed, because the player is
+   * known to have done it before it could be given: the daily steps behind an
+   * Alpha Ore mined before those steps had objectives, say.
+   *
+   * @param {object} definition
+   */
+  fillIn(definition) {
+    this.acquire(definition, true);
+    this.complete(definition, true);
+    this.store.apply({o: {[definition.id]: {d: this.now()}}});
   }
 
   check(requirement, definition, entry, history) {
@@ -313,6 +351,22 @@ export class ObjectiveEngine {
     }
   }
 
+  /**
+   * Notes the daily steps the player's rigs show as done, and any run lost to a
+   * missed day. Only a run with a step done can be lost.
+   */
+  recordProduction() {
+    for (const production of this.gameState.production ?? []) {
+      const done = production.progress_reset ? 1 : production.getStepsDone();
+      for (let step = 1; step <= done; step++) {
+        this.recordFact(stepFact(production.category, step), this.now());
+      }
+      if (production.progress_reset) {
+        this.setTrigger(`${production.category.toLowerCase()}-reset`);
+      }
+    }
+  }
+
   setTrigger(trigger) {
     if (!this.state().s?.[`trigger.${trigger}`]) {
       this.store.apply({s: {[`trigger.${trigger}`]: this.now()}});
@@ -323,6 +377,82 @@ export class ObjectiveEngine {
   onStructDestroyed(event) {
     if (event.wasCommandShip && event.owner === this.keyPlayer().id) {
       this.setTrigger('cmd-ship-destroyed');
+    }
+  }
+
+  /**
+   * Gives the objective for a Command Ship lost while this page was closed.
+   *
+   * A ship that is only missing proves nothing: a new player's page can open
+   * before their first ship has reached it, and telling them they lost it can't be
+   * taken back (triggers are never unset). So the ship must be seen destroyed, or
+   * the player's history must show they have had one for a while.
+   *
+   * @param {AbortController} lifecycle the session the check belongs to
+   * @param {?object} facts the player's history, when it has been read already
+   * @return {Promise<void>}
+   */
+  async noticeLostCommandShip(lifecycle, facts = null) {
+    const isMissing = () => !!this.keyPlayer().fleet && !this.keyPlayer().isCommandStructAlive?.();
+    if (this.state().s?.['trigger.cmd-ship-destroyed'] || !isMissing()) {
+      return;
+    }
+
+    const shipId = this.keyPlayer().fleet.command_struct;
+    const ship = shipId ? this.keyPlayer().structs?.[shipId] : null;
+    if (ship?.isDestroyed?.()) {
+      this.setTrigger('cmd-ship-destroyed');
+      return;
+    }
+    if (shipId && !ship) {
+      // The fleet has a ship that has not loaded.
+      return;
+    }
+
+    const history = facts ?? await this.readFactsUntilDone(lifecycle);
+    const firstShipAt = history?.struct_types?.['Command Ship'];
+    // Its age is by the chain's clock, since this device's may be wrong.
+    if (this.gameState.currentBlockTime === null) {
+      await this.nextBlock(lifecycle);
+    }
+    if (
+      !lifecycle.signal.aborted
+      && isMissing()
+      && Number.isSafeInteger(firstShipAt)
+      && this.gameState.currentBlockTime - firstShipAt > COMMAND_SHIP_LATE_MS
+    ) {
+      this.setTrigger('cmd-ship-destroyed');
+    }
+  }
+
+  /**
+   * @param {AbortController} lifecycle
+   * @return {Promise<void>} never settles once aborted
+   */
+  nextBlock(lifecycle) {
+    return new Promise(resolve => {
+      window.addEventListener(EVENTS.BLOCK_HEIGHT_CHANGED, () => resolve(), {once: true, signal: lifecycle.signal});
+    });
+  }
+
+  /**
+   * Notes the player's Command Ship moving, which its battleground alone can't show
+   * once a replacement has been deployed (see cmd-ship-moved).
+   *
+   * @param {StructMovedEvent} event
+   */
+  onStructMoved(event) {
+    const player = this.keyPlayer();
+    const entry = this.state().o?.[MOVE_CMD_SHIP];
+    if (
+      entry?.a
+      && !entry.c
+      && event.struct?.id
+      && event.struct.id === player.fleet?.command_struct
+      && event.previousAmbit
+      && event.previousAmbit !== event.struct.operating_ambit
+    ) {
+      this.store.apply({s: {[`signal.${MOVE_CMD_SHIP}`]: this.now()}});
     }
   }
 
@@ -402,7 +532,7 @@ export class ObjectiveEngine {
     const read = (async () => {
       let failed = false;
       try {
-        const facts = await this.guildAPI.getObjectiveFacts({signal: lifecycle.signal});
+        const facts = await this.guildAPI.getObjectiveFacts(this.store.playerId, {signal: lifecycle.signal});
         if (lifecycle.signal.aborted) {
           return;
         }
@@ -460,23 +590,19 @@ export class ObjectiveEngine {
   }
 
   /**
-   * @param {AbortController} lifecycle the session catch-up belongs to; nothing is
-   *   applied once it has ended
-   * @return {Promise<{veteran: boolean, completed: number}>}
+   * @param {AbortController} lifecycle the session the read belongs to
+   * @return {Promise<?object>} the player's history, or null once the session has ended
    */
-  async runCatchUpUntilDone(lifecycle) {
+  async readFactsUntilDone(lifecycle) {
     for (let attempt = 0; !lifecycle.signal.aborted; attempt++) {
       try {
-        const facts = await this.guildAPI.getObjectiveFacts({signal: lifecycle.signal});
-        if (lifecycle.signal.aborted) {
-          break;
-        }
-        return this.catchUp(facts);
+        const facts = await this.guildAPI.getObjectiveFacts(this.store.playerId, {signal: lifecycle.signal});
+        return lifecycle.signal.aborted ? null : facts;
       } catch (error) {
         if (lifecycle.signal.aborted) {
           break;
         }
-        console.debug('[Objectives] catch-up history read failed, retrying:', error);
+        console.debug('[Objectives] history read failed, retrying:', error);
         await new Promise(resolve => {
           const timer = this.timers.setTimeout(resolve, FACTS_RETRY_MS[Math.min(attempt, FACTS_RETRY_MS.length - 1)]);
           lifecycle.signal.addEventListener('abort', () => {
@@ -486,7 +612,7 @@ export class ObjectiveEngine {
         });
       }
     }
-    return {veteran: false, completed: 0};
+    return null;
   }
 
   /**

@@ -35,7 +35,7 @@ class RegistrationStatusDatabaseTest extends ApiManagerTestCase
         $db = DriverManager::getConnection(['url' => $url]);
         $db->beginTransaction();
         try {
-            // Fixtures: an approved address and a chain boundary at 3353011.
+            // Fixtures: an approved address and a chain boundary at 4796011.
             $db->executeStatement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
             $db->executeStatement('SET LOCAL search_path=cache,public,structs');
             $db->executeStatement(
@@ -47,11 +47,11 @@ class RegistrationStatusDatabaseTest extends ApiManagerTestCase
             $db->executeStatement('DELETE FROM sync_state.sync_cursor');
             $db->executeStatement(
                 "INSERT INTO sync_state.sync_cursor(chain_id,last_height,last_block_time,tip_height,status)
-                VALUES('structstestnet-111',3353011,now(),3353012,'current')"
+                VALUES('structstestnet-111',4796011,now(),4796012,'current')"
             );
             $db->executeStatement(
                 "INSERT INTO structs.current_block(chain,height,tip_height,status)
-                VALUES('structstestnet-111',3353011,3353012,'current')"
+                VALUES('structstestnet-111',4796011,4796012,'current')"
             );
             ReadinessFixture::economyCoverage($db);
             // A fresh Sqitch fixture has no indexed inventory authority yet.
@@ -64,8 +64,8 @@ class RegistrationStatusDatabaseTest extends ApiManagerTestCase
             // The native proof context and the indexed row are reported side by side.
             $context = [
                 'chain_id' => 'structstestnet-111',
-                'protocol' => 'v0.22.0',
-                'source_height' => '3353012',
+                'protocol' => 'v0.24.0',
+                'source_height' => '4796012',
                 'player_id' => '1-990965',
                 'address' => self::ADDRESS,
                 'proof_nonce' => '9007199254740994',
@@ -81,7 +81,7 @@ class RegistrationStatusDatabaseTest extends ApiManagerTestCase
             $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
             $body = json_decode($response->getContent(), true);
             $this->assertTrue($body['meta']['transaction_ready']);
-            $this->assertSame('3353011', $body['meta']['height']);
+            $this->assertSame('4796011', $body['meta']['height']);
             $this->assertSame($context, $body['data']['chain']);
             $this->assertSame(
                 [
@@ -112,7 +112,7 @@ class RegistrationStatusDatabaseTest extends ApiManagerTestCase
             );
             $this->assertSame('33554431', $device['data']['indexed']['permissions']);
             $this->assertSame('33554431', $device['data']['chain']['permissions']);
-            $this->assertSame('3353011', $device['meta']['height']);
+            $this->assertSame('4796011', $device['meta']['height']);
 
             // The HTTP permissions endpoint is retired.
             $security = $this->createStub(Security::class);

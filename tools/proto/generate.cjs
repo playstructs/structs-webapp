@@ -6,7 +6,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const {execFileSync} = require('node:child_process');
 
-const RELEASE = '96cea3a322c406b46ca1feb880dc4497ebd9353f';
+const RELEASE = '0cc3a0b9ec0974dcfd668ab862f9ab562ec0575d';
 const REPOSITORY = 'https://github.com/playstructs/structsd.git';
 const OPTIONS = ['forceLong=string', 'esModuleInterop=true', 'snakeToCamel=true', 'useExactTypes=true'];
 const destination = path.resolve(__dirname, '../../src/js/ts/structs.structs');
@@ -96,7 +96,7 @@ try {
     + 'import { GeneratedType } from "@cosmjs/proto-signing";\n' + imports.sort().join('\n')
     + '\n\nexport const msgTypes: Array<[string, GeneratedType]> = [\n' + registrations.sort().join('\n') + '\n];\n');
   write(path.join(output, 'message-schemas.json'), JSON.stringify(Object.fromEntries(Object.entries(schemas).sort()), null, 2) + '\n');
-  const manifest = {release:'v0.22.0', commit:RELEASE, repository:REPOSITORY,
+  const manifest = {release:'v0.24.0', commit:RELEASE, repository:REPOSITORY,
     tools:require('./package.json').dependencies, strategy:'all', options:OPTIONS, inputs,
     generated:Object.fromEntries(files(output).map(name => [name, digest(fs.readFileSync(path.join(output,name)))]))};
   write(path.join(output, 'generation.json'), JSON.stringify(manifest, null, 2) + '\n');

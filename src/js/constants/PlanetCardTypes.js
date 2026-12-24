@@ -12,3 +12,9 @@ export const PLANET_CARD_TYPES = {
   RAID_ACTIVE: 'RAID_ACTIVE',
   RAID_RETREAT: 'RAID_RETREAT'
 };
+
+/** Cards that ask the player to confirm something. Nothing has happened until they do. */
+export const PLANET_CARD_QUESTIONS = [
+  PLANET_CARD_TYPES.ALPHA_BASE_DEPART,
+  PLANET_CARD_TYPES.RAID_RETREAT
+];

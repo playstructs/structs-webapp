@@ -31,19 +31,23 @@ export const SPEAKER_PRESENTATION = {
     theme: 'neutral',
   },
   notice: {
-    indicatorHTML: '<i class="sui-icon-md icon-info sui-text-neutral-primary"></i>',
+    indicatorHTML: '<i class="sui-icon-md icon-alert sui-text-warning"></i>',
+    theme: 'neutral',
+  },
+  hint: {
+    indicatorHTML: '<i class="sui-icon-md icon-info sui-text-secondary"></i>',
     theme: 'neutral',
   },
   journal: {
-    indicatorHTML: '<i class="sui-icon-md icon-info sui-text-primary"></i>',
+    indicatorHTML: '<i class="sui-icon-md icon-alert sui-text-primary"></i>',
     theme: 'neutral',
   },
   arrival: {
-    indicatorHTML: '<i class="sui-icon-md icon-planet sui-text-primary"></i>',
+    indicatorHTML: '<i class="sui-icon-md icon-planet sui-text-secondary"></i>',
     theme: 'neutral',
   },
   relay: {
-    indicatorHTML: '<i class="sui-icon-md icon-outgoing sui-text-primary"></i>',
+    indicatorHTML: '<i class="sui-icon-md icon-outgoing sui-text-secondary"></i>',
     theme: 'neutral',
   },
   pirate: {

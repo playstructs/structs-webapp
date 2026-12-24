@@ -28,11 +28,10 @@ import {TEST_MNEMONIC} from './helpers';
 
 const mnemonic = TEST_MNEMONIC;
 let account, signerAccount, registry, offline;
-async function fixture(height = '3353000', nonce = '9007199254740993') {
-  const protocol = BigInt(height) < BigInt(CHAIN.UPGRADE_HEIGHT) ? CHAIN.LEGACY_PROTOCOL : CHAIN.PROTOCOL;
+async function fixture(height = '4796000', nonce = '9007199254740993') {
+  const protocol = CHAIN.PROTOCOL;
   const proof = registrationProofContext({chain_id:CHAIN.ID,protocol,source_height:height,player_id:'1-1',
-    address:account.address,registered_player_id:'',proof_nonce:protocol === CHAIN.PROTOCOL ? nonce : null,
-    timeout_height:protocol === CHAIN.PROTOCOL ? '0' : '3352999'});
+    address:account.address,registered_player_id:'',proof_nonce:nonce,timeout_height:'0'});
   const signature = await new WalletManager().createSignatureForProxyMessage(registrationProofMessage(proof),account.privkey);
   const intent = registrationIntent({kind:'address_register',version:1,ownerId:'1-1',address:account.address,
     pubkey:toHex(account.pubkey),signature,permissions:'255',proof});
@@ -71,13 +70,15 @@ async function fixture(height = '3353000', nonce = '9007199254740993') {
   return {control,tx,manager,submission:new SigningSubmission(manager)};
 }
 
+// A well-formed phrase; authFixture maps it to the primary device's wallet.
+const recoveryKey='legal winner thank year wave sausage worth useful legal winner thank yellow';
 const activationId='11111111-1111-4111-8111-111111111111';
 function pendingRow(base) {
   return {code:'ZZZQQ',activation_id:activationId,address:base.address,player_id:base.ownerId,pubkey:base.pubkey,signature:base.signature,
     permissions:255,proof_chain_id:base.proof.chain_id,proof_protocol:base.proof.protocol,
     proof_nonce:base.proof.proof_nonce,proof_height:base.proof.source_height,proof_timeout_height:base.proof.timeout_height};
 }
-function association(base, height='3353001') {
+function association(base, height='4796001') {
   return {data:{indexed:{address:base.address,player_id:base.ownerId,guild_id:'0-1',status:'approved'},
     chain:{...base.proof,source_height:height,registered_player_id:base.ownerId,proof_nonce:(BigInt(base.proof.proof_nonce)+1n).toString()}},
     meta:{chain_id:CHAIN.ID,height,indexed_height:height,observed_tip:height,activation_height:CHAIN.UPGRADE_HEIGHT,
@@ -86,21 +87,21 @@ function association(base, height='3353001') {
 }
 function committed(tx) {
   tx.status=TX_STATUS.SUCCEEDED;
-  tx.response={stage:'committed',code:0,chainId:CHAIN.ID,transactionHash:tx.submission.hash,height:'3353001',blockHash:'A'.repeat(64)};
+  tx.response={stage:'committed',code:0,chainId:CHAIN.ID,transactionHash:tx.submission.hash,height:'4796001',blockHash:'A'.repeat(64)};
   return tx;
 }
 function authFixture(base) {
   const {AuthManager}=require('../../src/js/managers/AuthManager');
   const manager=Object.create(AuthManager.prototype);
   manager.gameState={thisGuild:{id:'0-1'},keyPlayers:{[PLAYER_TYPES.PLAYER]:{id:base.ownerId}},
-    signingAccount:signerAccount,currentBlockHeight:3353000};
+    signingAccount:signerAccount,currentBlockHeight:4796000};
   manager.signingClientManager={queue:new SigningQueueManager(manager.gameState,{registry,wsUrl:'ws://activation'}),initSigningClient:async()=>{}};
   manager.walletManager=new WalletManager();
   manager.walletManager.createMnemonic=()=>mnemonic;
-  manager.initWallet=async value=>{manager.gameState.signingAccount=value==='recovery fixture' ? signerAccount : account;};
+  manager.initWallet=async value=>{manager.gameState.signingAccount=value===recoveryKey ? signerAccount : account;};
   manager.permissionManager={getDefaultPlayerPermissions:()=>255,getManageDevicesPermissions:()=>0};
   manager.reauthenticate=async()=>true;
-  manager.guildAPI={getPlayerIdByAddressAndGuild:async()=>base.ownerId,getAddressRegistrationProof:async()=>base.proof,
+  manager.guildAPI={findPlayerIdByAddressAndGuild:async()=>base.ownerId,getAddressRegistrationProof:async()=>base.proof,
     buildAddressRegisterMessage:(_player,_address,proof)=>registrationProofMessage(proof),getRegistrationStatus:async()=>association(base)};
   return manager;
 }
@@ -158,6 +159,14 @@ async function grassWakeTests(base) {
   assert.equal((await result).address, base.address);
   assert.equal(pendingReads, 2);
   assert.equal(listeners.size, 0);
+
+  // A request made under an earlier release can never be approved, so the code is given up.
+  const outdated = {...pendingRow(base), proof_protocol: 'v0.22.0'};
+  manager.guildAPI.getPendingAddressByCode = async () => outdated;
+  localStorage.setItem(manager.activationCodeStorageKey(), JSON.stringify(outdated));
+  await assert.rejects(manager.waitForPendingDevice(outdated, new AbortController().signal), /needs a new code/);
+  assert.equal(localStorage.getItem(manager.activationCodeStorageKey()), null);
+  assert.equal(listeners.size, 0);
 }
 
 async function activationTests(base, memory) {
@@ -180,7 +189,7 @@ async function activationTests(base, memory) {
     tx.status=status;
     if (status===TX_STATUS.SUCCEEDED) committed(tx);
     resolveTx(tx);assert.equal(await result,status===TX_STATUS.SUCCEEDED);
-    assert.equal(deleted,status===TX_STATUS.SUCCEEDED?1:0,'Only confirmed success consumes the issued instance');
+    assert.equal(deleted,1,'Success consumes the issued instance; a final failure withdraws it so the waiting device is told');
   }
 
   memory.clear();
@@ -188,14 +197,14 @@ async function activationTests(base, memory) {
   tx.submission=await f.submission.prepare(tx);committed(tx);
   assert.equal(registrationCommit(tx).address,base.address);
   for (const patch of [{status:TX_STATUS.UNKNOWN},{response:{...tx.response,transactionHash:'F'.repeat(64)}},
-    {response:{...tx.response,code:5}},{response:{...tx.response,height:'3352999'}}]) {
+    {response:{...tx.response,code:5}},{response:{...tx.response,height:'4795999'}}]) {
     assert.throws(()=>registrationCommit({...tx,...patch}));
   }
   const expected={...registrationCommit(tx),guildId:'0-1'};
   assert.equal(registrationAssociation(association(base),expected),true);
   for (const modify of [r=>r.data.indexed.player_id='1-2',r=>r.data.indexed.guild_id='0-2',r=>r.data.indexed.status='pending',
     r=>r.data.chain.registered_player_id='',r=>r.data.chain.proof_nonce=base.proof.proof_nonce,
-    r=>r.meta.height='3353000',r=>r.meta.transaction_ready=false,r=>r.meta.cache_epoch='old',r=>r.data.chain.chain_id='other']) {
+    r=>r.meta.height='4796000',r=>r.meta.transaction_ready=false,r=>r.meta.cache_epoch='old',r=>r.data.chain.chain_id='other']) {
     const response=association(base);modify(response);assert.equal(registrationAssociation(response,expected),false);
   }
   for (const owner of ['', '1-2']) {
@@ -274,7 +283,7 @@ async function deviceRecoveryTests(base,memory) {
   memory.clear();const recover=authFixture(base),abort=new AbortController();
   let proofReads=0;
   recover.guildAPI.getAddressRegistrationProof=async()=>{proofReads++;return base.proof;};
-  const pending=recover.loginWithMnemonic('recovery fixture',abort.signal);
+  const pending=recover.loginWithMnemonic(recoveryKey,abort.signal);
   const rejected=assert.rejects(pending,error=>error.name==='AbortError');
   for (let i=0;i<100 && !recover.signingClientManager.queue.immediateQueue.length;i++) await new Promise(resolve=>setTimeout(resolve,5));
   const tx=recover.signingClientManager.queue.immediateQueue[0];assert.ok(tx);
@@ -288,7 +297,7 @@ async function deviceRecoveryTests(base,memory) {
   second.guildAPI.getAddressRegistrationProof=()=>{throw new Error('Uncertain recovery must not request fresh consent');};
   second.completeMnemonicLogin=async(_player,key)=>{assert.equal(key,mnemonic);return true;};
   committed(tx);new TransactionJournal(signerAccount.address).write(tx,'settled');
-  assert.equal(await second.loginWithMnemonic('recovery fixture',signal),true);
+  assert.equal(await second.loginWithMnemonic(recoveryKey,signal),true);
   assert.equal(proofReads,1);assert.equal(recoveryStore.read(),null);
   // An abandoned recovery's key is removed after an hour; a recent one is kept.
   const saved=recoveryStore.write({mnemonic,address:base.address,pubkey:base.pubkey});
@@ -376,7 +385,7 @@ async function main() {
   [signerAccount] = await approvingWallet.getAccounts();
   offline = await SigningStargateClient.offline(approvingWallet,{registry});
   for (const nonce of ['0','1','9007199254740993','18446744073709551615']) {
-    const f = await fixture('3353000',nonce);
+    const f = await fixture('4796000',nonce);
     const signed = await f.submission.prepare(f.tx);
     assert.equal(signed.registration.proof.proof_nonce,nonce);
     assert.equal(f.control.signed,1);assert.equal(f.control.simulated,1);
@@ -385,27 +394,23 @@ async function main() {
     const message = registry.decode(body.messages[0]);
     assert.equal(message.permissions,'255');assert.equal(message.proofSignature,f.tx.intent.signature);
     assert.equal(message.creator,signerAccount.address);assert.equal(message.nonce,undefined,'Nonce belongs in consent, never an invented message field');
-    assert.equal(body.timeoutHeight,3353060n);assert.equal(AuthInfo.decode(raw.authInfoBytes).fee.gasLimit,BigInt(STRUCTS_FREE_GAS));
+    assert.equal(body.timeoutHeight,4796060n);assert.equal(AuthInfo.decode(raw.authInfoBytes).fee.gasLimit,BigInt(STRUCTS_FREE_GAS));
     const restored = SigningTransaction.fromJSON(JSON.parse(JSON.stringify(f.tx.toJSON())));
     assert.deepEqual(restored.intent,f.tx.intent);
   }
-  const legacy = await fixture('3352999');legacy.control.targetOwner='1-0';
-  const signed = await legacy.submission.prepare(legacy.tx);
-  assert.equal(TxBody.decode(TxRaw.decode(submissionBytes(signed)).bodyBytes).timeoutHeight,3352999n);
-  assert.equal(registrationProofMessage(legacy.tx.intent.proof),`PLAYER1-1ADDRESS${account.address}`);
-  for (const patch of [{nonce:'9007199254740994'},{permissions:'2'},{owner:'1-2'},{targetOwner:'1-1'},{targetOwner:'1-2'}]) {
+  for (const patch of [{nonce:'9007199254740994'},{permissions:'2'},{owner:'1-2'},{targetOwner:'1-0'},{targetOwner:'1-1'},{targetOwner:'1-2'}]) {
     const f=await fixture();Object.assign(f.control,patch);
     await assert.rejects(()=>f.submission.prepare(f.tx));assert.equal(f.control.signed,0);
   }
-  const crossed=await fixture('3352999');crossed.control.height='3353000';
-  await assert.rejects(()=>crossed.submission.prepare(crossed.tx));assert.equal(crossed.control.signed,0);
+  const behind=await fixture('4796005');behind.control.height='4796004';
+  await assert.rejects(()=>behind.submission.prepare(behind.tx),/newer than the current chain state/);assert.equal(behind.control.signed,0);
   const base=(await fixture()).tx.intent;
   // Literal release preimage for the public test wallet. Do not derive the
   // expected value with the formatter that the signature fixture exercises.
   assert.equal(registrationProofMessage(base.proof),
     'CHAINstructstestnet-111|REGISTERADDRESSPLAYER1-1ADDRESSstructs19rl4cm2hmr8afy4kldpxz3fka4jguq0acpz60aNONCE9007199254740993');
   for (const patch of [{proof_nonce:9007199254740992},{proof_nonce:'01'},{proof_nonce:'18446744073709551616'},
-      {chain_id:'wrong-chain'},{timeout_height:'3353000'},{registered_player_id:'1-1'},{source_height:3353000}]) {
+      {chain_id:'wrong-chain'},{protocol:'latest'},{timeout_height:'4796000'},{registered_player_id:'1-1'},{source_height:4796000}]) {
     assert.throws(()=>registrationProofContext({...base.proof,...patch}));
   }
   assert.throws(()=>pendingRegistrationProof({}),/context/,'Legacy pending rows need new consent');
@@ -417,7 +422,7 @@ async function main() {
   const memory=new Map();globalThis.localStorage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),
     removeItem:k=>memory.delete(k),key:i=>[...memory.keys()][i],get length(){return memory.size;}};
   globalThis.window=new EventTarget();
-  const f=await fixture(),queue=new SigningQueueManager({...f.manager.gameState,currentBlockHeight:3353000},{registry,wsUrl:'ws://registration'});
+  const f=await fixture(),queue=new SigningQueueManager({...f.manager.gameState,currentBlockHeight:4796000},{registry,wsUrl:'ws://registration'});
   queue.whenSettled=async id=>queue.getTransaction(id);
   const manager=Object.create(SigningClientManager.prototype);manager.queue=queue;
   const tx=await manager.queueMsgAddressRegister(base.ownerId,base.address,base.pubkey,base.signature,'255',{proofContext:base.proof});
@@ -425,7 +430,7 @@ async function main() {
   await assert.rejects(()=>manager.queueMsgAddressRegister(base.ownerId,base.address,base.pubkey,base.signature,9007199254740992,{proofContext:base.proof}));
   tx.submission=await f.submission.prepare(tx);tx.status=TX_STATUS.UNKNOWN;
   new TransactionJournal(signerAccount.address).write(tx,'unknown');
-  const restoredQueue=new SigningQueueManager({...f.manager.gameState,currentBlockHeight:3353000},{registry,wsUrl:'ws://registration'});
+  const restoredQueue=new SigningQueueManager({...f.manager.gameState,currentBlockHeight:4796000},{registry,wsUrl:'ws://registration'});
   restoredQueue.loadPersistedState();
   assert.equal(restoredQueue.getTransaction(tx.id).status,TX_STATUS.UNKNOWN);
   assert.deepEqual(restoredQueue.getTransaction(tx.id).intent,base);
@@ -433,6 +438,6 @@ async function main() {
   await activationTests(base,memory);
   await deviceRecoveryTests(base,memory);
   await navigationTests();
-  console.log('Registration proofs, exact nonces, permission ceiling, protocol expiry, real signatures/simulation, committed association, instance binding and reload recovery passed.');
+  console.log('Registration proofs, exact nonces, permission ceiling, refusal of consent from another release, real signatures/simulation, committed association, instance binding and reload recovery passed.');
 }
 main().then(()=>{process.exitCode=0;},error=>{console.error(error);process.exitCode=1;});

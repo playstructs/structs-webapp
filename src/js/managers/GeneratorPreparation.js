@@ -1,13 +1,9 @@
 import {QueryClientImpl as StructsQuery} from "../ts/structs.structs/types/structs/structs/query";
 import {objectType, planetStatus, techPowerGeneration} from "../ts/structs.structs/types/structs/structs/keys";
-import {QueryClientImpl as BankQuery} from "cosmjs-types/cosmos/bank/v1beta1/query";
-import {CHAIN} from "../constants/ChainConstants";
 import {PERMISSIONS} from "../constants/Permissions";
 import {STRUCTS_FREE_GAS} from "../constants/Fee";
 import {generatorIntent, generatorObjectId} from "../util/GeneratorIntent";
-import {exactAlphaAmount} from "../util/ReactorIntent";
 import {transferAddress} from "../util/TransferIntent";
-import {protocolAtHeight} from "../util/ChainProtocol";
 import {collectVaultFunding, readVaultFunding} from "./VaultFunding";
 import {UINT64_MAX, uint64} from "../util/ExactInteger";
 
@@ -101,22 +97,18 @@ export async function prepareGenerator(rpc, tx, indexedPlayer) {
   }
 
   const {target, type, planetId} = await generatorTarget(query, intent.structId, player);
-  const protocol = protocolAtHeight(rpc.chainId, rpc.height);
-  let source = transferAddress(player.primaryAddress);
-  if (protocol === CHAIN.PROTOCOL) {
-    const vault = await query.Vault({ownerId: intent.ownerId});
-    if (vault.ownerId !== intent.ownerId || typeof vault.provisioned !== 'boolean') {
-      throw new Error('Generator vault is unavailable');
-    }
-    source = transferAddress(vault.address);
-    // A prefunded, unprovisioned vault is valid: this handler calls EnsureVaults.
-    if (
-      indexedPlayer.vault_address !== source
-      || indexedPlayer.funds_meta?.ready !== true
-      || indexedPlayer.funds_meta.height !== rpc.height
-    ) {
-      throw new Error('Indexed generator funds are unavailable');
-    }
+  const vault = await query.Vault({ownerId: intent.ownerId});
+  if (vault.ownerId !== intent.ownerId || typeof vault.provisioned !== 'boolean') {
+    throw new Error('Generator vault is unavailable');
+  }
+  const source = transferAddress(vault.address);
+  // A prefunded, unprovisioned vault is valid: this handler calls EnsureVaults.
+  if (
+    indexedPlayer.vault_address !== source
+    || indexedPlayer.funds_meta?.ready !== true
+    || indexedPlayer.funds_meta.height !== rpc.height
+  ) {
+    throw new Error('Indexed generator funds are unavailable');
   }
 
   const requested = uint64(intent.amount);
@@ -124,16 +116,8 @@ export async function prepareGenerator(rpc, tx, indexedPlayer) {
     throw new Error('Generator power would overflow');
   }
 
-  let collection = null;
-  if (protocol === CHAIN.PROTOCOL) {
-    const funds = await readVaultFunding(rpc, intent.ownerId, source, actor, indexedPlayer, requested);
-    collection = collectVaultFunding(funds, source, requested);
-  } else {
-    const coin = (await new BankQuery(rpc).SpendableBalanceByDenom({address: source, denom: 'ualpha'})).balance;
-    if (coin?.denom !== 'ualpha' || exactAlphaAmount(coin.amount) < requested) {
-      throw new Error('Insufficient spendable generator funds');
-    }
-  }
+  const funds = await readVaultFunding(rpc, intent.ownerId, source, actor, indexedPlayer, requested);
+  const collection = collectVaultFunding(funds, source, requested);
 
   // Existing position fuel/power and deferred generator state are checked by
   // the chain handler during simulation. Missing rows are never guessed here.
@@ -142,8 +126,7 @@ export async function prepareGenerator(rpc, tx, indexedPlayer) {
     payload: {structId: intent.structId, infuseAmount: `${intent.amount}ualpha`},
   };
   return {
-    protocol,
-    messages: [...(collection?.messages ?? []), message],
+    messages: [...collection.messages, message],
     fee: {amount: [{denom: 'ualpha', amount: '0'}], gas: STRUCTS_FREE_GAS},
     generator: {
       ownerId: intent.ownerId,
@@ -153,7 +136,7 @@ export async function prepareGenerator(rpc, tx, indexedPlayer) {
       source,
       amount: intent.amount,
       height: rpc.height,
-      ...(collection ? {funding: collection.funding} : {}),
+      funding: collection.funding,
     },
   };
 }

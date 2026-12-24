@@ -63,25 +63,25 @@ class GeneratorSnapshotTest extends ApiManagerTestCase
                 ('5-990987','generatorvault','struct','1-990988','1-990988',123,246,2,0,FALSE)"
             );
 
-            // Chain boundary at height 3353000.
+            // Chain boundary at height 4796000.
             $db->executeStatement('DELETE FROM structs.current_block');
             $db->executeStatement('DELETE FROM sync_state.sync_cursor');
             $db->executeStatement('DELETE FROM structs.api_refresh_state');
             $db->executeStatement(
                 "INSERT INTO sync_state.sync_cursor(chain_id,last_height,last_block_time,tip_height,status)
-                VALUES('structstestnet-111',3353000,'2026-10-30T00:00:00Z',3353000,'current')"
+                VALUES('structstestnet-111',4796000,'2026-10-30T00:00:00Z',4796000,'current')"
             );
             $db->executeStatement(
                 "INSERT INTO structs.current_block(chain,height,tip_height,status)
-                VALUES('structstestnet-111',3353000,3353000,'current')"
+                VALUES('structstestnet-111',4796000,4796000,'current')"
             );
             $db->executeStatement(
                 "INSERT INTO structs.api_refresh_state(model,source_height,source_time,inventory_authority)
-                VALUES('inventory',3353000,'2026-10-30T00:00:00Z','current-claims-v1')"
+                VALUES('inventory',4796000,'2026-10-30T00:00:00Z','current-claims-v1')"
             );
             $this->assertFalse(
                 ResponseMetaUtil::snapshotMeta($db, 'inventory')['data_ready'],
-                'A refreshed projection alone does not certify complete v0.22 source events'
+                'A refreshed projection alone does not certify complete source events'
             );
             ReadinessFixture::economyCoverage($db);
             $db->executeStatement('SET LOCAL ROLE structs_webapp');
@@ -90,7 +90,7 @@ class GeneratorSnapshotTest extends ApiManagerTestCase
             $body = json_decode($manager->getGeneratorSnapshot('5-990988', 'generatorvault')->getContent(), true);
             $this->assertTrue($body['success']);
             $this->assertTrue($body['meta']['transaction_ready']);
-            $this->assertSame('3353000', $body['meta']['height']);
+            $this->assertSame('4796000', $body['meta']['height']);
             $this->assertTrue($body['data']['positions_ready']);
             $this->assertSame('9007199267740993', $body['data']['fuel_p']);
             $this->assertSame(
@@ -110,7 +110,7 @@ class GeneratorSnapshotTest extends ApiManagerTestCase
             foreach ([$manager->getStruct('5-990988'), $manager->getStructsByPlayerId('1-990988')] as $response) {
                 $catalog = json_decode($response->getContent(), true);
                 $this->assertTrue($catalog['meta']['data_ready']);
-                $this->assertSame('3353000', $catalog['meta']['height']);
+                $this->assertSame('4796000', $catalog['meta']['height']);
                 $rows = isset($catalog['data']['id']) ? [$catalog['data']] : $catalog['data'];
                 $row = array_values(array_filter(
                     $rows,
@@ -178,24 +178,11 @@ class GeneratorSnapshotTest extends ApiManagerTestCase
             // A lagging projection is not data-ready.
             $db->executeStatement('RESET ROLE');
             $db->executeStatement("UPDATE structs.infusion SET destination_type='struct' WHERE address='generatorother'");
-            $db->executeStatement('UPDATE structs.api_refresh_state SET source_height=3352999');
+            $db->executeStatement('UPDATE structs.api_refresh_state SET source_height=4795999');
             $db->executeStatement('SET LOCAL ROLE structs_webapp');
             $lag = json_decode($manager->getGeneratorSnapshot('5-990988', 'generatorvault')->getContent(), true);
             $this->assertFalse($lag['meta']['data_ready']);
             $this->assertFalse($lag['meta']['transaction_ready']);
-
-            // Below the v0.22 boundary the legacy protocol applies.
-            $db->executeStatement('RESET ROLE');
-            $db->executeStatement('UPDATE sync_state.sync_cursor SET last_height=3352999,tip_height=3352999');
-            $db->executeStatement('UPDATE structs.current_block SET height=3352999,tip_height=3352999');
-            $db->executeStatement('SET LOCAL ROLE structs_webapp');
-            $legacy = json_decode(
-                $manager->getGeneratorSnapshot('5-990988', 'generatorretained')->getContent(),
-                true
-            );
-            $this->assertSame('v0.21.0', $legacy['meta']['protocol']);
-            $this->assertTrue($legacy['meta']['transaction_ready']);
-            $this->assertSame('7000000', $legacy['data']['source_fuel_p']);
         } finally {
             $db->rollBack();
             $db->close();

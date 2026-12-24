@@ -90,7 +90,7 @@ export class ObjectivesOffcanvas {
     const state = this.services.store.getState();
     const {open, completed} = ObjectivesOffcanvas.rows(state, id => this.services.isDisclosed(id));
     if (open.length === 0 && completed.length === 0) {
-      return '<div class="objectives-panel"></div>';
+      return `<div class="objectives-panel-empty sui-text-paragraph sui-text-hint">${RichText.escape(t('objectives.panel.empty'))}</div>`;
     }
     return `
       <div class="objectives-panel">

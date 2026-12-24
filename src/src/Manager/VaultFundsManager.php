@@ -49,12 +49,6 @@ class VaultFundsManager
             'reason' => 'indexed_state_unavailable'
         ];
 
-        if (($meta['protocol'] ?? null) === ChainProtocol::LEGACY) {
-            $player['funds_meta']['reason'] = 'legacy_protocol';
-
-            return; // Preserve pre-upgrade display and transaction behavior.
-        }
-
         $player['alpha'] = null;
 
         if (

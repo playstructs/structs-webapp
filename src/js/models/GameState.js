@@ -109,6 +109,9 @@ export class GameState {
 
     this.structTypes = new StructTypeCollection();
 
+    /** @type {Production[]} Daily steps of the player's extractors and refineries; see ProductionManager. */
+    this.production = [];
+
     /** @type {Object<string, Struct>} */
     this.previewDefenderStructs = {};
 
@@ -118,6 +121,9 @@ export class GameState {
     /* GRASS Only Data */
 
     this.currentBlockHeight = 0;
+
+    /** @type {number|null} The latest block's own time in Unix milliseconds, once one has arrived. */
+    this.currentBlockTime = null;
 
     /**
      * When the chain clock last advanced. Seeded at construction so a staleness
@@ -242,9 +248,13 @@ export class GameState {
 
   /**
    * @param {number} height
+   * @param {number|null} [time] the block's own time in Unix milliseconds
    */
-  setCurrentBlockHeight(height) {
+  setCurrentBlockHeight(height, time = null) {
     this.currentBlockHeight = height;
+    if (Number.isFinite(time)) {
+      this.currentBlockTime = time;
+    }
     this.lastBlockAt = Date.now();
 
     Object.values(PLAYER_TYPES).forEach(playerType => {
@@ -272,6 +282,17 @@ export class GameState {
    */
   msSinceLastBlock() {
     return Date.now() - this.lastBlockAt;
+  }
+
+  /**
+   * The chain's time, for showing how long is left until one of its deadlines,
+   * since this device's clock may be wrong. Whether a deadline has passed is
+   * for currentBlockTime alone to say.
+   *
+   * @return {number} Unix milliseconds; this device's time until a block arrives
+   */
+  getChainTime() {
+    return this.currentBlockTime === null ? Date.now() : this.currentBlockTime + this.msSinceLastBlock();
   }
 
   /**
@@ -443,6 +464,8 @@ export class GameState {
     this.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].id = '';
     this.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].player = null;
     this.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].lastActionBlockHeight = 0;
+    // Nothing reports on them from here on, and a later raid could meet the same ships.
+    this.keyPlayers[PLAYER_TYPES.PLANET_RAIDER].setStructs([]);
     this.keyPlayers[PLAYER_TYPES.PLAYER].setPlanetShieldHealth(this.currentBlockHeight);
 
     this.save();
@@ -453,6 +476,7 @@ export class GameState {
     this.keyPlayers[PLAYER_TYPES.RAID_ENEMY].player = null;
     this.keyPlayers[PLAYER_TYPES.RAID_ENEMY].lastActionBlockHeight = 0;
     this.keyPlayers[PLAYER_TYPES.RAID_ENEMY].planet = null;
+    this.keyPlayers[PLAYER_TYPES.RAID_ENEMY].setStructs([]);
     this.setRaidPlanetRaidInfo(new PlanetRaid());
 
     this.save();

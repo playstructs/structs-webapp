@@ -72,8 +72,9 @@ export class TutorialController extends AbstractController {
       new StructListener(this.gameState, this.guildAPI, this.structManager, PLAYER_TYPES.PLAYER)
     );
 
-    // The tutorial's power figures are illustrative, so they never block a deploy.
+    // The tutorial's power figures are illustrative, so they never block a deploy or an activation.
     this.structManager.getDeploymentBlockerInsufficientEnergySupply = () => '';
+    this.structManager.hasEnergyToActivate = () => true;
 
     this.destroyedStructManager.init();
     this.gameState.activeMapContainerId = MAP_CONTAINER_IDS.ALPHA_BASE;

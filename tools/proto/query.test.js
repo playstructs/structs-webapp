@@ -7,28 +7,28 @@ import {ChainQueryClient} from '../../src/js/api/ChainQueryClient';
 import {OwnedRpcClient} from '../../src/js/api/OwnedRpcClient';
 import {SigningClientManager} from '../../src/js/managers/SigningClientManager';
 import {CHAIN} from '../../src/js/constants/ChainConstants';
-import {exactQueryHeight, protocolAtHeight, validateSigningSnapshot} from '../../src/js/util/ChainProtocol';
+import {exactQueryHeight, validateReadSnapshot, validateSigningSnapshot} from '../../src/js/util/ChainProtocol';
 import {legacyDecimalFromWire} from '../../src/js/util/MessagePayload';
 import {QueryClientImpl, QueryVaultResponse, QueryAddressResponse} from '../../src/js/ts/structs.structs/types/structs/structs/query';
 import {TEST_MNEMONIC} from './helpers';
 
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return {promise, resolve}; };
-const status = (height = 3353000) => ({nodeInfo:{network:CHAIN.ID,version:'0.38.19'},syncInfo:{latestBlockHeight:height,catchingUp:false}});
+const status = (height = 4796000) => ({nodeInfo:{network:CHAIN.ID,version:'0.38.19'},syncInfo:{latestBlockHeight:height,catchingUp:false}});
 function fake(overrides = {}) {
   return {status:async()=>status(),abciQuery:async({height})=>({height,code:0,value:new Uint8Array([1])}),disconnect(){this.closed=true;},...overrides};
 }
 const request = snapshot => snapshot.request('structs.structs.Query', 'Vault', new Uint8Array());
-function metadata(height = '3353000', models = ['inventory']) {
-  const protocol = protocolAtHeight(CHAIN.ID, height);
+function metadata(height = '4796000', models = ['inventory']) {
+  const protocol = CHAIN.PROTOCOL;
   return {chain_id:CHAIN.ID,height,indexed_height:height,observed_tip:height,activation_height:CHAIN.UPGRADE_HEIGHT,
     api_contract:CHAIN.API_CONTRACT,cache_epoch:`${CHAIN.API_CONTRACT}:${protocol}`,protocol,observed_protocol:protocol,
-    inventory_authority:protocol===CHAIN.PROTOCOL?'current-claims-v1':'ledger',data_ready:true,transaction_ready:true,
+    inventory_authority:'current-claims-v1',data_ready:true,transaction_ready:true,
     required_models:models,models:Object.fromEntries(models.map(name=>[name,{height,ready:true}]))};
 }
 
 async function testSnapshots() {
   const calls = [];
-  let height = 3353000;
+  let height = 4796000;
   const source = fake({status:async()=>status(height++),abciQuery:async params=>{
     calls.push(params); return {code:0,height:params.height,value:QueryAddressResponse.encode(QueryAddressResponse.fromPartial({
       address:'fixture-address',playerId:'1-1',permissions:'18446744073709551615',proofNonce:'9007199254740993',
@@ -42,18 +42,18 @@ async function testSnapshots() {
     // Two pages/point reads must use the selected height, even when the node advances.
     return [await generated.Address({address:'fixture-address'}),await generated.Address({address:'fixture-address'})];
   });
-  assert.equal(snapshot.height,'3353000'); assert.equal(snapshot.observedHeight,'3353001');
+  assert.equal(snapshot.height,'4796000'); assert.equal(snapshot.observedHeight,'4796001');
   assert.equal(snapshot.data[0].proofNonce,'9007199254740993');
   assert.equal(snapshot.data[0].permissions,'18446744073709551615');
-  assert.deepEqual(calls.map(call=>call.height),[3353000,3353000]);
+  assert.deepEqual(calls.map(call=>call.height),[4796000,4796000]);
   assert.ok(calls.every(call=>call.prove===false && call.path==='/structs.structs.Query/Address'));
   await assert.rejects(request(expired),/expired/);
-  const historic = await query.readSnapshot(request,{height:'3352999'});
-  assert.equal(historic.height,'3352999');
+  const historic = await query.readSnapshot(request,{height:'4795999'});
+  assert.equal(historic.height,'4795999');
   await assert.rejects(query.readSnapshot(request,{height:'9007199254740991'}),/ahead/);
   query.disconnect(); await assert.rejects(query.status(),/closed/);
 
-  for (const returned of [0,undefined,'',3352999,9007199254740992]) {
+  for (const returned of [0,undefined,'',4795999,9007199254740992]) {
     const q = new ChainQueryClient(fake({abciQuery:async()=>({height:returned,code:0,value:new Uint8Array()})}));
     await assert.rejects(q.readSnapshot(request)); q.disconnect();
   }
@@ -62,12 +62,12 @@ async function testSnapshots() {
     const q = new ChainQueryClient(fake({status:async()=>s}));
     await assert.rejects(q.readSnapshot(request)); q.disconnect();
   }
-  for (const result of [{code:2,log:'version pruned',height:3353000},{code:0,height:3353000,value:new Uint8Array(1048577)}]) {
+  for (const result of [{code:2,log:'version pruned',height:4796000},{code:0,height:4796000,value:new Uint8Array(1048577)}]) {
     const q = new ChainQueryClient(fake({abciQuery:async()=>result}));
     await assert.rejects(q.readSnapshot(request)); q.disconnect();
   }
   let pages = 0;
-  const mixed = new ChainQueryClient(fake({abciQuery:async()=>({code:0,height:3353000+pages++,value:new Uint8Array()})}));
+  const mixed = new ChainQueryClient(fake({abciQuery:async()=>({code:0,height:4796000+pages++,value:new Uint8Array()})}));
   await assert.rejects(mixed.readSnapshot(async rpc=>{await request(rpc);return request(rpc);}),/different height/); mixed.disconnect();
   // Even a callback that swallows a failed page cannot publish a partial snapshot.
   const partial = new ChainQueryClient(fake({abciQuery:async()=>({code:1,log:'pruned'})}));
@@ -78,7 +78,7 @@ async function testSnapshots() {
   const changed = new ChainQueryClient(fake({status:async()=>{const s=status();if(probes++)s.nodeInfo.network='other';return s;}}));
   await assert.rejects(changed.readSnapshot(request),/identity/); changed.disconnect();
   probes = 0;
-  const regressed = new ChainQueryClient(fake({status:async()=>status(3353000-probes++)}));
+  const regressed = new ChainQueryClient(fake({status:async()=>status(4796000-probes++)}));
   await assert.rejects(regressed.readSnapshot(request),/regressed/); regressed.disconnect();
 
   const started = deferred(), reply = deferred();
@@ -86,7 +86,7 @@ async function testSnapshots() {
   const running = disconnected.readSnapshot(request);
   await started.promise; disconnected.disconnect();
   await assert.rejects(running,/closed/);
-  reply.resolve({code:0,height:3353000,value:new Uint8Array()});
+  reply.resolve({code:0,height:4796000,value:new Uint8Array()});
   const timed = fake({abciQuery:()=>new Promise(()=>{})});
   const timeout = new ChainQueryClient(timed,{requestTimeoutMs:25,snapshotTimeoutMs:100});
   await assert.rejects(timeout.readSnapshot(request),/timed out|closed/);
@@ -100,30 +100,30 @@ async function testSnapshots() {
 function testProtocol() {
   for (const invalid of [0,-1,NaN,Infinity,9007199254740992,'9007199254740992','01','1e2','',null]) assert.throws(()=>exactQueryHeight(invalid));
   assert.equal(exactQueryHeight('9007199254740991'),'9007199254740991');
-  assert.equal(protocolAtHeight(CHAIN.ID,'3352999'),CHAIN.LEGACY_PROTOCOL);
-  assert.equal(protocolAtHeight(CHAIN.ID,'3353000'),CHAIN.PROTOCOL);
-  assert.throws(()=>protocolAtHeight('wrong','3353000'));
-  for (const height of ['3352999','3353000']) {
-    const context = validateSigningSnapshot(metadata(height),{chainId:CHAIN.ID,height},['inventory']);
-    assert.equal(context.timeoutHeight,height==='3352999'?'3352999':(BigInt(height)+60n).toString());
-  }
-  const observed = {chainId:CHAIN.ID,height:'3353000'};
-  for (const patch of [{chain_id:'wrong'},{protocol:CHAIN.LEGACY_PROTOCOL},{observed_protocol:CHAIN.LEGACY_PROTOCOL},
-    {activation_height:'3353001'},{api_contract:'old'},{cache_epoch:'old'},{data_ready:false},{transaction_ready:false},
-    {inventory_authority:'ledger'},{height:'3352999'},{indexed_height:'3353001'},
-    {observed_tip:'3352999'},{required_models:[]},{models:{inventory:{height:'3352999',ready:true}}},
-    {models:{inventory:{height:'3353000',ready:false}}}]) {
+  const context = validateSigningSnapshot(metadata(),{chainId:CHAIN.ID,height:'4796005'},['inventory']);
+  assert.equal(context.protocol,CHAIN.PROTOCOL);assert.equal(context.indexedHeight,'4796000');
+  assert.equal(context.timeoutHeight,'4796065','The timeout follows the chain, not a lagging index');
+  assert.equal(validateReadSnapshot({...metadata(),transaction_ready:false},{chainId:CHAIN.ID,height:'4796000'}).protocol,CHAIN.PROTOCOL);
+  const observed = {chainId:CHAIN.ID,height:'4796000'};
+  for (const patch of [{chain_id:'wrong'},{protocol:'v0.22.0'},{observed_protocol:'v0.22.0'},
+    {activation_height:'4796001'},{api_contract:'old'},{cache_epoch:'old'},{data_ready:false},{transaction_ready:false},
+    {inventory_authority:'ledger'},{height:'4795999'},{indexed_height:'4796001'},
+    {observed_tip:'4795999'},{required_models:[]},{models:{inventory:{height:'4795999',ready:true}}},
+    {models:{inventory:{height:'4796000',ready:false}}}]) {
     assert.throws(()=>validateSigningSnapshot({...metadata(),...patch},observed,['inventory']));
   }
-  assert.throws(()=>validateSigningSnapshot(metadata('3352999'),observed,['inventory']));
-  assert.throws(()=>validateSigningSnapshot(metadata(),{...observed,height:'3352999'},['inventory']));
+  // What structs-pg reports for the last block before the upgrade.
+  assert.throws(()=>validateSigningSnapshot({...metadata('4795999'),protocol:'v0.22.0',observed_protocol:'v0.22.0',activation_height:'3353000',
+    api_contract:'structs-api-v022-1',cache_epoch:'structs-api-v022-1:v0.22.0'},{chainId:CHAIN.ID,height:'4795999'},['inventory']));
+  assert.throws(()=>validateSigningSnapshot(metadata(),{...observed,chainId:'wrong'},['inventory']));
+  assert.throws(()=>validateSigningSnapshot(metadata(),{...observed,height:'4795999'},['inventory']));
   assert.throws(()=>validateSigningSnapshot(null,observed));
   for (const [wire,decimal] of [['0','0'],['1','0.000000000000000001'],['-1','-0.000000000000000001'],
     ['100000000000000000','0.1'],['9007199254740993000000000000000000','9007199254740993']]) {
     assert.equal(legacyDecimalFromWire(wire),decimal);
   }
   for (const invalid of ['0.1','1e18','01','-0',1,'',((1n<<256n)*1000000000000000000n).toString()]) assert.throws(()=>legacyDecimalFromWire(invalid));
-  console.log('Protocol boundary: H-1 expiry context, H activation, stale/missing/mixed readiness and exact LegacyDec decoding passed.');
+  console.log('Protocol: bounded expiry, refusal of any other release, stale/missing/mixed readiness and exact LegacyDec decoding passed.');
 }
 
 async function testRpcLifecycle() {
@@ -179,7 +179,7 @@ async function testRpcLifecycle() {
 function wireStatus(network = CHAIN.ID) {
   return {node_info:{protocol_version:{p2p:'8',block:'11',app:'0'},id:'00'.repeat(20),listen_addr:'127.0.0.1:0',network,
     version:'0.38.19',channels:'',moniker:'fixture',other:{tx_index:'on',rpc_address:''}},
-    sync_info:{latest_block_hash:'00'.repeat(32),latest_app_hash:'00'.repeat(32),latest_block_height:'3353000',
+    sync_info:{latest_block_hash:'00'.repeat(32),latest_app_hash:'00'.repeat(32),latest_block_height:'4796000',
       latest_block_time:'2026-10-29T00:00:00Z',earliest_block_hash:'00'.repeat(32),earliest_app_hash:'00'.repeat(32),
       earliest_block_height:'1',earliest_block_time:'2026-01-01T00:00:00Z',catching_up:false},
     validator_info:{address:'00'.repeat(20),pub_key:{type:'tendermint/PubKeyEd25519',value:Buffer.alloc(32).toString('base64')},voting_power:'0'}};
@@ -205,7 +205,7 @@ async function testOwnedConnection() {
     socket.send(JSON.stringify({jsonrpc:'2.0',id:request.id,result}));
   }); });
   const wallet = await DirectSecp256k1HdWallet.fromMnemonic(TEST_MNEMONIC,{prefix:'structs'});
-  const state = {wallet,signingClient:null,currentBlockHeight:3353000};
+  const state = {wallet,signingClient:null,currentBlockHeight:4796000};
   const manager = new SigningClientManager(state);
   manager.wsUrl = `ws://127.0.0.1:${server.address().port}`;
   try {
@@ -214,7 +214,7 @@ async function testOwnedConnection() {
     assert.equal(await manager.isAlive(),true);
     const vault = await manager.chainQuery.readSnapshot(rpc=>new QueryClientImpl(rpc).Vault({ownerId:'1-1'}));
     assert.equal(vault.data.address,'vault-fixture');
-    assert.equal(vault.height,'3353000');
+    assert.equal(vault.height,'4796000');
     assert.equal((await manager.getSigningContext(metadata(),['inventory'])).protocol,CHAIN.PROTOCOL);
     // A cached signer chain ID must not bypass the independent status request.
     assert.equal(await state.signingClient.getChainId(),CHAIN.ID);

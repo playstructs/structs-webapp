@@ -1,6 +1,6 @@
 import {Struct} from "../models/Struct";
-import {SETTING} from "../constants/SettingConstants";
-import {ClearStructTileEvent} from "../events/ClearStructTileEvent";
+import {RefreshActionBarEvent} from "../events/RefreshActionBarEvent";
+import {HUDViewModel} from "../view_models/HUDViewModel";
 import {EVENTS} from "../constants/Events";
 
 export class DestroyedStructManager {
@@ -38,18 +38,16 @@ export class DestroyedStructManager {
   }
 
   sweep() {
-    const sweepDelay = this.gameState.settings.get(SETTING.STRUCT_SWEEP_DELAY);
-    const currentBlock = this.gameState.currentBlockHeight;
     const keys = Object.keys(this.destroyedStructs);
 
     for (let i = 0; i < keys.length; i++) {
 
       const item = this.destroyedStructs[keys[i]];
 
-      if (item.struct.destroyed_block + sweepDelay < currentBlock) {
+      if (this.structManager.isSwept(item.struct)) {
 
         delete(this.destroyedStructs[keys[i]]);
-        delete this.gameState.keyPlayers[item.playerType].structs[item.struct.id];
+        this.structManager.forgetStruct(item.struct.id);
 
         const mapId = this.structManager.getMapIdByPlayerTypeAndStruct(item.struct, item.playerType);
         const tileType = this.structManager.getTileTypeFromStruct(item.struct);
@@ -57,13 +55,14 @@ export class DestroyedStructManager {
         // An abandoned struct's old position belongs to whatever is on the new planet now.
         if (mapId && tileType && !this.structManager.isAbandonedPlanetaryStruct(item.struct)) {
 
-          window.dispatchEvent(new ClearStructTileEvent(
-            mapId,
-            tileType,
-            item.struct.operating_ambit.toUpperCase(),
-            item.struct.slot,
-            item.struct.owner
-          ));
+          const wasSelected = HUDViewModel.currentSelectedTile?.structId === item.struct.id;
+
+          this.structManager.clearStructTile(item.struct, mapId);
+
+          // The slot is free again, so offer what an empty tile does.
+          if (wasSelected) {
+            window.dispatchEvent(new RefreshActionBarEvent());
+          }
 
         }
 

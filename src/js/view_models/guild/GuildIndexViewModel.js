@@ -1,6 +1,8 @@
 import {MenuPage} from "../../framework/MenuPage";
 import {AbstractViewModel} from "../../framework/AbstractViewModel";
 import {PLAYER_TYPES} from "../../constants/PlayerTypes";
+import {NumberFormatter} from "../../util/NumberFormatter";
+import {exactAlphaAmount} from "../../util/ReactorIntent";
 
 export class GuildIndexViewModel extends AbstractViewModel {
 
@@ -15,6 +17,7 @@ export class GuildIndexViewModel extends AbstractViewModel {
     super();
     this.gameState = gameState;
     this.guildAPI = guildAPI;
+    this.numberFormatter = new NumberFormatter();
     this.alphaReactorBtnId = 'guild-menu-alpha-reactor-btn';
     this.guildProfileBtnId = 'guild-menu-profile-btn';
     this.memberRosterBtnId = 'guild-menu-member-roster-btn';
@@ -36,6 +39,14 @@ export class GuildIndexViewModel extends AbstractViewModel {
     });
   }
 
+  /**
+   * @param {string|null} fuel in ualpha, null when the server could not confirm what the player's vault holds
+   * @return {string} HTML
+   */
+  renderAlphaInfused(fuel) {
+    return fuel === null ? '' : `${this.numberFormatter.formatAlphaHTML(exactAlphaAmount(fuel))} Alpha Infused`;
+  }
+
   render () {
 
     const alphaInfusedPromise = this.guildAPI.getInfusionByPlayerId(this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id);
@@ -47,7 +58,7 @@ export class GuildIndexViewModel extends AbstractViewModel {
       memberCountPromise,
       guildCountPromise
     ]).then((responseValues) => {
-      const alphaInfused = responseValues[0].fuel;
+      const alphaInfused = responseValues[0].fuel_p;
       const memberCount = responseValues[1];
       const guildCount = responseValues[2];
 
@@ -65,7 +76,7 @@ export class GuildIndexViewModel extends AbstractViewModel {
                 <span class="sui-text-header">Alpha Reactor</span>
                 <i class="sui-icon icon-chevron-right sui-text-primary"></i>
               </div>
-              <div class="sui-text-header sui-text-secondary">${alphaInfused} Alpha Infused</div>
+              <div class="sui-text-header sui-text-secondary">${this.renderAlphaInfused(alphaInfused)}</div>
             </div>
           </a>
           

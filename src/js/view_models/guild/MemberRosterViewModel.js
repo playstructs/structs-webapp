@@ -87,7 +87,7 @@ export class MemberRosterViewModel extends AbstractViewModel {
       return '';
     }
 
-    const amount = this.numberFormatter.format(playerSearchResultDTO.alpha);
+    const amount = this.numberFormatter.formatGramsHTML(playerSearchResultDTO.alpha);
     return `
       <span>${amount}</span>
       <i class="sui-icon sui-icon-alpha-matter"></i>

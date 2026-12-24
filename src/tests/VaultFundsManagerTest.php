@@ -30,9 +30,9 @@ class VaultFundsManagerTest extends TestCase
     {
         return [
             'chain_id' => 'structstestnet-111',
-            'height' => '3353000',
-            'indexed_height' => '3353000',
-            'protocol' => 'v0.22.0',
+            'height' => '4796000',
+            'indexed_height' => '4796000',
+            'protocol' => 'v0.24.0',
             'data_ready' => true,
             'transaction_ready' => true,
         ];
@@ -114,11 +114,11 @@ class VaultFundsManagerTest extends TestCase
         return [
             'wrong chain' => [['chain' => 'wrong']],
             'missing height' => [['headers' => []]],
-            'wrong height' => [['headers' => ['x-cosmos-block-height: 3353001']]],
+            'wrong height' => [['headers' => ['x-cosmos-block-height: 4796001']]],
             'conflicting headers' => [[
                 'headers' => [
-                    'x-cosmos-block-height: 3353000',
-                    'grpc-metadata-x-cosmos-block-height: 3353001',
+                    'x-cosmos-block-height: 4796000',
+                    'grpc-metadata-x-cosmos-block-height: 4796001',
                 ],
             ]],
             'pruned' => [['status' => 500]],
@@ -153,20 +153,6 @@ class VaultFundsManagerTest extends TestCase
         $this->assertFalse($meta['transaction_ready']);
     }
 
-    public function testLegacyProtocolKeepsExistingDisplayWithoutNewQueries(): void
-    {
-        $chain = $this->createMock(ChainSnapshotManager::class);
-        $chain->expects($this->never())
-            ->method('verifyChain');
-        $player = $this->player(false);
-        $meta = $this->meta();
-        $meta['protocol'] = 'v0.21.0';
-        (new VaultFundsManager($chain))->apply($player, $meta);
-        $this->assertSame('9999', $player['alpha']);
-        $this->assertSame('legacy_protocol', $player['funds_meta']['reason']);
-        $this->assertTrue($meta['transaction_ready']);
-    }
-
     /**
      * Native gateway mock: node_info, the vault record, and the spendable
      * balance, each overridable through $changes.
@@ -182,8 +168,8 @@ class VaultFundsManagerTest extends TestCase
                     'default_node_info' => ['network' => $changes['chain'] ?? 'structstestnet-111'],
                 ]));
             }
-            $this->assertContains('x-cosmos-block-height: 3353000', $options['headers']);
-            $headers = $changes['headers'] ?? ['grpc-metadata-x-cosmos-block-height: 3353000'];
+            $this->assertContains('x-cosmos-block-height: 4796000', $options['headers']);
+            $headers = $changes['headers'] ?? ['grpc-metadata-x-cosmos-block-height: 4796000'];
             $data = str_contains($url, '/structs/vault/')
                 ? [
                     'ownerId' => $changes['owner'] ?? '1-101',

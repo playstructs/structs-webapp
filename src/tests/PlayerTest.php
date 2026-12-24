@@ -266,7 +266,7 @@ class PlayerTest extends KernelTestCase
             ->with($this->anything(), $expectedQueryParams)
             ->willReturn([]);
         $connectionMock->method('fetchAssociative')->willReturn(['meta' => json_encode([
-            'height' => '3352999', 'protocol' => 'v0.21.0', 'data_ready' => true,
+            'height' => '4795999', 'protocol' => 'v0.22.0', 'data_ready' => true,
         ])]);
 
         $entityManagerStub = $this->createStub(EntityManagerInterface::class);

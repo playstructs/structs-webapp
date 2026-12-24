@@ -15,7 +15,10 @@ import {ClearAttackTargetsEvent} from "../../../events/ClearAttackTargetsEvent";
 import {TASK_TYPES} from "../../../constants/TaskTypes";
 import {NumberFormatter} from "../../../util/NumberFormatter";
 import {ShowStructStillEvent} from "../../../events/ShowStructStillEvent";
+import {RefreshActionBarEvent} from "../../../events/RefreshActionBarEvent";
 import {ConsumeAlphaOffcanvas} from "../offcanvas/ConsumeAlphaOffcanvas";
+import {ProductionOffcanvas} from "../offcanvas/ProductionOffcanvas";
+import {PRODUCTION_MENUS} from "../../../constants/ProductionConstants";
 import {PfpViewerComponent} from "../PfpViewerComponent";
 
 export class ActionBarComponent extends AbstractViewModelComponent {
@@ -183,6 +186,15 @@ export class ActionBarComponent extends AbstractViewModelComponent {
         const estInMS = event.state.getTimeRemainingEstimate();
         const estFormatted = this.numberFormatter.formatMilliseconds(estInMS);
         this.updateInProgressValue(estFormatted);
+      }
+    });
+
+    window.addEventListener(EVENTS.PRODUCTION_CHANGED, () => {
+      const structType = this.selectedStruct
+        ? this.gameState.structTypes.getStructTypeById(this.selectedStruct.type)
+        : null;
+      if (structType && this.selectedStruct.isBuilt() && this.getProductionCategory(this.selectedStruct, structType)) {
+        window.dispatchEvent(new RefreshActionBarEvent());
       }
     });
 
@@ -620,7 +632,8 @@ export class ActionBarComponent extends AbstractViewModelComponent {
 
     const cancelBtnId = `${this.playerType}-action-bar-cancel-btn`;
 
-    // Only the owning player can cancel a build in progress
+    // Only the owning player can cancel a build in progress, and only once: the
+    // chain holds the slot of a cancelled one for a while.
     const isOwnedByPlayer = !this.gameState.spectatorMode
       && struct.owner === this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id;
 
@@ -630,7 +643,7 @@ export class ActionBarComponent extends AbstractViewModelComponent {
           <a 
             id="${cancelBtnId}"
             href="javascript: void(0)"
-            class="sui-panel-btn sui-mod-default"
+            class="sui-panel-btn ${struct.isDestroyed() ? 'sui-mod-disabled' : 'sui-mod-default'}"
           >
             <i class="sui-icon-md icon-close"></i>
           </a>
@@ -679,6 +692,37 @@ export class ActionBarComponent extends AbstractViewModelComponent {
   }
 
   /**
+   * The daily work of the player's own extractor or refinery. The tutorial's
+   * simulated session has no daily steps, and neither does a wreck.
+   *
+   * @param {Struct} struct
+   * @param {StructType} structType
+   * @return {string|null} see ORE_TASK_TYPES
+   */
+  getProductionCategory(struct, structType) {
+    if (
+      this.gameState.spectatorMode
+      || !this.gameState.persistenceEnabled
+      || struct.owner !== this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id
+      || struct.isDestroyed()
+    ) {
+      return null;
+    }
+    if (structType.hasPlanetaryMining()) {
+      return TASK_TYPES.MINE;
+    }
+    return structType.hasPlanetaryRefinery() ? TASK_TYPES.REFINE : null;
+  }
+
+  /**
+   * @param {Struct} struct
+   * @return {Production|null}
+   */
+  getProduction(struct) {
+    return this.gameState.production.find(production => production.struct_id === struct.id) ?? null;
+  }
+
+  /**
    * Determines the panel switch state based on struct online status and player charge.
    *
    * @param {Struct} struct
@@ -694,11 +738,16 @@ export class ActionBarComponent extends AbstractViewModelComponent {
       };
     }
 
-    if (this.isActionAvailable(struct, structType.activate_charge, false, false)) {
+    // Extractors and refineries stay off for the rest of the day after a step.
+    const isBlocked = !struct.isOnline()
+      && !!this.getProductionCategory(struct, structType)
+      && !!this.getProduction(struct)?.activation_blocker;
+
+    if (isBlocked || this.canActivate(struct, structType)) {
       return {
         image: '/img/sui/panel/panel-switch-off.png',
         state: 'off',
-        canToggle: true
+        canToggle: !isBlocked
       };
     }
 
@@ -729,18 +778,42 @@ export class ActionBarComponent extends AbstractViewModelComponent {
           window.dispatchEvent(new ShowStructStillEvent(this.gameState.getActiveMapId(), struct.id));
         }
       );
-    } else if (this.isActionAvailable(struct, structType.activate_charge, false, false)){
-      // Turn on: activate the struct
-      this.gameState.actionBarLock.setCurrentAction(STRUCT_ACTIONS.ACTIVATE);
-      this.gameState.actionBarLock.run(
-        () => this.signingClientManager.queueMsgStructActivate(struct.id, structType.activate_charge),
-        () => {
-          struct.addStatusFlag(STRUCT_STATUS_FLAGS.ONLINE);
-          this.showStructActionBar(struct);
-          window.dispatchEvent(new ShowStructStillEvent(this.gameState.getActiveMapId(), struct.id));
-        }
-      );
+    } else {
+      this.activateStruct(struct, structType);
     }
+  }
+
+  /**
+   * @param {Struct} struct
+   * @param {StructType} structType
+   * @return {boolean} whether there is the charge to turn the struct on and the energy to run it
+   */
+  canActivate(struct, structType) {
+    return this.isActionAvailable(struct, structType.activate_charge, false, false)
+      && this.structManager.hasEnergyToActivate(structType);
+  }
+
+  /**
+   * Turns the struct on, if it can be.
+   *
+   * @param {Struct} struct
+   * @param {StructType} structType
+   */
+  activateStruct(struct, structType) {
+    if (!this.canActivate(struct, structType)) {
+      return;
+    }
+
+    this.gameState.actionBarLock.setCurrentAction(STRUCT_ACTIONS.ACTIVATE);
+    this.gameState.actionBarLock.setActionSourceStruct(struct);
+    this.gameState.actionBarLock.run(
+      () => this.signingClientManager.queueMsgStructActivate(struct.id, structType.activate_charge),
+      () => {
+        struct.addStatusFlag(STRUCT_STATUS_FLAGS.ONLINE);
+        this.showStructActionBar(struct);
+        window.dispatchEvent(new ShowStructStillEvent(this.gameState.getActiveMapId(), struct.id));
+      }
+    );
   }
 
   /**
@@ -768,7 +841,7 @@ export class ActionBarComponent extends AbstractViewModelComponent {
           <i class="sui-icon-md icon-disabled"></i>
         </a>
       `;
-    } else if (isOnline) {
+    } else if (isOnline || this.getProductionCategory(struct, structType)) {
       propertyIcons = this.buildStructPropertyIcons(struct, structType);
     } else {
       // Show unpowered icon when offline
@@ -829,6 +902,7 @@ export class ActionBarComponent extends AbstractViewModelComponent {
     if (isOnline) {
       this.attachStructActionButtonHandlers(struct, structType);
     }
+    this.attachProductionButtonHandler(struct, structType);
 
     this.showActionChunk();
   }
@@ -859,6 +933,41 @@ export class ActionBarComponent extends AbstractViewModelComponent {
   }
 
   /**
+   * What a struct's daily step is waiting for: a raid to end, the current step
+   * to be solved, or the next Daily Reset.
+   *
+   * @param {Struct} struct
+   * @param {string} activeCheatsheet
+   * @return {string[]}
+   */
+  buildProductionPropertyIcons(struct, activeCheatsheet) {
+    if (this.structManager.isOreWorkHaltedByRaid(struct)) {
+      return [this.buildRaidedPropertyIcon()];
+    }
+
+    if (this.getProduction(struct)?.solved_today) {
+      return [`
+        <a href="javascript: void(0)" data-sui-cheatsheet="production-cooldown">
+          <i class="sui-icon-md icon-in-progress"></i>
+        </a>
+      `];
+    }
+
+    if (!struct.isOnline()) {
+      return [];
+    }
+
+    const estInMS = this.taskManager.getProcessTimeRemainingEstimate(this.getSelectedStructId());
+    const estFormatted = this.numberFormatter.formatMilliseconds(estInMS);
+
+    return [`
+      <a href="javascript: void(0)" data-sui-cheatsheet="${activeCheatsheet}" data-est-time="${estFormatted}">
+        <i class="sui-icon-md icon-in-progress"></i><span id="${this.inProgressValueContainerId}" class="sui-icon-value">${estFormatted}</span>
+      </a>
+    `];
+  }
+
+  /**
    * @param {Struct} struct
    * @param {StructType} structType
    * @return {string[]}
@@ -872,24 +981,11 @@ export class ActionBarComponent extends AbstractViewModelComponent {
 
     icons.push(`
       <a href="javascript: void(0)" data-sui-cheatsheet="icon-undiscovered-ore" data-undiscovered-ore="${this.gameState.keyPlayers[this.playerType].planet.undiscovered_ore}">
-        <i class="sui-icon-md icon-undiscovered-ore"></i><span id="${this.undiscoveredOreContainerId}" class="sui-icon-value">${this.gameState.keyPlayers[this.playerType].planet.undiscovered_ore}</span>
+        <i class="sui-icon-md icon-undiscovered-ore2"></i><span id="${this.undiscoveredOreContainerId}" class="sui-icon-value">${this.gameState.keyPlayers[this.playerType].planet.undiscovered_ore}</span>
       </a> 
     `);
 
-    if (this.structManager.isOreWorkHaltedByRaid(struct)) {
-      icons.push(this.buildRaidedPropertyIcon());
-    } else if (struct.isOnline()) {
-      const estInMS = this.taskManager.getProcessTimeRemainingEstimate(this.getSelectedStructId());
-      const estFormatted = this.numberFormatter.formatMilliseconds(estInMS);
-
-      icons.push(`
-        <a href="javascript: void(0)" data-sui-cheatsheet="extractor-active" data-est-time="${estFormatted}">
-          <i class="sui-icon-md icon-in-progress"></i><span id="${this.inProgressValueContainerId}" class="sui-icon-value">${estFormatted}</span>
-        </a>
-      `);
-    }
-
-    return icons;
+    return icons.concat(this.buildProductionPropertyIcons(struct, 'extractor-active'));
   }
 
   /**
@@ -906,24 +1002,11 @@ export class ActionBarComponent extends AbstractViewModelComponent {
 
     icons.push(`
       <a href="javascript: void(0)" data-sui-cheatsheet="icon-ore-ready" data-ore-ready="${this.gameState.keyPlayers[this.playerType].player.ore}">
-        <i class="sui-icon-md icon-ore-ready"></i><span id="${this.oreReadyContainerId}" class="sui-icon-value">${this.gameState.keyPlayers[this.playerType].player.ore}</span>
+        <i class="sui-icon-md icon-ore-ready2"></i><span id="${this.oreReadyContainerId}" class="sui-icon-value">${this.gameState.keyPlayers[this.playerType].player.ore}</span>
       </a> 
     `);
 
-    if (this.structManager.isOreWorkHaltedByRaid(struct)) {
-      icons.push(this.buildRaidedPropertyIcon());
-    } else if (struct.isOnline()) {
-      const estInMS = this.taskManager.getProcessTimeRemainingEstimate(this.getSelectedStructId());
-      const estFormatted = this.numberFormatter.formatMilliseconds(estInMS);
-
-      icons.push(`
-        <a href="javascript: void(0)" data-sui-cheatsheet="refinery-active" data-est-time="${estFormatted}">
-          <i class="sui-icon-md icon-in-progress"></i><span id="${this.inProgressValueContainerId}" class="sui-icon-value">${estFormatted}</span>
-        </a>
-      `);
-    }
-
-    return icons;
+    return icons.concat(this.buildProductionPropertyIcons(struct, 'refinery-active'));
   }
 
   /**
@@ -1000,6 +1083,8 @@ export class ActionBarComponent extends AbstractViewModelComponent {
   isActionAvailable(struct, actionCharge = 0, isOnlineAction = true, requiresPower = true) {
     // A spectator is watching other players' structs: every action shows, greyed out.
     return !this.gameState.spectatorMode
+      // A wreck keeps its built flag, and is offline like a struct that can be turned on.
+      && !struct.isDestroyed()
       && (struct.isOnline() === isOnlineAction)
       && !this.gameState.actionBarLock.isLocked()
       && struct.owner === this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id
@@ -1564,6 +1649,60 @@ export class ActionBarComponent extends AbstractViewModelComponent {
   }
 
   /**
+   * The menu holds the daily steps, so unlike other abilities it opens while
+   * the struct is off.
+   *
+   * @param {array} buttons
+   * @param {Struct} struct
+   * @param {StructType} structType
+   */
+  buildProductionActionButton(buttons, struct, structType) {
+    const category = this.getProductionCategory(struct, structType);
+    if (category) {
+      const menu = PRODUCTION_MENUS[category];
+      buttons.push(`
+        <a
+          id="${this.getActionBtnIdPrefix()}-production-btn"
+          href="javascript: void(0)"
+          class="sui-panel-btn sui-mod-default"
+          title="${menu.action}"
+          data-sui-cheatsheet="${menu.cheatsheet}"
+        >
+          <i class="sui-icon-md ${menu.icon}"></i>
+        </a>
+      `);
+    }
+  }
+
+  /**
+   * @param {Struct} struct
+   * @param {StructType} structType
+   */
+  attachProductionButtonHandler(struct, structType) {
+    const btn = document.getElementById(`${this.getActionBtnIdPrefix()}-production-btn`);
+    const category = this.getProductionCategory(struct, structType);
+    if (!btn || !category) {
+      return;
+    }
+
+    btn.addEventListener('click', () => {
+      this.releaseConflictingAction();
+
+      const lock = this.gameState.actionBarLock;
+      const getStruct = () => this.structManager.getStructById(struct.id);
+
+      new ProductionOffcanvas(this.gameState, this.taskManager, struct.id, category, {
+        getStruct,
+        canActivate: () => this.canActivate(getStruct(), structType),
+        isActivating: () => lock.isLocked()
+          && lock.getCurrentAction() === STRUCT_ACTIONS.ACTIVATE
+          && lock.getActionSourceStruct()?.id === struct.id,
+        activate: () => this.activateStruct(getStruct(), structType),
+      }).render();
+    });
+  }
+
+  /**
    * Builds the HTML for struct action buttons based on struct type capabilities.
    *
    * @param {Struct} struct
@@ -1579,6 +1718,7 @@ export class ActionBarComponent extends AbstractViewModelComponent {
     this.buildMoveActionButton(buttons, struct, structType);
     this.buildDefendActionButton(buttons, struct, structType);
     this.buildConsumeAlphaActionButton(buttons, struct, structType);
+    this.buildProductionActionButton(buttons, struct, structType);
 
     return buttons.join('');
   }

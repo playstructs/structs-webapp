@@ -79,7 +79,7 @@ export class RaidStatusListener extends AbstractGrassListener {
 
     this.gameState.keyPlayers[PLAYER_TYPES.RAID_ENEMY].setPlanetRaidStatus(messageData.detail.status);
 
-    window.dispatchEvent(new TaskCmdKillEvent(messageData.detail.fleet_id));
+    window.dispatchEvent(new TaskCmdKillEvent(messageData.detail.fleet_id, messageData.block_height));
   }
 
   raidShieldVulnerable(messageData) {
@@ -114,9 +114,6 @@ export class RaidStatusListener extends AbstractGrassListener {
       // Clear the planet raid info
       this.gameState.clearRaidData();
 
-      // Ore changed hands, so pick up any refining the seized ore allows.
-      window.dispatchEvent(new TaskCmdReconcileEvent());
-
       this.mapManager.configureRaidMap();
       this.gameState.raidMap.render();
 
@@ -146,6 +143,10 @@ export class RaidStatusListener extends AbstractGrassListener {
       window.dispatchEvent(new CustomEvent(EVENTS.SPECTATED_RAID_ENDED, {detail: messageData.detail}));
       return;
     }
+
+    // Ore changed hands, so pick up any refining the seized ore allows, without
+    // waiting for the player to close the result.
+    window.dispatchEvent(new TaskCmdReconcileEvent());
 
     const seizedOre = messageData.detail.seized_ore
       ? messageData.detail.seized_ore

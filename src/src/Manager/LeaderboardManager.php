@@ -87,11 +87,13 @@ class LeaderboardManager
         'provider' => [
             'table' => 'structs.api_leaderboard_provider',
             'model' => 'leaderboard_provider',
-            'select' => 'provider_id, owner, rate_amount::text AS rate_amount_p, rate_denom, agreement_count',
+            'select' => 'provider_id, owner, rate_amount::text AS rate_amount_p, rate_capacity::text AS rate_capacity_p,
+                rate_denom, agreement_count, closing, reserve_set_aside',
             'default_order' => 'agreement_count DESC, provider_id',
             'orders' => [
                 'agreement_count.desc' => 'agreement_count DESC, provider_id',
-                'rate_amount.desc' => 'rate_amount DESC NULLS LAST, provider_id',
+                // Rates cover different capacities, so they only compare per milliwatt.
+                'rate_amount.desc' => 'rate_amount::numeric(120,40) / rate_capacity DESC NULLS LAST, provider_id',
             ],
         ],
     ];

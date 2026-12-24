@@ -39,6 +39,11 @@ export class SpectatorController extends AbstractController {
     this.watching = false;
 
     window.addEventListener(EVENTS.SPECTATED_RAID_ENDED, event => this.raidEnded(event.detail));
+    window.addEventListener(EVENTS.DAILY_RESET, () => {
+      // No live message reports the reset, so ask for a snapshot from after it.
+      this.guildAPI.observeHeight(this.gameState.currentBlockHeight);
+      this.raidManager.structManager.refreshOthersOreRigs();
+    });
   }
 
   loading() {

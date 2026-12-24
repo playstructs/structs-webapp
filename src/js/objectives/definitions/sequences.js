@@ -1,9 +1,9 @@
 import {POINT_AT, POSITIONS, SPEAKERS, step} from "./builders";
 
-const {SNCORP, NOTICE, JOURNAL, RELAY} = SPEAKERS;
+const {SNCORP, NOTICE, HINT, JOURNAL, RELAY} = SPEAKERS;
 const ARRIVAL_SPEAKER = SPEAKERS.ARRIVAL;
 
-/** After the tutorial's FTL jump (plan 4.1): first boot after completing the tutorial only. */
+/** Arriving at the first planet (plan 4.1): once for every new player, before the intro, tutorial or not. */
 export const ARRIVAL = [
   step(ARRIVAL_SPEAKER, 'seq.arrival.1'),
   step(RELAY, 'seq.arrival.2', {autoAdvanceMs: 1500}),
@@ -25,7 +25,7 @@ export const INTRO = [
  * The once-keys here and in JOURNAL_INTRO replaced ones that catch-up used to mark
  * seen for veterans, which can never be unmarked (timestamps keep their earliest value).
  */
-export const OBJECTIVES_MENU_HINT = step(NOTICE, 'alpha.deploy-extractor.acq.4', {pointAt: POINT_AT.OBJECTIVES_BUTTON, once: 'hint.objectives-menu'});
+export const OBJECTIVES_MENU_HINT = step(HINT, 'alpha.deploy-extractor.acq.4', {pointAt: POINT_AT.OBJECTIVES_BUTTON, once: 'hint.objectives-menu'});
 
 /** Appended to the first objective's completion, as in the prototype; plays once. */
 export const JOURNAL_INTRO = [

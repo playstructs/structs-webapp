@@ -2,7 +2,7 @@ import {TxBody, TxRaw} from "cosmjs-types/cosmos/tx/v1beta1/tx";
 import {MsgPlayerSend, MsgVaultSend} from "../ts/structs.structs/types/structs/structs/tx";
 import {TX_STATUS} from "../models/SigningTransaction";
 import {CHAIN} from "../constants/ChainConstants";
-import {exactQueryHeight, protocolAtHeight} from "./ChainProtocol";
+import {exactQueryHeight, isSupportedSnapshot} from "./ChainProtocol";
 import {submissionBytes} from "./SignedSubmission";
 import {transferAddress, transferIntent} from "./TransferIntent";
 import {verifyVaultFunding} from "./VaultFundingCompletion";
@@ -23,8 +23,7 @@ export function transferSourceQuery(tx) {
     throw new Error('Transfer completion requires a matching committed identity');
   }
   const height = exactQueryHeight(response.height);
-  const protocol = protocolAtHeight(response.chainId, height);
-  if (submission.protocol !== protocol || BigInt(exactQueryHeight(transfer.height)) > BigInt(height)) {
+  if (BigInt(exactQueryHeight(transfer.height)) > BigInt(height)) {
     throw new Error('Transfer inclusion does not match its preparation');
   }
   transferAddress(transfer.source);
@@ -32,10 +31,9 @@ export function transferSourceQuery(tx) {
   const body = TxBody.decode(TxRaw.decode(submissionBytes(submission)).bodyBytes);
   const prefix = verifyVaultFunding(body.messages, tx, transfer.funding, transfer.source, BigInt(intent.amount));
   if (body.messages.length !== prefix + 1) throw new Error('Expected one final transfer message');
-  if (prefix && protocol !== CHAIN.PROTOCOL) throw new Error('Legacy transfer cannot collect vault funds');
   const wire = body.messages[prefix];
   let message;
-  if (protocol === CHAIN.PROTOCOL && intent.recipientId !== null) {
+  if (intent.recipientId !== null) {
     if (wire.typeUrl !== '/structs.structs.MsgVaultSend') throw new Error('Expected a vault transfer');
     message = MsgVaultSend.decode(wire.value);
     if (message.ownerId !== intent.ownerId || message.recipientOwnerId !== intent.recipientId) {
@@ -45,7 +43,8 @@ export function transferSourceQuery(tx) {
     if (wire.typeUrl !== '/structs.structs.MsgPlayerSend') throw new Error('Expected an address transfer');
     message = MsgPlayerSend.decode(wire.value);
     if (message.fromAddress !== transfer.source || message.toAddress !== transfer.destination
-        || message.toAddress !== intent.recipientAddress) throw new Error('Signed transfer addresses changed');
+        || message.toAddress !== intent.recipientAddress
+        || !['', intent.ownerId].includes(message.fromOwnerId)) throw new Error('Signed transfer addresses changed');
   }
   if (message.creator !== tx.accountAddress || message.amount.length !== 1
       || message.amount[0].denom !== 'ualpha' || message.amount[0].amount !== intent.amount) {
@@ -62,14 +61,10 @@ export function transferSourceRow(response, source) {
   const row = response?.data;
   try {
     const height = exactQueryHeight(meta?.height);
-    const protocol = protocolAtHeight(meta.chain_id, height);
-    if (meta.chain_id !== source.chain_id || meta.api_contract !== CHAIN.API_CONTRACT
-        || meta.activation_height !== CHAIN.UPGRADE_HEIGHT || meta.protocol !== protocol
-        || meta.cache_epoch !== `${CHAIN.API_CONTRACT}:${protocol}` || meta.data_ready !== true
+    if (meta.chain_id !== source.chain_id || !isSupportedSnapshot(meta) || meta.data_ready !== true
         || meta.indexed_height !== height || BigInt(height) < BigInt(source.block_height)
         || !Array.isArray(meta.required_models) || !meta.required_models.includes('inventory') || meta.models?.inventory?.ready !== true
         || meta.models.inventory.height !== height
-        || (protocol === CHAIN.PROTOCOL && meta.inventory_authority !== 'current-claims-v1')
         || meta.transfer_source?.ready !== true || meta.transfer_source.reason !== null
         || meta.transfer_source.required_height !== source.block_height
         || typeof row?.id !== 'string' || !/^[1-9][0-9]{0,18}$/.test(row.id)

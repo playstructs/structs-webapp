@@ -27,29 +27,29 @@ import {TEST_MNEMONIC,memoryStorage} from './helpers';
 
 const address = n=>toBech32('structs',new Uint8Array(20).fill(n));
 const clone = value=>JSON.parse(JSON.stringify(value));
-const meta = (height='3353000') => {
-  const protocol = BigInt(height)<3353000n?CHAIN.LEGACY_PROTOCOL:CHAIN.PROTOCOL;
+const meta = (height='4796000') => {
+  const protocol = CHAIN.PROTOCOL;
   return {chain_id:CHAIN.ID,height,indexed_height:height,observed_tip:height,api_contract:CHAIN.API_CONTRACT,
     activation_height:CHAIN.UPGRADE_HEIGHT,cache_epoch:`${CHAIN.API_CONTRACT}:${protocol}`,protocol,observed_protocol:protocol,
     data_ready:true,transaction_ready:true,required_models:['inventory'],models:{inventory:{ready:true,height}},inventory_authority:'current-claims-v1'};
 };
-const context = (height='3353000') => ({ownerId:'1-1',structId:'5-1',planetId:'2-1',source:address(BigInt(height)<3353000n?2:1),
-  protocol:meta(height).protocol,height,funds:'5000000',rate:'2'});
-const indexed = (height='3353000',source=context(height).source) => ({struct_id:'5-1',source_address:source,snapshot_meta:meta(height),
+const context = (height='4796000') => ({ownerId:'1-1',structId:'5-1',planetId:'2-1',source:address(1),
+  height,funds:'5000000',rate:'2'});
+const indexed = (height='4796000',source=context(height).source) => ({struct_id:'5-1',source_address:source,snapshot_meta:meta(height),
   positions_ready:true,fuel_p:'13000000',power_p:'20000000',source_exists:true,source_fuel_p:'2000000',source_power_p:'6000000',
   source_ratio_p:'3',source_commission:'0',source_generator_disabled:false,source_recorded_owner_id:'1-1'});
-const result = (height='3353000',source=context(height).source) => ({data:indexed(height,source),meta:meta(height)});
-const player = (height='3353000') => ({id:'1-1',alpha:'5',primary_address:address(2),vault_address:address(1),spendable_alpha_p:'5000000',
+const result = (height='4796000',source=context(height).source) => ({data:indexed(height,source),meta:meta(height)});
+const player = (height='4796000') => ({id:'1-1',alpha:'5',primary_address:address(2),vault_address:address(1),spendable_alpha_p:'5000000',
   funds_meta:{height,ready:true,provisioned:true},snapshot_meta:meta(height)});
 const intent = () => ({kind:'generator_fund',version:1,ownerId:'1-1',structId:'5-1',amount:'3000000'});
 const receipt = (height,amount='3000000') => ({ownerId:'1-1',primaryAddress:address(2),source:context(height).source,amount});
 let registry, signer, offline;
 
-async function signedBurn(change=intent(),height='3353000') {
+async function signedBurn(change=intent(),height='4796000') {
   const tx = SigningTransaction.create({intent:change,isAction:false,retryLimit:0,accountAddress:signer.address,enqueuedAtBlock:Number(height)});
   tx.message={typeUrl:'/structs.structs.MsgStructGeneratorInfuse',payload:{structId:change.structId,infuseAmount:`${change.amount}ualpha`}};
   const messages=tx.toCosmosMsgs(registry),fee={amount:[{denom:'ualpha',amount:'0'}],gas:'20000000'};
-  const timeoutHeight=BigInt(height)<3353000n?'3352999':'0';
+  const timeoutHeight='0';
   const raw=await offline.sign(signer.address,messages,fee,'',{accountNumber:1,sequence:2,chainId:CHAIN.ID},BigInt(timeoutHeight));
   tx.submission={...await signedSubmission(raw,{messages,registry,fee,accountAddress:signer.address,accountNumber:1,sequence:2,
     context:{chainId:CHAIN.ID,protocol:meta(height).protocol,indexedHeight:height,observedHeight:height,timeoutHeight}}),
@@ -83,7 +83,7 @@ async function until(predicate,message) {
   while(!predicate()) {if(Date.now()>stop)throw new Error(message);await pause(10);}
 }
 
-async function flow(height='3353000') {
+async function flow(height='4796000') {
   globalThis.localStorage=memoryStorage();globalThis.window=new EventTarget();
   Object.defineProperty(globalThis.navigator,'locks',{configurable:true,value:{request:async(n,o,run)=>run({})}});
   const {element,offcanvas}=dom();
@@ -123,38 +123,38 @@ async function flow(height='3353000') {
 async function main() {
   const wallet=await DirectSecp256k1HdWallet.fromMnemonic(TEST_MNEMONIC,{prefix:'structs'});
   [signer]=await wallet.getAccounts();registry=new Registry([...defaultRegistryTypes,...msgTypes]);offline=await SigningStargateClient.offline(wallet,{registry});
-  for(const height of ['3352999','3353000']) {
-    const tx=await signedBurn(intent(),height),committed=generatorCommit(tx);
-    assert.equal(generatorRefreshReady(result('3353000',committed.source),player(),committed,3353000),true,'Refresh can cross H after a pre-H inclusion');
-    assert.equal(generatorRefreshReady({data:null,meta:meta()},player(),committed,3353000),true,'Ready absence after removal is not an endless wait');
+  {
+    const tx=await signedBurn(),committed=generatorCommit(tx);
+    assert.equal(generatorRefreshReady(result('4796000',committed.source),player(),committed,4796000),true,'An indexed state at or past the inclusion is ready');
+    assert.equal(generatorRefreshReady({data:null,meta:meta()},player(),committed,4796000),true,'Ready absence after removal is not an endless wait');
     for(const mutate of [copy=>copy.response.code=7,copy=>copy.response.transactionHash='0'.repeat(64),
       copy=>copy.submission.generator.ownerId='1-9',copy=>copy.intent.amount='4000000',copy=>copy.intent.structId='5-9',
-      copy=>copy.accountAddress=address(9),copy=>copy.response.height='3352998',copy=>delete copy.response.generatorReceipt,
+      copy=>copy.accountAddress=address(9),copy=>copy.response.height='4795999',copy=>delete copy.response.generatorReceipt,
       copy=>copy.response.generatorReceipt.ownerId='1-9',copy=>copy.response.generatorReceipt.source=address(9),
       copy=>copy.response.generatorReceipt.amount='4000000']) {
       const copy=clone(tx.toJSON());mutate(copy);assert.throws(()=>generatorCommit(copy));
     }
-    const noPower=result('3353000',committed.source);noPower.data.power_p=null;
-    assert.equal(generatorRefreshReady(noPower,player(),committed,3353000),false);
-    const wrong=result('3353000',committed.source);wrong.data.source_address=address(9);
-    assert.equal(generatorRefreshReady(wrong,player(),committed,3353000),false);
-    const unknown=result('3353000',committed.source);unknown.data.positions_ready=false;
-    assert.equal(generatorRefreshReady(unknown,player(),committed,3353000),false);
-    const lag=result('3352998',committed.source);assert.equal(generatorRefreshReady(lag,player(),committed,3353000),false);
+    const noPower=result('4796000',committed.source);noPower.data.power_p=null;
+    assert.equal(generatorRefreshReady(noPower,player(),committed,4796000),false);
+    const wrong=result('4796000',committed.source);wrong.data.source_address=address(9);
+    assert.equal(generatorRefreshReady(wrong,player(),committed,4796000),false);
+    const unknown=result('4796000',committed.source);unknown.data.positions_ready=false;
+    assert.equal(generatorRefreshReady(unknown,player(),committed,4796000),false);
+    const lag=result('4795999',committed.source);assert.equal(generatorRefreshReady(lag,player(),committed,4796000),false);
   }
 
   const details={playerId:'1-1',primaryAddress:address(2),amount:'3000000',vaultAddress:address(1)};
   const event={type:'structs.structs.EventAlphaInfuse',attributes:[{key:'eventAlphaInfuseDetail',value:JSON.stringify(details)}]};
-  assert.deepEqual(generatorReceipt([event],CHAIN.PROTOCOL),receipt('3353000'));
-  assert.deepEqual(generatorReceipt([{...event,attributes:[{key:'eventAlphaInfuseDetail',value:JSON.stringify({...details,vaultAddress:undefined})}]}],CHAIN.LEGACY_PROTOCOL),receipt('3352999'));
+  assert.deepEqual(generatorReceipt([event]),receipt('4796000'));
+  assert.throws(()=>generatorReceipt([{...event,attributes:[{key:'eventAlphaInfuseDetail',value:JSON.stringify({...details,vaultAddress:undefined})}]}]),'The debited vault is always reported');
   for(const events of [[],[event,event],[{...event,attributes:[...event.attributes,...event.attributes]}],
       [{...event,attributes:[{key:'eventAlphaInfuseDetail',value:JSON.stringify({...details,amount:3000000})}]}]]) {
-    assert.throws(()=>generatorReceipt(events,CHAIN.PROTOCOL));
+    assert.throws(()=>generatorReceipt(events));
   }
 
   const ok=await flow();try {
-    assert.equal(ok.element('projectedSupply-value').innerText,'20k');
-    ok.setAmount('3');assert.equal(ok.element('projectedSupply-value').innerText,'24k');
+    assert.equal(ok.element('projectedSupply-value').innerHTML,'20<small class="sui-unit">kw</small>');
+    ok.setAmount('3');assert.equal(ok.element('projectedSupply-value').innerHTML,'24<small class="sui-unit">kw</small>');
     await ok.view.submit();assert.equal(ok.offcanvas.signal.aborted,true);assert.equal(ok.state.actionBarLock.isLocked(),true);
     assert.equal(ok.queue.immediateQueue.length,1);assert.equal(ok.queue.immediateQueue[0].intent.amount,'3000000');
     await ok.view.submit();assert.equal(ok.queue.immediateQueue.length,1,'Detached/duplicate clicks cannot enqueue twice');
@@ -219,18 +219,16 @@ async function main() {
     await reload.reconcilePending();assert.equal(unknown.control.sends,1);assert.throws(()=>reload.enqueueGenerator(intent()),/existing submission/);
   } finally {unknown.close();}
 
-  const boundary=await flow('3352999');try {
-    boundary.setAmount('3');boundary.control.height='3353000';boundary.state.currentBlockHeight=3353000;
-    window.dispatchEvent(new Event(EVENTS.BLOCK_HEIGHT_CHANGED));assert.equal(boundary.element('consumeAlphaBtn').disabled,true);
-    await boundary.view.refresh();assert.equal(boundary.element('consumeAlphaAmountInput').value,'3');
-    assert.equal(boundary.view.state.source,address(1));
-    let release;boundary.alpha.getGeneratorState=()=>new Promise(resolve=>release=resolve);
-    boundary.view.invalidate();const reading=boundary.view.refresh();const previousRelease=release;boundary.offcanvas.close();
-    const newer=new ConsumeAlphaOffcanvas(boundary.state,boundary.alpha,{id:'5-2'},{});newer.render();
+  const replaced=await flow();try {
+    replaced.setAmount('3');await replaced.view.refresh();
+    assert.equal(replaced.element('consumeAlphaAmountInput').value,'3','A routine refresh keeps the chosen amount');
+    let release;replaced.alpha.getGeneratorState=()=>new Promise(resolve=>release=resolve);
+    replaced.view.invalidate();const reading=replaced.view.refresh();const previousRelease=release;replaced.offcanvas.close();
+    const newer=new ConsumeAlphaOffcanvas(replaced.state,replaced.alpha,{id:'5-2'},{});newer.render();
     previousRelease(generatorState(indexed(),context()));await reading;
-    assert.equal(boundary.view.signal.aborted,true);assert.equal(newer.state,null,'A late read cannot initialize a replaced panel');
-    boundary.offcanvas.close();release(generatorState(indexed(),context()));await newer.refreshPromise;
-  } finally {boundary.close();}
+    assert.equal(replaced.view.signal.aborted,true);assert.equal(newer.state,null,'A late read cannot initialize a replaced panel');
+    replaced.offcanvas.close();release(generatorState(indexed(),context()));await newer.refreshPromise;
+  } finally {replaced.close();}
 
   const factory=new StructFactory();
   const structured=factory.make({id:'5-1',fuel:'999',defending_struct_ids:'[]',generator_positions_ready:true,
@@ -241,7 +239,7 @@ async function main() {
   const unavailable=factory.make({id:'5-1',fuel:'999',defending_struct_ids:'[]',generator_positions_ready:false,generator_fuel_p:null,generator_power_p:null},meta());
   assert.equal(unavailable.fuel,null);assert.equal(unavailable.generator_power,null);
   const api=new GuildAPI();api.ajax.get=async()=>({success:true,errors:[],data:null,meta:meta()});
-  assert.equal((await api.getGeneratorSnapshotResult('5-1',address(1))).meta.height,'3353000');
+  assert.equal((await api.getGeneratorSnapshotResult('5-1',address(1))).meta.height,'4796000');
   assert.equal(await api.getGeneratorSnapshot('5-1',address(1)),null);
   console.log('Generator control/completion passed: exact unchanged preview/HUD values, fresh full-amount recheck, stale targets, managed action lifetime, signed identity, index delay, unrelated events, late navigation, H transition, logout and unknown/reload recovery. Controlled responses; no chain broadcast.');
 }

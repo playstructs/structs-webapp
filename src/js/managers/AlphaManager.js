@@ -3,7 +3,6 @@ import {readReactorSnapshot} from "./ReactorSnapshot";
 import {maxQueryHeight, validateSigningSnapshot} from "../util/ChainProtocol";
 import {readGeneratorSnapshot} from "./GeneratorSnapshot";
 import {playerFunds} from "../util/PlayerFunds";
-import {CHAIN} from "../constants/ChainConstants";
 
 export class AlphaManager {
 
@@ -45,30 +44,30 @@ export class AlphaManager {
   }
 
   /**
-   * @param {number} alphaAmount
+   * @param {bigint} amount in ualpha
    * @param {object} context reactor state from getReactorState()
    * @param {AbortSignal} [signal]
    */
-  async infuse(alphaAmount, context, signal = undefined) {
-    return this.queueReactorChange('infuse', alphaAmount, context, signal);
+  async infuse(amount, context, signal = undefined) {
+    return this.queueReactorChange('infuse', amount, context, signal);
   }
 
   /**
-   * @param {number} alphaAmount
+   * @param {bigint} amount in ualpha
    * @param {object} context reactor state from getReactorState()
    * @param {AbortSignal} [signal]
    */
-  async defuse(alphaAmount, context, signal = undefined) {
-    return this.queueReactorChange('defuse', alphaAmount, context, signal);
+  async defuse(amount, context, signal = undefined) {
+    return this.queueReactorChange('defuse', amount, context, signal);
   }
 
   /**
    * @param {string} direction 'infuse' or 'defuse'
-   * @param {number} alphaAmount
+   * @param {bigint} amount in ualpha
    * @param {object} context
    * @param {AbortSignal} [signal]
    */
-  async queueReactorChange(direction, alphaAmount, context, signal) {
+  async queueReactorChange(direction, amount, context, signal) {
     const ownerId = this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id;
     if (context?.ownerId !== ownerId) {
       throw new Error('Reactor owner changed');
@@ -80,7 +79,7 @@ export class AlphaManager {
       guildId: context.guildId,
       reactorId: context.reactorId,
       direction,
-      amount: this.convertAlphaToUAlpha(alphaAmount),
+      amount: amount.toString(),
     }, signal);
   }
 
@@ -102,9 +101,7 @@ export class AlphaManager {
     if (!query || query.closed) {
       throw new Error('Reactor query connection unavailable');
     }
-    const funding = indexed.snapshot_meta?.protocol === CHAIN.PROTOCOL
-      ? await this.gameState.guildAPI.getPlayer(ownerId, {signal, timeoutMs: 16000})
-      : null;
+    const funding = await this.gameState.guildAPI.getPlayer(ownerId, {signal, timeoutMs: 16000});
     signal.throwIfAborted();
     const snapshot = await query.readSnapshot(
       rpc => readReactorSnapshot(
@@ -112,7 +109,6 @@ export class AlphaManager {
         indexed,
         ownerId,
         guildId,
-        this.gameState.thisGuild.reactor_ratio,
         funding,
         account
       ),
@@ -179,8 +175,7 @@ export class AlphaManager {
     if (funds.ownerId !== ownerId) {
       throw new Error('Generator funds owner changed');
     }
-    const source = funds.protocol === CHAIN.PROTOCOL ? player.vault_address : player.primary_address;
-    const indexed = await this.gameState.guildAPI.getGeneratorSnapshot(structId, source, options);
+    const indexed = await this.gameState.guildAPI.getGeneratorSnapshot(structId, player.vault_address, options);
     signal.throwIfAborted();
     if (!indexed) {
       throw new Error('Generator snapshot unavailable');

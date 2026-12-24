@@ -117,7 +117,7 @@ class PlayerManager
               ), 0) as load,
               COALESCE((
                 SELECT g.val
-                FROM grid g
+                FROM view.grid g
                 WHERE g.object_id=p.id
                 AND g.attribute_type=\'structsLoad\'
               ), 0) as structs_load,

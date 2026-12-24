@@ -23,9 +23,9 @@ class PlayerFundsResponseTest extends ApiManagerTestCase
             });
         $meta = [
             'chain_id' => 'structstestnet-111',
-            'height' => '3353000',
-            'indexed_height' => '3353000',
-            'protocol' => 'v0.22.0',
+            'height' => '4796000',
+            'indexed_height' => '4796000',
+            'protocol' => 'v0.24.0',
             'data_ready' => true,
             'transaction_ready' => true,
         ];
@@ -62,7 +62,7 @@ class PlayerFundsResponseTest extends ApiManagerTestCase
         $body = json_decode($response->getContent(), true);
         $this->assertSame('1', $body['data']['alpha']);
         $this->assertSame('1000001', $body['data']['spendable_alpha_p']);
-        $this->assertSame('3353000', $body['data']['funds_meta']['height']);
+        $this->assertSame('4796000', $body['data']['funds_meta']['height']);
         $this->assertTrue($body['meta']['transaction_ready']);
     }
 
@@ -101,21 +101,21 @@ class PlayerFundsResponseTest extends ApiManagerTestCase
                 ('player','1-990988','ualpha.infused',NULL)"
             );
 
-            // Chain boundary at height 3353000.
+            // Chain boundary at height 4796000.
             $db->executeStatement('DELETE FROM structs.current_block');
             $db->executeStatement('DELETE FROM sync_state.sync_cursor');
             $db->executeStatement('DELETE FROM structs.api_refresh_state');
             $db->executeStatement(
                 "INSERT INTO sync_state.sync_cursor(chain_id,last_height,last_block_time,tip_height,status)
-                VALUES('structstestnet-111',3353000,'2026-10-29T12:00:00Z',3353000,'current')"
+                VALUES('structstestnet-111',4796000,'2026-10-29T12:00:00Z',4796000,'current')"
             );
             $db->executeStatement(
                 "INSERT INTO structs.current_block(chain,height,tip_height,status)
-                VALUES('structstestnet-111',3353000,3353000,'current')"
+                VALUES('structstestnet-111',4796000,4796000,'current')"
             );
             $db->executeStatement(
                 "INSERT INTO structs.api_refresh_state(model,source_height,source_time,inventory_authority)
-                VALUES('inventory',3353000,'2026-10-29T12:00:00Z','current-claims-v1')"
+                VALUES('inventory',4796000,'2026-10-29T12:00:00Z','current-claims-v1')"
             );
             ReadinessFixture::economyCoverage($db);
             $db->executeStatement('SET LOCAL ROLE structs_webapp');
@@ -154,7 +154,7 @@ class PlayerFundsResponseTest extends ApiManagerTestCase
                 'Search still identifies the approved player'
             );
             $this->assertSame('funds-player-vault', $search['data'][0]['vault_address']);
-            $this->assertSame('3353000', $search['meta']['height']);
+            $this->assertSame('4796000', $search['meta']['height']);
 
             // The real restricted SQL locates retained funds; native evidence
             // then excludes the locked portion rather than using indexed wealth.

@@ -1,7 +1,9 @@
 package app_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/hex"
 	"math/rand"
 	"strconv"
 	"strings"
@@ -103,17 +105,38 @@ func TestClientExpirySequenceEvidence(t *testing.T) {
 	}
 }
 
+// Work small enough to solve here. Real daily steps need 600,000,000.
+const clientProductionWork = 256
+
+// solveClientWork finds the browser's own form of proof: SHA-256 of the
+// challenge and a big-endian nonce, sent as lowercase hex and plain decimal.
+func solveClientWork(t *testing.T, challenge []byte, work uint64) (string, string) {
+	t.Helper()
+	require.Len(t, challenge, 32)
+	var input [40]byte
+	copy(input[:], challenge)
+	for i := uint64(0); i < 1<<20; i++ {
+		digest := types.WorkDigest(&input, i)
+		proof, nonce := hex.EncodeToString(digest[:]), strconv.FormatUint(i, 10)
+		if types.CheckWorkProof(challenge, work, proof, nonce) {
+			return proof, nonce
+		}
+	}
+	t.Fatal("no proof found")
+	return "", ""
+}
+
 // The browser delegates dynamic state/proof checks to this native simulation.
 // Exercise real signed bytes, ante and handlers, then inclusion of the same
 // bytes. Simulate must discard its writes and cannot consume the account/slot.
 func TestClientGameplaySimulation(t *testing.T) {
 	for _, scenario := range []struct{ name, operation, failure string }{
 		{"build", "build", ""},
-		{"stale_build_anchor", "build", "work"},
+		{"stale_build_challenge", "build", "work"},
 		{"wrong_hash_permission", "build", "permission"},
 		{"destroyed_build", "build", "destroyed"},
 		{"refine_to_vault", "refine", ""},
-		{"stale_refine_anchor", "refine", "work"},
+		{"stale_refine_challenge", "refine", "work"},
 		{"wrong_refine_permission", "refine", "permission"},
 		{"activate", "activate", ""},
 		{"destroyed_activation", "activate", "destroyed"},
@@ -127,7 +150,8 @@ func TestClientGameplaySimulation(t *testing.T) {
 			key := secp256k1.GenPrivKey()
 			address := sdk.AccAddress(key.PubKey().Address())
 			player := appendAppPlayer(t, bApp.StructsKeeper, ctx, address)
-			planet := types.Planet{Id: "2-991", Owner: player.Id, Creator: address.String()}
+			planet := types.Planet{Id: "2-991", Owner: player.Id, Creator: address.String(),
+				Status: types.PlanetStatus_active, Land: []string{"5-991"}, LandSlots: 1}
 			player.PlanetId = planet.Id
 			bApp.StructsKeeper.SetPlayer(ctx, player)
 			bApp.StructsKeeper.SetPlanet(ctx, planet)
@@ -137,14 +161,7 @@ func TestClientGameplaySimulation(t *testing.T) {
 				BuildDraw: 1, PassiveDraw: 1, MaxHealth: 1, BuildDifficulty: 2, ActivateCharge: 1}
 			if scenario.operation == "refine" {
 				structType.PlanetaryRefinery = types.TechPlanetaryRefineries_oreRefinery
-				structType.OreRefiningDifficulty = 2
 				bApp.StructsKeeper.SetGridAttribute(ctx, keeperlib.GetGridAttributeIDByObjectId(types.GridAttributeType_ore, player.Id), 1)
-				bApp.StructsKeeper.SetPlanetAttribute(ctx, keeperlib.GetPlanetAttributeIDByObjectId(types.PlanetAttributeType_oreRefiningActiveQuantity, planet.Id), 1)
-				refineAnchor := uint64(1)
-				if scenario.name == "stale_refine_anchor" {
-					refineAnchor = 2
-				}
-				bApp.StructsKeeper.SetPlanetAttribute(ctx, keeperlib.GetPlanetAttributeIDByObjectId(types.PlanetAttributeType_planetBlockStartOreRefine, planet.Id), refineAnchor)
 			}
 			if scenario.name == "insufficient_charge" {
 				structType.ActivateCharge = 100
@@ -152,63 +169,102 @@ func TestClientGameplaySimulation(t *testing.T) {
 			bApp.StructsKeeper.SetStructType(ctx, structType)
 			structure := types.Struct{Id: "5-991", Owner: player.Id, Creator: address.String(), Type: structType.Id,
 				LocationId: planet.Id, LocationType: types.ObjectType_planet, OperatingAmbit: types.Ambit_land}
+			header := make([]byte, 32)
+			if scenario.operation == "build" {
+				structure.BuildOpening = &types.WorkOpening{StartHeight: 1, Header: header}
+			}
 			bApp.StructsKeeper.SetStruct(ctx, structure)
 			status := uint64(types.StructStateMaterialized)
-			if scenario.operation == "activate" {
+			if scenario.operation == "activate" || scenario.operation == "refine" {
 				status |= uint64(types.StructStateBuilt)
-			}
-			if scenario.operation == "refine" {
-				status |= uint64(types.StructStateBuilt | types.StructStateOnline)
 			}
 			if strings.HasPrefix(scenario.name, "destroyed_") {
 				status |= uint64(types.StructStateDestroyed)
 			}
 			statusID := keeperlib.GetStructAttributeIDByObjectId(types.StructAttributeType_status, structure.Id)
 			bApp.StructsKeeper.SetStructAttribute(ctx, statusID, status)
-			anchor := uint64(1)
-			if scenario.name == "stale_build_anchor" {
-				anchor = 2
+			if scenario.operation == "build" {
+				bApp.StructsKeeper.SetStructAttribute(ctx, keeperlib.GetStructAttributeIDByObjectId(types.StructAttributeType_blockStartBuild, structure.Id), 1)
 			}
-			bApp.StructsKeeper.SetStructAttribute(ctx, keeperlib.GetStructAttributeIDByObjectId(types.StructAttributeType_blockStartBuild, structure.Id), anchor)
 			permission := types.PermPlay
 			switch scenario.operation {
 			case "build":
 				permission = types.PermHashBuild
 			case "refine":
-				permission = types.PermHashRefine
+				permission = types.PermPlay | types.PermHashRefine
 			case "name":
 				permission = types.PermUpdate
 			}
 			if strings.HasPrefix(scenario.name, "wrong_") {
 				permission = types.PermAdmin
+				if scenario.operation == "refine" {
+					permission |= types.PermPlay
+				}
 			}
 			bApp.StructsKeeper.SetPermissionsByBytes(ctx, keeperlib.GetAddressPermissionIDBytes(address.String()), permission)
-			// Commit the prepared fixture, so Simulate reads the same committed
-			// state a height-pinned public query would observe.
-			for height := int64(1); height <= 4; height++ {
-				_, err := bApp.FinalizeBlock(&abci.RequestFinalizeBlock{Height: height, Time: ctx.BlockTime().Add(time.Duration(height) * time.Second)})
+			config := authtx.NewTxConfig(bApp.AppCodec(), authtx.DefaultSignModes)
+			sign := func(message sdk.Msg, account sdk.AccountI) []byte {
+				tx, err := simtestutil.GenSignedMockTx(rand.New(rand.NewSource(1)), config, []sdk.Msg{message},
+					sdk.Coins{sdk.NewInt64Coin("ualpha", 0)}, ante.DefaultFreeGasCap, jailGateChainID,
+					[]uint64{account.GetAccountNumber()}, []uint64{account.GetSequence()}, key)
 				require.NoError(t, err)
+				wire, err := config.TxEncoder()(tx)
+				require.NoError(t, err)
+				return wire
+			}
+			if scenario.operation == "refine" {
+				// Five steps done, the last yesterday, so today's pays out.
+				day := uint64(20000)
+				ctx = ctx.WithBlockTime(time.Unix(int64(day)*86400, 0).UTC())
+				rules := &types.ProductionRules{Work: clientProductionWork, WindowSeconds: 86400, MineSteps: 3, RefineSteps: 6}
+				require.NoError(t, bApp.StructsKeeper.InitProduction(ctx, types.GenesisState{
+					Params:            types.Params{Production: rules},
+					ProductionVersion: types.ProductionVersion,
+					ProductionClock:   &types.ProductionClock{Version: types.ProductionVersion, ChainId: jailGateChainID, Day: day, Rules: rules},
+					ProductionOwners: []*types.ProductionOwner{{PlayerId: player.Id, Mine: &types.ProductionSlot{},
+						Refine: &types.ProductionSlot{StructId: structure.Id, PlanetId: planet.Id, Attempt: 5, Progress: 5, HasSolved: true, SolvedDay: day - 1}}},
+				}))
+			}
+			// Commit the prepared fixture, so Simulate reads the same committed
+			// state a height-pinned public query would observe. A refinery is
+			// switched on by a signed message first, as its menu does.
+			for height := int64(1); height <= 4; height++ {
+				request := &abci.RequestFinalizeBlock{Height: height, Hash: header, Time: ctx.BlockTime().Add(time.Duration(height) * time.Second)}
+				if scenario.operation == "refine" && height == 2 {
+					account := bApp.AccountKeeper.GetAccount(bApp.NewUncachedContext(false, ctx.BlockHeader()), address)
+					request.Txs = [][]byte{sign(&types.MsgStructActivate{Creator: address.String(), StructId: structure.Id}, account)}
+				}
+				block, err := bApp.FinalizeBlock(request)
+				require.NoError(t, err)
+				for _, result := range block.TxResults {
+					require.Zero(t, result.Code, result.Log)
+				}
 				_, err = bApp.Commit()
 				require.NoError(t, err)
 			}
 			current := bApp.NewUncachedContext(false, ctx.BlockHeader()).WithBlockHeight(4)
 			var message sdk.Msg
 			switch scenario.operation {
-			case "build", "refine":
-				var nonce, proof string
-				for i := 0; i < 10000; i++ {
-					nonce = strconv.Itoa(i)
-					proof = types.HashBuild(structure.Id + strings.ToUpper(scenario.operation) + "1NONCE" + nonce)
-					if strings.HasPrefix(proof, "0") {
-						break
-					}
+			case "build":
+				opened := structure
+				if scenario.name == "stale_build_challenge" {
+					opened.BuildOpening = &types.WorkOpening{StartHeight: 2, Header: header}
 				}
-				require.True(t, strings.HasPrefix(proof, "0"))
-				if scenario.operation == "build" {
-					message = &types.MsgStructBuildComplete{Creator: address.String(), StructId: structure.Id, Nonce: nonce, Proof: proof}
-				} else {
-					message = &types.MsgStructOreRefineryComplete{Creator: address.String(), StructId: structure.Id, Nonce: nonce, Proof: proof}
+				_, work := types.TimedTarget(1, 4, structType.BuildDifficulty)
+				proof, nonce := solveClientWork(t, opened.BuildChallenge(jailGateChainID), work)
+				message = &types.MsgStructBuildComplete{Creator: address.String(), StructId: structure.Id, Nonce: nonce, Proof: proof}
+			case "refine":
+				view, err := bApp.StructsKeeper.Production(current, &types.QueryProductionRequest{StructId: structure.Id})
+				require.NoError(t, err)
+				require.True(t, view.Production.Online)
+				require.Equal(t, uint32(6), view.Production.Job.Step)
+				require.Equal(t, uint64(clientProductionWork), view.Production.Job.Work)
+				challenge := bytes.Clone(view.Production.Job.Challenge)
+				if scenario.name == "stale_refine_challenge" {
+					challenge[0] ^= 1
 				}
+				proof, nonce := solveClientWork(t, challenge, clientProductionWork)
+				message = &types.MsgStructOreRefineryComplete{Creator: address.String(), StructId: structure.Id, Nonce: nonce, Proof: proof}
 			case "activate":
 				message = &types.MsgStructActivate{Creator: address.String(), StructId: structure.Id}
 			case "name":
@@ -219,13 +275,7 @@ func TestClientGameplaySimulation(t *testing.T) {
 				message = &types.MsgPlayerUpdateName{Creator: address.String(), PlayerId: player.Id, Name: name}
 			}
 			account := bApp.AccountKeeper.GetAccount(current, address)
-			config := authtx.NewTxConfig(bApp.AppCodec(), authtx.DefaultSignModes)
-			tx, err := simtestutil.GenSignedMockTx(rand.New(rand.NewSource(1)), config, []sdk.Msg{message},
-				sdk.Coins{sdk.NewInt64Coin("ualpha", 0)}, ante.DefaultFreeGasCap, jailGateChainID,
-				[]uint64{account.GetAccountNumber()}, []uint64{account.GetSequence()}, key)
-			require.NoError(t, err)
-			wire, err := config.TxEncoder()(tx)
-			require.NoError(t, err)
+			wire := sign(message, account)
 			before := applicationAssetStateRows(bApp, current)
 			gas, _, simulationErr := bApp.Simulate(wire)
 			require.Equal(t, before, applicationAssetStateRows(bApp, current), "simulation must discard all writes")
@@ -237,7 +287,7 @@ func TestClientGameplaySimulation(t *testing.T) {
 				require.Positive(t, gas.GasUsed)
 				require.LessOrEqual(t, gas.GasUsed, ante.DefaultFreeGasCap)
 			}
-			block, err := bApp.FinalizeBlock(&abci.RequestFinalizeBlock{Height: 5, Time: ctx.BlockTime().Add(5 * time.Second), Txs: [][]byte{wire}})
+			block, err := bApp.FinalizeBlock(&abci.RequestFinalizeBlock{Height: 5, Hash: header, Time: ctx.BlockTime().Add(5 * time.Second), Txs: [][]byte{wire}})
 			require.NoError(t, err)
 			require.Len(t, block.TxResults, 1)
 			result := block.TxResults[0]

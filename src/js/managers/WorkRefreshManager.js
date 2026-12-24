@@ -1,7 +1,5 @@
 import {EVENTS} from "../constants/Events";
 import {PLAYER_TYPES} from "../constants/PlayerTypes";
-import {CHAIN} from "../constants/ChainConstants";
-import {protocolAtHeight} from "../util/ChainProtocol";
 
 /**
  * Refresh the struct type catalog and the current player's outstanding work,
@@ -56,10 +54,7 @@ export class WorkRefreshManager {
     }, options);
     window.addEventListener(EVENTS.BLOCK_HEIGHT_CHANGED, () => {
       if (!this.current(session)) return;
-      const meta = this.gameState.structTypes.snapshot_meta;
-      if (!meta || meta.protocol !== protocolAtHeight(CHAIN.ID, this.gameState.currentBlockHeight)) {
-        this.request();
-      }
+      if (!this.gameState.structTypes.snapshot_meta) this.request();
     }, options);
     session.poll = setInterval(refresh, this.pollMs);
     this.request();
@@ -88,13 +83,15 @@ export class WorkRefreshManager {
   }
 
   /**
-   * Refresh now, or join the refresh already running.
+   * Refresh now, or join the refresh already running. A hidden page refreshes
+   * too: its workers keep hashing, and a finished proof should not wait for the
+   * player to come back.
    *
    * @return {Promise<void>}
    */
   request() {
     const session = this.session;
-    if (!session || !this.current(session) || document.visibilityState === 'hidden') {
+    if (!session || !this.current(session)) {
       return Promise.resolve();
     }
     if (session.running) return session.running;

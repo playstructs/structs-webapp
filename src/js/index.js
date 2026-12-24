@@ -24,6 +24,7 @@ import {MapManager} from "./managers/MapMananger";
 import {MAP_CONTAINER_IDS} from "./constants/MapConstants";
 import {CheatsheetContentBuilder} from "./builders/CheatsheetContentBuilder";
 import {StructManager} from "./managers/StructManager";
+import {PreviewStructManager} from "./managers/PreviewStructManager";
 import {TaskManager} from "./managers/TaskManager";
 import {TaskStateFactory} from "./factories/TaskStateFactory";
 import {EVENTS} from "./constants/Events";
@@ -243,7 +244,7 @@ gameState.raidMap = new MapComponent(
 gameState.previewMap = new MapComponent(
   gameState,
   signingClientManager,
-  structManager,
+  new PreviewStructManager(gameState, guildAPI, signingClientManager),
   taskManager,
   MAP_CONTAINER_IDS.PREVIEW,
   'preview',
@@ -421,8 +422,6 @@ async function startApplication() {
   } else {
     const tutorialExit = TutorialMode.consumeExited();
     const returningFromTutorial = tutorialExit !== null;
-    // The Performance Review opens with the arrival briefing after the tutorial's FTL jump.
-    objectiveServices.arrivedFromTutorial = tutorialExit === TutorialMode.EXIT_COMPLETED;
     const savedAddress = gameState.signingAccount?.address;
     const savedPlayerId = gameState.keyPlayers[PLAYER_TYPES.PLAYER].id;
     const current = startupRecovery.current;
@@ -480,6 +479,7 @@ startApplication().catch(error => {
   signingClientManager.stopForLogout?.();
   authManager.sessionAuthority?.stop();
   authManager.workRefresh?.stop();
+  authManager.production?.stop();
   gameState.alphaRefresh?.stop();
   taskManager.closeSession?.();
   MenuPage.router.goto('Auth', 'index');

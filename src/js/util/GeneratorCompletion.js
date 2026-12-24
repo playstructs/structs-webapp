@@ -5,7 +5,7 @@ import {CHAIN} from "../constants/ChainConstants";
 import {generatorIntent} from "./GeneratorIntent";
 import {exactAlphaAmount} from "./ReactorIntent";
 import {transferAddress} from "./TransferIntent";
-import {exactQueryHeight, maxQueryHeight, protocolAtHeight, validateSigningSnapshot} from "./ChainProtocol";
+import {exactQueryHeight, maxQueryHeight, validateSigningSnapshot} from "./ChainProtocol";
 import {submissionBytes} from "./SignedSubmission";
 import {playerFunds} from "./PlayerFunds";
 import {pollUntil} from "./PollUntil";
@@ -23,8 +23,7 @@ export function generatorCommit(tx) {
     throw new Error('Generator completion requires a matching committed identity');
   }
   const height = exactQueryHeight(response.height);
-  if (protocolAtHeight(response.chainId,height) !== submission.protocol
-      || BigInt(exactQueryHeight(prepared.height)) > BigInt(height)) throw new Error('Generator inclusion changed protocol');
+  if (BigInt(exactQueryHeight(prepared.height)) > BigInt(height)) throw new Error('Generator inclusion predates its preparation');
   const source = transferAddress(prepared.source);
   const receipt = response.generatorReceipt;
   if (receipt?.ownerId !== intent.ownerId || receipt?.source !== source || receipt?.amount !== intent.amount) {

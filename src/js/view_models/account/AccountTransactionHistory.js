@@ -49,7 +49,7 @@ export class AccountTransactionHistory extends AbstractViewModel {
   renderTransactionHTML(transaction) {
 
     const iconClass = transaction.action === 'sent' ? 'icon-outgoing' : 'icon-incoming';
-    const amount = this.numberFormatter.format(transaction.amount);
+    const amount = this.numberFormatter.formatGramsHTML(transaction.amount);
     const btnId = `transaction-${transaction.id}`;
 
     return `

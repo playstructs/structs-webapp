@@ -61,6 +61,10 @@ export function normalizeMessagePayload(typeUrl, payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new Error(`Expected message object for ${typeUrl}`);
   }
+  // The chain reads "010" as octal 8, and "0x10" as 16.
+  if (typeUrl === '/cosmos.base.v1beta1.Coin' && !/^(0|[1-9][0-9]{0,77})$/.test(payload.amount)) {
+    throw new Error('Expected an exact decimal coin amount');
+  }
   const result = {};
   for (const [name, value] of Object.entries(payload)) {
     const field = schema[name];

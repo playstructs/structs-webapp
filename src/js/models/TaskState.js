@@ -1,7 +1,7 @@
 import {TASK} from "../constants/TaskConstants";
 import {TASK_STATUS} from "../constants/TaskStatus";
-import {sha256} from "js-sha256";
-import {hashDifficulty, workDifficultyAtHeight, workUint64} from "../util/WorkDifficulty";
+import {proofScore, timedTarget, workProof, workUint64} from "../util/WorkDifficulty";
+import {estimateBlocksToSolve} from "../util/DifficultyEstimator";
 
 
 export class TaskState {
@@ -11,28 +11,34 @@ export class TaskState {
     this.target_id = null;
     this.object_type = null;
     this.task_type = null;
-    this.identity = null;
 
-    this.prefix = null; // Entire string up to NONCE
-    this.postfix = null; // Optional IDENTITY
-    this.nonce_start = Math.floor(Math.random() * 10000000000);
+    /** @type {string|null} The chain's 32-byte challenge, as hex. It identifies the work. */
+    this.challenge = null;
+    this.nonce_start = Math.floor(Math.random() * 2 ** 52);
     this.nonce_current = this.nonce_start;
     this.iterations = 0;
     this.iterations_since_last_start = 0;
     this.process_start_time = new Date();
     this.process_end_time = null;
-    this.difficulty_start = null;
-    this.difficulty_target = null;
+
+    /** @type {string|null} Range of a build or raid, which gets easier with age. */
+    this.work_range = null;
+    /** @type {string|null} Fixed score limit of a daily extraction or refinement step. */
+    this.score_limit = null;
+    this.first_legal_height = null;
+    /** @type {string|null} Unix seconds at which a daily step expires. */
+    this.deadline = null;
+    this.step = null;
+    /** @type {string|null} Why the chain would refuse a finished proof right now. */
+    this.submission_blocker = null;
     this.rules_height = null;
     this.block_start = null;
     this.block_checkpoint = null;
     this.block_checkpoint_time = null;
     this.block_current_estimated = null;
     this.result_exists = false;
-    this.result_message = null;
     this.result_nonce = null;
     this.result_hash = null;
-    this.result_difficulty = 0;
 
     this.estimated_hashrate = TASK.HASHRATE_INITIAL_ESTIMATE;
     this.estimated_block_start_offset = 0;
@@ -87,33 +93,20 @@ export class TaskState {
   }
 
   /**
-   * @param {string} nonce
-   * @param {string} message
-   * @param {string} hash
-   * @param {number} difficulty
+   * Keeps the best candidate so far. It completes the task only once the chain
+   * would accept its score.
+   *
+   * @param {number} nonce
    */
-  setResult(nonce, message, hash, difficulty) {
-    this.status = TASK_STATUS.COMPLETED;
-    this.process_end_time = new Date();
+  setCandidate(nonce) {
     this.result_exists = true;
-    this.result_message = message;
-    this.result_nonce = nonce + this.postfix;
-    this.result_hash = hash;
-    this.result_difficulty = hashDifficulty(hash);
+    this.result_nonce = String(nonce);
+    this.result_hash = workProof(this.challenge, this.result_nonce);
   }
 
-  /**
-   * @param {number} difficulty
-   */
-  setPreviousResult(difficulty) {
+  setCompleted() {
     this.status = TASK_STATUS.COMPLETED;
     this.process_end_time = new Date();
-    this.result_difficulty = hashDifficulty(this.result_hash);
-  }
-
-  getNextNonce() {
-    this.iterations++;
-    return ++this.nonce_current;
   }
 
   getObjectId() {
@@ -127,27 +120,73 @@ export class TaskState {
     return this.object_id;
   }
 
-  /** The proof input changes only when the work identity or original anchor changes. */
+  /** The challenge binds the object, target, opening block and activation. */
   isSameWork(other) {
     return this.object_id === other.object_id && this.target_id === other.target_id
-      && this.task_type === other.task_type && String(this.block_start) === String(other.block_start)
-      && this.prefix === other.prefix && this.postfix === other.postfix;
+      && this.task_type === other.task_type && this.challenge === other.challenge;
   }
 
   /** Keep searched nonces and proof candidates when only the rule or observed height changes. */
   updateRules(other) {
     if (!this.isSameWork(other)) throw new Error('Cannot update a different work identity');
     this.setBlockCheckpoint(other.block_checkpoint);
-    // A delayed catalog response or unversioned notification cannot overwrite
-    // a rule already read from a newer indexed snapshot.
+    // A delayed response or unversioned notification cannot overwrite a rule
+    // already read from a newer indexed snapshot.
     if (this.rules_height !== null && (other.rules_height == null
         || workUint64(other.rules_height) < workUint64(this.rules_height))) return;
-    this.difficulty_target = String(workUint64(other.difficulty_target));
-    this.rules_height = other.rules_height == null ? null : String(workUint64(other.rules_height));
+    for (const field of ['work_range', 'score_limit', 'first_legal_height', 'deadline', 'submission_blocker', 'rules_height']) {
+      this[field] = other[field];
+    }
   }
 
   /**
-   * Calculate percent complete using getBlockRemainingEstimate.
+   * @return {boolean} whether this is one of the fixed daily extraction or refinement steps
+   */
+  isDaily() {
+    return this.score_limit !== null;
+  }
+
+  /**
+   * @param {number|null} blockTime the latest block's own time, or null before one has arrived
+   * @return {boolean} whether the daily window this step belongs to has closed
+   */
+  isExpired(blockTime) {
+    return this.deadline !== null && blockTime !== null && blockTime >= Number(this.deadline) * 1000;
+  }
+
+  /**
+   * The highest score the chain accepts in a block at the observed height.
+   *
+   * @return {bigint} 0 while no proof would be accepted
+   */
+  getScoreLimit() {
+    if (this.isDaily()) {
+      return workUint64(this.block_checkpoint) >= workUint64(this.first_legal_height)
+        ? workUint64(this.score_limit)
+        : 0n;
+    }
+    return timedTarget(this.block_start, this.work_range, this.block_checkpoint).limit;
+  }
+
+  /**
+   * @return {boolean} whether searching now can still produce a useful score
+   */
+  isWorthHashing() {
+    return this.isDaily()
+      || timedTarget(this.block_start, this.work_range, this.block_checkpoint).bits <= TASK.HASH_AHEAD_BITS;
+  }
+
+  /**
+   * @return {number} expected hashes for one daily step
+   */
+  getDailyWork() {
+    return 2 ** 64 / (Number(this.score_limit) + 1);
+  }
+
+  /**
+   * How far along the task looks. A daily step has no fixed length, so this is
+   * the chance that the hashes done so far would have solved it: it always
+   * moves forward and only reaches 1 with a proof.
    *
    * @param {number} hashrate
    * @param {number} blockStartOffset
@@ -156,6 +195,9 @@ export class TaskState {
   getPercentCompleteEstimate(hashrate = this.getHashrate(), blockStartOffset = this.estimated_block_start_offset) {
     if (this.isCompleted()) {
       return 1.0;
+    }
+    if (this.isDaily()) {
+      return 1 - Math.exp(-this.iterations / this.getDailyWork());
     }
 
     // Age represents blocks processed since start
@@ -183,30 +225,16 @@ export class TaskState {
     if (this.isCompleted()) {
       return 0;
     }
-
-    const currentAge = this.getCurrentAgeEstimate()
-
-    const baseDifficultyRange = this.difficulty_target;
-    const maxBlocksToCheck =  TASK.MAX_BLOCKS_WHEN_ESTIMATING;
-    const blockTimeSeconds = TASK.ESTIMATED_BLOCK_TIME;
-
-    let cumulativeExpectedSuccesses = 0;
-    let blocksAhead = 0;
-
-    while (cumulativeExpectedSuccesses < 1 && blocksAhead < maxBlocksToCheck) {
-      if (blocksAhead > blockStartOffset) {
-        const ageAtBlock = currentAge + blocksAhead;
-        const difficulty = this.getCalculatedDifficulty(ageAtBlock, baseDifficultyRange);
-        const successProbability = 1 / Math.pow(16, difficulty);
-
-        // Expected number of successful hashes in this block
-        const expectedSuccessesInBlock = hashrate * blockTimeSeconds * successProbability;
-        cumulativeExpectedSuccesses += expectedSuccessesInBlock;
-      }
-      blocksAhead++;
+    if (this.isDaily()) {
+      return Math.ceil(this.getTimeRemainingEstimate(hashrate, blockStartOffset) / TASK.ESTIMATED_BLOCK_TIME);
     }
 
-    return Math.min(blocksAhead, maxBlocksToCheck);
+    return blockStartOffset + estimateBlocksToSolve(
+      Number(this.work_range),
+      this.getCurrentAgeEstimate() + blockStartOffset,
+      hashrate * TASK.ESTIMATED_BLOCK_TIME,
+      this.iterations
+    );
   }
 
 
@@ -216,6 +244,11 @@ export class TaskState {
    * @return {number}
    */
   getTimeRemainingEstimate(hashrate= this.getHashrate(), blockStartOffset = this.estimated_block_start_offset) {
+    if (this.isDaily()) {
+      if (this.isCompleted()) return 0;
+      const total = this.getDailyWork() / Math.max(hashrate, 1);
+      return blockStartOffset * TASK.ESTIMATED_BLOCK_TIME + total * (1 - this.getPercentCompleteEstimate());
+    }
     const blocksAhead = this.getBlockRemainingEstimate(hashrate, blockStartOffset);
     return blocksAhead * TASK.ESTIMATED_BLOCK_TIME;
   }
@@ -233,14 +266,6 @@ export class TaskState {
   }
 
   /**
-   * @param {string} nonce
-   * @return {string}
-   */
-  getMessage(nonce) {
-    return this.prefix + nonce + this.postfix;
-  }
-
-  /**
    * @return {number}
    */
   getCurrentAgeEstimate() {
@@ -252,38 +277,26 @@ export class TaskState {
   }
 
   /**
-   * @return {number}
-   */
-  getCurrentDifficulty(){
-    return workDifficultyAtHeight(this.block_start, this.difficulty_target, this.block_checkpoint);
-  }
-
-  /**
-   * Display-only estimate. Proof eligibility uses getCurrentDifficulty instead.
+   * Whether the candidate is a real proof whose score the chain would accept at
+   * the observed height.
    *
-   * @param {number} age - Current age in blocks
-   * @param {number} baseDifficultyRange - Base difficulty range
-   * @returns {number} Difficulty (number of leading zeros required in hash)
+   * @return {boolean}
    */
-   getCalculatedDifficulty(age, baseDifficultyRange) {
-    if (age <= 1) {
-      return 64;
-    }
-
-    const difficulty = 64 - Math.floor(
-        Math.log10(age) / Math.log10(baseDifficultyRange) * 63
-    );
-
-    return Math.max(1, difficulty);
+  checkResultProof() {
+    if (!this.result_exists || this.result_nonce === null) return false;
+    const limit = this.getScoreLimit();
+    return limit > 0n
+      && workProof(this.challenge, this.result_nonce) === this.result_hash
+      && proofScore(this.result_hash) <= limit;
   }
 
   /**
-   * Check to see if Hash was built for an acceptable block height
+   * A visiting raid fleet or missing ore blocks a daily step without spoiling
+   * its proof, so a finished one waits for the blocker to clear.
+   *
+   * @return {boolean}
    */
-  checkResultHashDifficulty() {
-    if (!this.result_exists || this.result_nonce === null || workUint64(this.block_start) === 0n
-        || workUint64(this.block_checkpoint) < workUint64(this.block_start)) return false;
-    const expected = this.prefix + this.result_nonce;
-    return sha256(expected) === this.result_hash && hashDifficulty(this.result_hash) >= this.getCurrentDifficulty();
+  isSubmissionHeld() {
+    return ['under_raid', 'no_ore'].includes(this.submission_blocker);
   }
 }
