@@ -33,16 +33,31 @@ export class ProductionManager {
       /** Reads from before this height may miss what prompted them. */
       neededHeight: 0n,
       readHeight: 0n,
+      /** Whether the player's power use still counts rigs that have lapsed. */
+      isLoadStale: false,
+      readingLoad: false,
     };
     this.session = session;
     const options = {signal: session.controller.signal};
     for (const name of [EVENTS.TASK_CMD_RECONCILE, EVENTS.GRASS_CONNECTED, 'focus', 'online']) {
       window.addEventListener(name, () => this.request(), options);
     }
-    window.addEventListener(EVENTS.BLOCK_HEIGHT_CHANGED, () => {
-      if (this.isStale(session)) this.read(session);
+    window.addEventListener(EVENTS.STRUCT_BUILT, event => {
+      // The build can be reported ahead of its block, so read past this one too.
+      if (event.struct.owner === ownerId && this.structManager.isOreRig(event.struct)) this.request(1);
     }, options);
-    window.addEventListener(EVENTS.DAILY_RESET, () => this.structManager.refreshOthersOreRigs(), options);
+    window.addEventListener(EVENTS.BLOCK_HEIGHT_CHANGED, () => {
+      if (this.isStale(session)) {
+        this.read(session);
+      } else if (session.isLoadStale) {
+        this.refreshLoad(session);
+      }
+    }, options);
+    window.addEventListener(EVENTS.DAILY_RESET, () => {
+      this.structManager.refreshOthersOreRigs();
+      session.isLoadStale = true;
+      this.request();
+    }, options);
     this.request();
   }
 
@@ -69,19 +84,20 @@ export class ProductionManager {
   isStale(session) {
     return session.readHeight < session.neededHeight
       || BigInt(this.gameState.currentBlockHeight) >= session.readHeight + BigInt(REFRESH_BLOCKS)
-      || this.gameState.production.some(production => Date.now() >= production.getResetTime());
+      || this.gameState.production.some(production => this.gameState.currentBlockTime >= production.getResetTime());
   }
 
   /**
    * Asks for progress as of the current block. An indexer that is still behind
    * it is asked again on the next block.
    *
+   * @param {number} [blocksAhead] how far past the current block to keep asking
    * @return {Promise<void>}
    */
-  request() {
+  request(blocksAhead = 0) {
     const session = this.session;
     if (!session) return Promise.resolve();
-    session.neededHeight = BigInt(this.gameState.currentBlockHeight);
+    session.neededHeight = BigInt(this.gameState.currentBlockHeight) + BigInt(blocksAhead);
     return this.read(session);
   }
 
@@ -128,12 +144,32 @@ export class ProductionManager {
       this.structManager.refreshStruct(structId, mapType, false, false)
         .catch(error => console.debug('[Production] struct unavailable:', error));
     }
-    if (lapsed.size > 0) {
-      this.guildAPI.getPlayer(session.ownerId)
-        .then(player => {
-          if (this.isCurrent(session)) this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].setStructsLoad(player.structs_load);
-        })
-        .catch(error => console.debug('[Production] power use unavailable:', error));
-    }
+    session.isLoadStale ||= lapsed.size > 0;
+    if (session.isLoadStale) this.refreshLoad(session);
+  }
+
+  /**
+   * The chain only takes lapsed rigs off the player's power use when it next
+   * changes, so until then no message corrects it. Asked again on each block
+   * until it is answered, since a stale one greys out the switches.
+   *
+   * @param {object} session
+   */
+  refreshLoad(session) {
+    if (session.readingLoad) return;
+    session.readingLoad = true;
+    const keyPlayer = this.gameState.keyPlayers[PLAYER_TYPES.PLAYER];
+    const loadBefore = keyPlayer.player?.structs_load;
+    this.guildAPI.getPlayer(session.ownerId)
+      .then(player => {
+        if (!this.isCurrent(session)) return;
+        // A change that arrived meanwhile is newer, and has no lapsed rigs in it.
+        if (keyPlayer.player?.structs_load === loadBefore) keyPlayer.setStructsLoad(player.structs_load);
+        session.isLoadStale = false;
+      })
+      .catch(error => console.debug('[Production] power use unavailable:', error))
+      .finally(() => {
+        session.readingLoad = false;
+      });
   }
 }

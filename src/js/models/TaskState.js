@@ -147,11 +147,11 @@ export class TaskState {
   }
 
   /**
-   * @param {number} now milliseconds
+   * @param {number|null} blockTime the latest block's own time, or null before one has arrived
    * @return {boolean} whether the daily window this step belongs to has closed
    */
-  isExpired(now = Date.now()) {
-    return this.deadline !== null && now >= Number(this.deadline) * 1000;
+  isExpired(blockTime) {
+    return this.deadline !== null && blockTime !== null && blockTime >= Number(this.deadline) * 1000;
   }
 
   /**

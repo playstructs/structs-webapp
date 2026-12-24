@@ -5,12 +5,14 @@ import {Production} from '../../src/js/models/Production';
 import {EVENTS} from '../../src/js/constants/Events';
 
 const HOUR = 3600;
+/** The chain's time. This device's is a day ahead of it, which must not matter. */
+const NOW = Math.floor(Date.now() / 1000) - 24 * HOUR;
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 function production(values = {}) {
   return Object.assign(new Production(), {
     struct_id: '5-1', player_id: '1-1', planet_id: '2-1', category: 'MINE', required: 3,
-    deadline: String(Math.floor(Date.now() / 1000) + 13 * HOUR), ...values,
+    deadline: String(NOW + 13 * HOUR), ...values,
   });
 }
 
@@ -18,7 +20,7 @@ function production(values = {}) {
 function managerFixture() {
   globalThis.window = new EventTarget();
   const reads = [], changes = [];
-  const gameState = {currentBlockHeight: 100, production: [], keyPlayers: {player: {id: '1-1'}}, isSessionCurrent: () => true};
+  const gameState = {currentBlockHeight: 100, currentBlockTime: NOW * 1000, production: [], keyPlayers: {player: {id: '1-1'}}, isSessionCurrent: () => true};
   const refreshed = [];
   const structManager = {
     getStructById: id => Object.values(gameState.keyPlayers).map(player => player.structs?.[id]).find(Boolean) ?? null,
@@ -34,6 +36,73 @@ function managerFixture() {
     window.dispatchEvent(new Event(EVENTS.BLOCK_HEIGHT_CHANGED));
   };
   return {gameState, reads, changes, refreshed, block, manager: new ProductionManager(gameState, api, structManager)};
+}
+
+/** Lapsed rigs stay in the player's stored power use, and no message says so. */
+async function loadTests() {
+  const f = managerFixture();
+  const player = {id: '1-1', player: {structs_load: 1025}, setStructsLoad(load) { this.player.structs_load = load; }};
+  f.gameState.keyPlayers = {player};
+  const asked = [];
+  f.manager.guildAPI.getPlayer = () => new Promise((resolve, reject) => asked.push({resolve, reject}));
+  f.manager.start();
+  f.reads[0].reply(100);
+  await settle();
+  assert.equal(asked.length, 0);
+
+  f.gameState.currentBlockHeight = 101;
+  window.dispatchEvent(new Event(EVENTS.DAILY_RESET));
+  assert.equal(asked.length, 0, 'the indexer has to reach the new day first');
+  f.reads[1].reply(101);
+  await settle();
+  assert.equal(asked.length, 1);
+  f.block(102);
+  assert.equal(asked.length, 1, 'one at a time');
+  asked[0].reject(new Error('offline'));
+  await settle();
+  f.block(103);
+  assert.equal(asked.length, 2, 'a failed read is tried again on the next block');
+  asked[1].resolve({structs_load: 25});
+  await settle();
+  assert.equal(player.player.structs_load, 25);
+  f.block(104);
+  assert.equal(asked.length, 2);
+  assert.equal(f.reads.length, 2);
+
+  // Turning a rig on settles the rest, so its message is right and newer than the reply.
+  window.dispatchEvent(new Event(EVENTS.DAILY_RESET));
+  f.reads[2].reply(104);
+  await settle();
+  player.setStructsLoad(525);
+  asked[2].resolve({structs_load: 25});
+  await settle();
+  assert.equal(player.player.structs_load, 525);
+  f.block(105);
+  assert.equal(asked.length, 3);
+}
+
+/** A finished build is not reported to the server's daily steps by anything else. */
+async function builtTests() {
+  const f = managerFixture();
+  f.manager.start();
+  f.reads[0].reply(100, [production({activation_blocker: 'building'})]);
+  await settle();
+  const built = (id, owner, isRig) => window.dispatchEvent(Object.assign(new Event(EVENTS.STRUCT_BUILT), {struct: {id, owner, isRig}}));
+  built('5-8', '1-1', false);
+  built('5-9', '1-2', true);
+  assert.equal(f.reads.length, 1);
+
+  built('5-1', '1-1', true);
+  assert.equal(f.reads.length, 2, 'at once, not on the routine read a minute later');
+  f.reads[1].reply(100, [production({activation_blocker: 'building'})]);
+  await settle();
+  f.block(101);
+  assert.equal(f.reads.length, 3, 'the build may be in a block this page has yet to hear of');
+  f.reads[2].reply(101);
+  await settle();
+  assert.equal(f.gameState.production[0].activation_blocker, '');
+  f.block(102);
+  assert.equal(f.reads.length, 3);
 }
 
 async function managerTests() {
@@ -67,7 +136,7 @@ async function managerTests() {
   await settle();
   f.block(104);
   assert.equal(f.reads.length, 5);
-  f.reads[4].reply(104, [production({deadline: String(Math.floor(Date.now() / 1000) - 1)})]);
+  f.reads[4].reply(104, [production({deadline: String(NOW - 1)})]);
   await settle();
   f.block(105);
   assert.equal(f.reads.length, 6, 'the Daily Reset has passed');
@@ -116,9 +185,13 @@ async function managerTests() {
   // The other players' rigs go by the day of the latest block, for as long as the session lasts.
   window.dispatchEvent(new Event(EVENTS.DAILY_RESET));
   assert.deepEqual(h.refreshed, ['others']);
+  h.reads[3].reply(103);
+  await settle();
+  assert.deepEqual(loads, [25, 25]);
+  h.refreshed.length = 0;
   h.manager.stop();
   window.dispatchEvent(new Event(EVENTS.DAILY_RESET));
-  assert.deepEqual(h.refreshed, ['others']);
+  assert.deepEqual(h.refreshed, []);
 
   for (const change of [{persistenceEnabled: false}, {keyPlayers: {player: {id: null}}}]) {
     const watching = managerFixture();
@@ -136,7 +209,7 @@ function menu(rows, {category = 'MINE', online = false, task = null, canActivate
   };
   const rig = {getStruct: () => ({isOnline: () => online, isDestroyed: () => false}),
     canActivate: () => canActivate, isActivating: () => isActivating, activate: () => {}};
-  return new ProductionOffcanvas({production: rows}, tasks, '5-1', category, rig);
+  return new ProductionOffcanvas({production: rows, getChainTime: () => NOW * 1000}, tasks, '5-1', category, rig);
 }
 
 const text = html => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -152,6 +225,7 @@ function screenTests() {
 
   // Nothing to press while the progress, the activation or the first hash is awaited.
   for (const waiting of [menu([]), menu([production()], {isActivating: true}), menu([production({activation_blocker: 'active'})]),
+    menu([production({activation_blocker: 'building'})]),
     menu([production()], {online: true}), menu([production()], {online: true, task: task()})]) {
     const html = waiting.renderHTML();
     assert.equal(count(html, 'production-loading'), 1);
@@ -191,7 +265,7 @@ function screenTests() {
   assert.doesNotMatch(empty, /<button/);
 }
 
-managerTests().then(() => {
+managerTests().then(loadTests).then(builtTests).then(() => {
   screenTests();
   console.log('Production menus and their reads passed.');
   process.exitCode = 0;

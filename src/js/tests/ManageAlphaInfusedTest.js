@@ -1,5 +1,7 @@
 import {DTest, DTestSuite} from "../framework/DTestFramework";
 import {ManageAlphaViewModel} from "../view_models/guild/ManageAlphaViewModel";
+import {GuildIndexViewModel} from "../view_models/guild/GuildIndexViewModel";
+import {AccountProfileViewModel} from "../view_models/account/AccountProfileViewModel";
 import {PLAYER_TYPES} from "../constants/PlayerTypes";
 
 /**
@@ -12,6 +14,23 @@ export class ManageAlphaInfusedTest extends DTestSuite {
   constructor() {
     super('ManageAlphaInfusedTest');
   }
+
+  // The server leaves the amount out when it can't confirm what the player's vault holds.
+  unconfirmedAmountIsLeftBlankTest = new DTest('unconfirmedAmountIsLeftBlankTest', async function() {
+    const gameState = {keyPlayers: {[PLAYER_TYPES.PLAYER]: {id: '1-1', player: {}}}, thisGuild: {}};
+    for (const [fuel, onGuildTab, onProfile] of [[null, '', ''], ['0', '0 Alpha Infused', '0'], ['12', '12 Alpha Infused', '12']]) {
+      this.assertEquals(new GuildIndexViewModel(gameState, null).renderAlphaInfused(fuel), onGuildTab);
+
+      const profile = new AccountProfileViewModel(gameState, {
+        getInfusionByPlayerId: async () => ({fuel}),
+        getPlayerOreStats: async () => ({}),
+        getPlayerPlanetsCompleted: async () => 0,
+        getPlayerRaidsLaunched: async () => 0,
+      }, '1-1');
+      await profile.fetchPageData();
+      this.assertEquals(profile.alphaInfused, onProfile);
+    }
+  });
 
   static createElement() {
     const classSet = new Set();

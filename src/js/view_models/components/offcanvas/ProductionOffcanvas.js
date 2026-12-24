@@ -73,7 +73,7 @@ export class ProductionOffcanvas extends AbstractViewModelComponent {
   renderTimeRemaining(production, tip) {
     return `
       <div class="production-time">
-        <span class="sui-text-label">Time remaining: ${this.formatTime(production.getResetTime() - Date.now())}</span>
+        <span class="sui-text-label">Time remaining: ${this.formatTime(production.getResetTime() - this.gameState.getChainTime())}</span>
         <a
           class="production-tip"
           href="javascript: void(0)"
@@ -189,7 +189,8 @@ export class ProductionOffcanvas extends AbstractViewModelComponent {
         : this.renderLoading();
     }
     this.workedStep = null;
-    if (this.rig.isActivating() || production.activation_blocker === 'active') {
+    // A rig still listed as under construction is newer than the last read.
+    if (this.rig.isActivating() || ['active', 'building'].includes(production.activation_blocker)) {
       return this.renderLoading();
     }
     if (production.activation_blocker === 'no_ore') {

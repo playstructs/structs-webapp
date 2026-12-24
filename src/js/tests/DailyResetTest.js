@@ -1,5 +1,6 @@
 import {DTest, DTestSuite} from "../framework/DTestFramework";
 import {BlockListener} from "../grass_listeners/BlockListener";
+import {GameState} from "../models/GameState";
 import {StructManager} from "../managers/StructManager";
 import {EVENTS} from "../constants/Events";
 import {MAP_TYPES} from "../constants/MapConstants";
@@ -44,6 +45,29 @@ export class DailyResetTest extends DTestSuite {
 
   joiningAfterTheResetAnnouncesNothingTest = new DTest('joiningAfterTheResetAnnouncesNothingTest', function() {
     this.assertArrayEquals(DailyResetTest.whenBlocksArrive(['2026-12-24T00:00:00.6Z', '2026-12-24T00:00:02.2Z']), []);
+  });
+
+  // A device clock that is wrong must not move the chain's deadlines.
+  blocksSetTheClockTest = new DTest('blocksSetTheClockTest', function() {
+    const blockTime = Date.parse('2026-12-23T23:59:59.1Z');
+    const clock = Object.assign(Object.create(GameState.prototype), {
+      currentBlockTime: null, lastBlockAt: Date.now(), save: () => {},
+      keyPlayers: Object.fromEntries(Object.values(PLAYER_TYPES).map(playerType => [playerType, {}])),
+    });
+    this.assertEquals(Math.abs(clock.getChainTime() - Date.now()) < 1000, true);
+
+    const dispatchEvent = window.dispatchEvent;
+    window.dispatchEvent = () => true;
+    try {
+      new BlockListener(clock).handler({subject: 'consensus', category: 'block', height: 7, updated_at: '2026-12-23T23:59:59.1Z'});
+    } finally {
+      window.dispatchEvent = dispatchEvent;
+    }
+    this.assertEquals(clock.currentBlockTime, blockTime);
+    // Ten seconds on, as the difference between two readings of the same device clock.
+    clock.lastBlockAt -= 10000;
+    const elapsed = clock.getChainTime() - blockTime;
+    this.assertEquals(elapsed >= 10000 && elapsed < 11000, true);
   });
 
   otherPlayersOnlineRigsAreReadAgainTest = new DTest('otherPlayersOnlineRigsAreReadAgainTest', function() {

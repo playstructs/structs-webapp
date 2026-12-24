@@ -104,7 +104,7 @@ assert.equal(state.block_checkpoint,'4796025','late blocks cannot move observati
   assert.equal(step.checkResultProof(),true);
   step.first_legal_height='323';
   assert.equal(step.checkResultProof(),false,'the activation block itself cannot be solved');
-  assert.equal(step.isExpired(),false);assert.equal(step.isExpired((NOW+3600)*1000),true);
+  assert.equal(step.isExpired(null),false);assert.equal(step.isExpired((NOW+3600)*1000-1),false);assert.equal(step.isExpired((NOW+3600)*1000),true);
   const idle=step.getPercentCompleteEstimate(1000,0);step.iterations=65536;
   assert.ok(step.getPercentCompleteEstimate(1000,0)>idle && step.getPercentCompleteEstimate(1000,0)<1);
   assert.ok(Math.abs(daily().getTimeRemainingEstimate(1000,0)-65.536)<0.001);

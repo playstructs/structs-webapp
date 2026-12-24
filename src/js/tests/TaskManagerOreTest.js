@@ -28,6 +28,7 @@ export class TaskManagerOreTest extends DTestSuite {
   static makeTaskManager() {
     const gameState = {
       currentBlockHeight: 1000,
+      currentBlockTime: Date.now(),
       keyPlayers: {
         [PLAYER_TYPES.PLAYER]: {id: '1-1'}
       }
@@ -209,6 +210,25 @@ export class TaskManagerOreTest extends DTestSuite {
 
     this.assertArrayEquals(taskManager.terminated, ['5-1']);
     this.assertEquals(taskManager.proofRetryNeeded, true);
+  });
+
+  // The day ends when a block says so. A device running 20 minutes fast would
+  // otherwise give up its step, or a finished proof, that much early.
+  fastDeviceClockKeepsTheStepTest = new DTest('fastDeviceClockKeepsTheStepTest', function(minutesLeft) {
+    const taskManager = TaskManagerOreTest.makeTaskManager();
+    const deadline = Math.floor(Date.now() / 1000) - 60;
+    taskManager.gameState.currentBlockTime = minutesLeft === null ? null : (deadline - minutesLeft * 60) * 1000;
+    TaskManagerOreTest.givenRunningTask(taskManager, '5-1', TASK_TYPES.MINE, String(deadline));
+
+    taskManager.dropExpiredWork();
+    taskManager.syncOreTasks(TASK_TYPES.MINE, [TaskManagerOreTest.makeWork('5-1', TASK_TYPES.MINE, {deadline: String(deadline)})]);
+
+    const isOver = minutesLeft === 0;
+    this.assertEquals(taskManager.terminated.length, isOver ? 1 : 0);
+    this.assertEquals(taskManager.spawned.length, isOver ? 0 : 1);
+  }, function() {
+    // Nothing is known to be over before the first block.
+    return [19, 0, null];
   });
 
   // Refining needs stored ore to start and to submit, so work is looked up

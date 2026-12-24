@@ -55,12 +55,12 @@ export default {
   'alpha.prep-clean-room.acq.2': '**New Objective:** Prep Clean Room.',
   'alpha.prep-clean-room.done.1': '**Objective complete.** The Clean Room is ready. It will take some time before the Refinery is ready for the next step. **Check back tomorrow.**',
 
-  'alpha.protection-grid.title': 'Engage Protection Grid',
-  'alpha.protection-grid.description': 'Engage Protection Grid',
+  'alpha.protection-grid.title': 'Engage Containment Grid',
+  'alpha.protection-grid.description': 'Engage Containment Grid',
   'alpha.protection-grid.cheatsheet': 'Select the Refinery and access the Refinement Menu to begin.',
-  'alpha.protection-grid.acq.1': "Your Refinery is ready for the next stage of refinement. Alpha Ore is extremely unstable. Engage the Refinery's **Protection Grid** to ensure a safe refinement environment.",
-  'alpha.protection-grid.acq.2': '**New Objective:** Engage Protection Grid.',
-  'alpha.protection-grid.done.1': '**Objective complete.** The Protection Grid is now active. Congratulations: You are now 50% less likely to experience unscheduled spaghettification.',
+  'alpha.protection-grid.acq.1': "Your Refinery is ready for the next stage of refinement. Alpha Ore is extremely unstable. Engage the Refinery's **Containment Grid** to ensure a safe refinement environment.",
+  'alpha.protection-grid.acq.2': '**New Objective:** Engage Containment Grid.',
+  'alpha.protection-grid.done.1': '**Objective complete.** The Containment Grid is now active. Congratulations: You are now 50% less likely to experience unscheduled spaghettification.',
   'alpha.protection-grid.done.2': 'The Refinery is calibrating equipment for the next step. **Check back tomorrow.**',
 
   'alpha.load-ore.title': 'Load Ore',

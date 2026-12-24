@@ -122,6 +122,9 @@ export class GameState {
 
     this.currentBlockHeight = 0;
 
+    /** @type {number|null} The latest block's own time in Unix milliseconds, once one has arrived. */
+    this.currentBlockTime = null;
+
     /**
      * When the chain clock last advanced. Seeded at construction so a staleness
      * check that runs before the first block does not read as stalled.
@@ -245,9 +248,13 @@ export class GameState {
 
   /**
    * @param {number} height
+   * @param {number|null} [time] the block's own time in Unix milliseconds
    */
-  setCurrentBlockHeight(height) {
+  setCurrentBlockHeight(height, time = null) {
     this.currentBlockHeight = height;
+    if (Number.isFinite(time)) {
+      this.currentBlockTime = time;
+    }
     this.lastBlockAt = Date.now();
 
     Object.values(PLAYER_TYPES).forEach(playerType => {
@@ -275,6 +282,17 @@ export class GameState {
    */
   msSinceLastBlock() {
     return Date.now() - this.lastBlockAt;
+  }
+
+  /**
+   * The chain's time, for showing how long is left until one of its deadlines,
+   * since this device's clock may be wrong. Whether a deadline has passed is
+   * for currentBlockTime alone to say.
+   *
+   * @return {number} Unix milliseconds; this device's time until a block arrives
+   */
+  getChainTime() {
+    return this.currentBlockTime === null ? Date.now() : this.currentBlockTime + this.msSinceLastBlock();
   }
 
   /**

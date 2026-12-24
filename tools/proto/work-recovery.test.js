@@ -39,7 +39,7 @@ function fixture() {
   globalThis.window=new EventTarget();globalThis.setInterval=()=>0;
   control.workers=[];globalThis.Worker=class {constructor(){control.workers.push(this);} postMessage(message){this.message=message;} terminate(){}};
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:{locks:{request:async(name,options,run)=>run({name})}}});
-  const game={currentBlockHeight:height,signingAccount:actor,signingClient:offline,keyPlayers:{player:{id:'1-1'}},isSessionCurrent:()=>true};
+  const game={currentBlockHeight:height,currentBlockTime:Date.now(),signingAccount:actor,signingClient:offline,keyPlayers:{player:{id:'1-1'}},isSessionCurrent:()=>true};
   const submission={prepare:async tx=>{
     control.signed++;
     const messages=[{typeUrl:tx.intent.typeUrl,value:{...tx.intent.payload,creator:actor.address}}];

@@ -885,7 +885,7 @@ export class TaskManager {
      */
     dropExpiredWork() {
         for (const [pid, process] of Object.entries(this.processes)) {
-            if (process.state.isExpired()) {
+            if (process.state.isExpired(this.gameState.currentBlockTime)) {
                 this.terminate(pid);
                 this.proofRetryNeeded = true;
             }
@@ -910,7 +910,7 @@ export class TaskManager {
         const tasks = work
             .filter(workTask => workTask.category === taskType)
             .map(workTask => this.taskStateFactory.initTaskFromWork(workTask))
-            .filter(task => !task.isExpired());
+            .filter(task => !task.isExpired(this.gameState.currentBlockTime));
         const current = tasks.map(task => task.getPID());
 
         for (const pid of this.getProcessIdsByType(taskType)) {

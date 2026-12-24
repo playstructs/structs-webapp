@@ -20,10 +20,11 @@ export class BlockListener extends AbstractGrassListener {
       messageData.category === 'block'
       && messageData.subject === 'consensus'
     ) {
-      this.gameState.setCurrentBlockHeight(messageData.height);
+      const time = Date.parse(messageData.updated_at);
+      this.gameState.setCurrentBlockHeight(messageData.height, time);
       window.dispatchEvent(new CustomEvent(EVENTS.BLOCK_HEIGHT_CHANGED));
 
-      const day = Math.floor(Date.parse(messageData.updated_at) / DAY_MS);
+      const day = Math.floor(time / DAY_MS);
       const isReset = this.day !== null && day > this.day;
       this.day = day;
       if (isReset) {

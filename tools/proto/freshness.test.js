@@ -40,7 +40,7 @@ const row=(id='5-1',category='MINE')=>({object_id:id,player_id:'1-1',category,ta
 function fixture(){
   globals();
   const state=Object.assign(Object.create(GameState.prototype),{persistenceEnabled:true,sessionBoundary:null,
-    signingAccount:{address:'fixture'},currentBlockHeight:4796000,structTypes:new StructTypeCollection(),
+    signingAccount:{address:'fixture'},currentBlockHeight:4796000,currentBlockTime:Date.now(),structTypes:new StructTypeCollection(),
     keyPlayers:{player:{id:'1-1',planetRaidInfo:{isRaidActive:()=>false}}}});
   const api=new GuildAPI(),control={rows:[row()],workMeta:meta('4796000',['work']),catalogMeta:meta(),
     types:structuredClone(TUTORIAL_STRUCT_TYPES),workReads:0,catalogReads:0};

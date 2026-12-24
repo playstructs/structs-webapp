@@ -36,6 +36,14 @@ export class GuildIndexViewModel extends AbstractViewModel {
     });
   }
 
+  /**
+   * @param {string|null} fuel null when the server could not confirm what the player's vault holds
+   * @return {string}
+   */
+  renderAlphaInfused(fuel) {
+    return fuel === null ? '' : `${fuel} Alpha Infused`;
+  }
+
   render () {
 
     const alphaInfusedPromise = this.guildAPI.getInfusionByPlayerId(this.gameState.keyPlayers[PLAYER_TYPES.PLAYER].id);
@@ -65,7 +73,7 @@ export class GuildIndexViewModel extends AbstractViewModel {
                 <span class="sui-text-header">Alpha Reactor</span>
                 <i class="sui-icon icon-chevron-right sui-text-primary"></i>
               </div>
-              <div class="sui-text-header sui-text-secondary">${alphaInfused} Alpha Infused</div>
+              <div class="sui-text-header sui-text-secondary">${this.renderAlphaInfused(alphaInfused)}</div>
             </div>
           </a>
           

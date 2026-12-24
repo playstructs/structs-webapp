@@ -65,6 +65,7 @@ function makeWorld() {
   const gameState = {
     keyPlayers: {[PLAYER_TYPES.PLAYER]: keyPlayer},
     production: [],
+    currentBlockTime: NOW,
     structTypes: {
       getStructTypeById: id => TYPES.find(type => type.id === id),
       getStructType: name => TYPES.find(type => type.type === name),
@@ -714,6 +715,54 @@ export class ObjectivesTest extends DTestSuite {
       arrive();
       engine.evaluate();
       this.assertEquals(has(store.state, 'contextual.new-cmd-ship', 'c'), lost);
+    }
+  });
+
+  engineWaitsForABlockTest = new DTest('engineWaitsForABlockTest', async function() {
+    const {engine} = makeEngine(makeStore(), makeWorld().gameState);
+    const listeners = {};
+    const addEventListener = window.addEventListener;
+    window.addEventListener = (name, callback, options) => { listeners[name] = {callback, options}; };
+    const lifecycle = new AbortController();
+    let arrived = false;
+    try {
+      engine.nextBlock(lifecycle).then(() => { arrived = true; });
+    } finally {
+      window.addEventListener = addEventListener;
+    }
+
+    await settle();
+    this.assertEquals(arrived, false);
+    this.assertEquals(listeners[EVENTS.BLOCK_HEIGHT_CHANGED].options.signal, lifecycle.signal);
+    listeners[EVENTS.BLOCK_HEIGHT_CHANGED].callback();
+    await settle();
+    this.assertEquals(arrived, true);
+  });
+
+  // A device clock 20 minutes fast must not make a new ship look long gone.
+  commandShipAgeGoesByTheChainsClockTest = new DTest('commandShipAgeGoesByTheChainsClockTest', async function() {
+    for (const [age, lost] of [[60000, false], [86400000, true]]) {
+      const {gameState, keyPlayer} = makeWorld();
+      keyPlayer.fleet = {command_struct: ''};
+      keyPlayer.structs = {};
+      gameState.currentBlockTime = null;
+      const store = makeStore({v: 1, e: 0, s: {catchup: NOW, arrival: NOW, intro: NOW, 'trigger.intro': NOW}});
+      const {engine} = makeEngine(store, gameState);
+      engine.ready = false;
+      engine.now = () => NOW + 20 * 60000;
+      engine.guildAPI = {getObjectiveFacts: async () => ({struct_types: {'Command Ship': NOW - age}})};
+      let blockArrives;
+      engine.nextBlock = () => new Promise(resolve => { blockArrives = resolve; });
+
+      await engine.start();
+      await settle();
+      this.assertEquals(!!store.state.s['trigger.cmd-ship-destroyed'], false);
+
+      gameState.currentBlockTime = NOW;
+      blockArrives();
+      await settle();
+      engine.stop();
+      this.assertEquals(!!store.state.s['trigger.cmd-ship-destroyed'], lost);
     }
   });
 

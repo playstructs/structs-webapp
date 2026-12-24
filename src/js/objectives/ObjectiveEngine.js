@@ -411,14 +411,28 @@ export class ObjectiveEngine {
 
     const history = facts ?? await this.readFactsUntilDone(lifecycle);
     const firstShipAt = history?.struct_types?.['Command Ship'];
+    // Its age is by the chain's clock, since this device's may be wrong.
+    if (this.gameState.currentBlockTime === null) {
+      await this.nextBlock(lifecycle);
+    }
     if (
       !lifecycle.signal.aborted
       && isMissing()
       && Number.isSafeInteger(firstShipAt)
-      && this.now() - firstShipAt > COMMAND_SHIP_LATE_MS
+      && this.gameState.currentBlockTime - firstShipAt > COMMAND_SHIP_LATE_MS
     ) {
       this.setTrigger('cmd-ship-destroyed');
     }
+  }
+
+  /**
+   * @param {AbortController} lifecycle
+   * @return {Promise<void>} never settles once aborted
+   */
+  nextBlock(lifecycle) {
+    return new Promise(resolve => {
+      window.addEventListener(EVENTS.BLOCK_HEIGHT_CHANGED, () => resolve(), {once: true, signal: lifecycle.signal});
+    });
   }
 
   /**

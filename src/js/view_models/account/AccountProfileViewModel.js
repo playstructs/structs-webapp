@@ -76,7 +76,8 @@ export class AccountProfileViewModel extends AbstractViewModel {
 
     this.player = player;
     this.guild = guild;
-    this.alphaInfused = infusion.fuel;
+    // Null when the server could not confirm what the player's vault holds.
+    this.alphaInfused = infusion.fuel ?? '';
     this.playerOreStats = playerOreStats;
     this.playerPlanetsCompleted = playerPlanetsCompleted;
     this.playerRaidsLaunched = playerRaidsLaunched;
