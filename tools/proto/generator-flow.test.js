@@ -153,8 +153,8 @@ async function main() {
   }
 
   const ok=await flow();try {
-    assert.equal(ok.element('projectedSupply-value').innerText,'20k');
-    ok.setAmount('3');assert.equal(ok.element('projectedSupply-value').innerText,'24k');
+    assert.equal(ok.element('projectedSupply-value').innerHTML,'20<small class="sui-unit">kw</small>');
+    ok.setAmount('3');assert.equal(ok.element('projectedSupply-value').innerHTML,'24<small class="sui-unit">kw</small>');
     await ok.view.submit();assert.equal(ok.offcanvas.signal.aborted,true);assert.equal(ok.state.actionBarLock.isLocked(),true);
     assert.equal(ok.queue.immediateQueue.length,1);assert.equal(ok.queue.immediateQueue[0].intent.amount,'3000000');
     await ok.view.submit();assert.equal(ok.queue.immediateQueue.length,1,'Detached/duplicate clicks cannot enqueue twice');

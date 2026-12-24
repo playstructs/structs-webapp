@@ -202,7 +202,7 @@ export class PlanetCardComponent extends AbstractViewModelComponent {
               this.undiscoveredOreId,
               'sui-icon-undiscovered-ore',
               'Undiscovered Ore',
-              this.numberFormatter.format(this.undiscoveredOre),
+              this.numberFormatter.formatGramsHTML(this.undiscoveredOre),
               true
             )
           }
@@ -212,7 +212,7 @@ export class PlanetCardComponent extends AbstractViewModelComponent {
               this.alphaOreId,
               'sui-icon-alpha-ore',
               'Alpha Ore',
-              this.numberFormatter.format(this.alphaOre),
+              this.numberFormatter.formatGramsHTML(this.alphaOre),
               true
             )
           }

@@ -2,6 +2,7 @@ import {MenuPage} from "../../framework/MenuPage";
 import {AbstractViewModel} from "../../framework/AbstractViewModel";
 import {GenericResourceComponent} from "../components/GenericResourceComponent";
 import {NumberFormatter} from "../../util/NumberFormatter";
+import {exactAlphaAmount} from "../../util/ReactorIntent";
 import {PLAYER_TYPES} from "../../constants/PlayerTypes";
 import {PfpViewerComponent} from "../components/PfpViewerComponent";
 
@@ -36,7 +37,7 @@ export class AccountProfileViewModel extends AbstractViewModel {
     this.oreStolenId = 'account-profile-ore-stolen';
     this.oreLostId = 'account-profile-ore-lost';
     this.genericResourceComponent = new GenericResourceComponent(gameState);
-    this.alphaInfused = 0;
+    this.alphaInfused = '';
     this.playerOreStats = null;
     this.playerPlanetsCompleted = 0;
     this.playerRaidsLaunched = 0;
@@ -77,7 +78,7 @@ export class AccountProfileViewModel extends AbstractViewModel {
     this.player = player;
     this.guild = guild;
     // Null when the server could not confirm what the player's vault holds.
-    this.alphaInfused = infusion.fuel ?? '';
+    this.alphaInfused = infusion.fuel_p === null ? '' : this.numberFormatter.formatAlphaHTML(exactAlphaAmount(infusion.fuel_p));
     this.playerOreStats = playerOreStats;
     this.playerPlanetsCompleted = playerPlanetsCompleted;
     this.playerRaidsLaunched = playerRaidsLaunched;
@@ -247,7 +248,7 @@ export class AccountProfileViewModel extends AbstractViewModel {
                     this.alphaMatterId,
                     'sui-icon-alpha-matter',
                     'Alpha Matter',
-                    this.numberFormatter.format(this.player.alpha)
+                    this.player.alpha === null ? '' : this.numberFormatter.formatGramsHTML(this.player.alpha)
                   )
                 }
                 </div>
@@ -300,7 +301,7 @@ export class AccountProfileViewModel extends AbstractViewModel {
                       this.oreMinedId,
                       'sui-icon-alpha-ore',
                       'Ore Mined',
-                      this.playerOreStats.mined
+                      this.numberFormatter.formatGramsHTML(this.playerOreStats.mined)
                     )
                   }
                 </div>
@@ -313,7 +314,7 @@ export class AccountProfileViewModel extends AbstractViewModel {
                       this.oreStolenId,
                       'sui-icon-alpha-ore',
                       'Ore Stolen',
-                      this.playerOreStats.seized
+                      this.numberFormatter.formatGramsHTML(this.playerOreStats.seized)
                     )
                   }
                 </div>
@@ -326,7 +327,7 @@ export class AccountProfileViewModel extends AbstractViewModel {
                       this.oreLostId,
                       'sui-icon-alpha-ore',
                       'Ore Lost',
-                      this.playerOreStats.forfeited
+                      this.numberFormatter.formatGramsHTML(this.playerOreStats.forfeited)
                     )
                   }
                 </div>

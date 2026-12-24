@@ -137,7 +137,7 @@ export class ConsumeAlphaOffcanvas extends AbstractViewModelComponent {
     let power = '';
     if (this.state && amount !== null) {
       try {
-        power = this.numberFormatter.formatExact(generatorPreview(this.state, amount).toString());
+        power = this.numberFormatter.formatPowerHTML(generatorPreview(this.state, amount));
         valid = amount > 0n;
       } catch {
         /* Keep the user's amount intact when it is no longer affordable. */
@@ -151,7 +151,7 @@ export class ConsumeAlphaOffcanvas extends AbstractViewModelComponent {
     this.button.disabled = unavailable || !valid;
     this.button.classList.toggle('sui-mod-primary', !this.button.disabled);
     this.button.classList.toggle('sui-mod-disabled', this.button.disabled);
-    this.supply.innerText = power;
+    this.supply.innerHTML = power;
   }
 
   /**

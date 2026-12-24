@@ -17,7 +17,7 @@ import {ManageAlphaViewModel} from '../../src/js/view_models/guild/ManageAlphaVi
 import {ReactorViewModel} from '../../src/js/view_models/guild/ReactorViewModel';
 import {MenuPage} from '../../src/js/framework/MenuPage';
 import {MenuPageRouter} from '../../src/js/framework/MenuPageRouter';
-import {reactorState, reactorPreview, reactorStep, reactorOwnerPower, alphaDecimal} from '../../src/js/util/ReactorState';
+import {reactorState, reactorPreview, reactorStep, reactorOwnerPower} from '../../src/js/util/ReactorState';
 import {readReactorSnapshot} from '../../src/js/managers/ReactorSnapshot';
 import {reactorCommit, reactorRefreshReady} from '../../src/js/util/ReactorCompletion';
 import {signedSubmission} from '../../src/js/util/SignedSubmission';
@@ -100,10 +100,9 @@ async function signedChange(change) {
 async function mathAndNativeSnapshot() {
   assert.equal(reactorOwnerPower(1n,'0.5'),1n);assert.equal(reactorOwnerPower(3n,'0.5'),1n);
   assert.equal(reactorOwnerPower(999n,'0'),999n);assert.equal(reactorOwnerPower(999n,'1'),0n);
-  assert.equal(alphaDecimal(3500001n),'3.500001');
   const formatter = new NumberFormatter();
-  assert.equal(formatter.formatExact('999999999999999999999'),'999E');
-  assert.equal(formatter.formatExact('9007199254740993'),'9P');
+  assert.equal(formatter.formatPowerHTML(999999999999999999n),'999.99<small class="sui-unit">Pw</small>');
+  assert.equal(formatter.formatPowerHTML(9007199254740993n),'9<small class="sui-unit">Pw</small>');
   const data=indexed(),state=reactorState(data,context());
   assert.equal(state.fuel,4000000n);assert.equal(state.funds,2999999n);
   assert.equal(reactorPreview(state,4000000n),2000n);assert.equal(reactorPreview(state,5000000n),2500n);
@@ -243,7 +242,7 @@ async function reactorDisplayRefresh() {
   for(let i=0;i<20;i++)changed();
   assert.equal(reads,2,'external changes coalesce without overlapping reads');
   const updated={...indexed(),fuel_p:'9000000',snapshot_meta:meta('4796001')};next=updated;release(updated);await pause(10);
-  assert.equal(element('guild-profile-alpha-infused-value').textContent,'9');
+  assert.equal(element('guild-profile-alpha-infused-value').innerHTML,'9<small class="sui-unit">g</small>');
   assert.equal(view.canManage(),true);
   api.getInfusionByPlayerId=async()=>{throw new Error('temporary API outage');};changed();await pause(5);
   assert.equal(view.canManage(),false);assert.equal(element(view.manageAlphaBtnId).classList.contains('sui-mod-disabled'),true);
@@ -255,7 +254,7 @@ async function reactorDisplayRefresh() {
   api.getInfusionByPlayerId=()=>new Promise(resolve=>{release=resolve;});
   changed();await pause(5);state.signingAccount={address:address(9)};
   release({...updated,fuel_p:'7000000'});await pause(5);
-  assert.equal(element('guild-profile-alpha-infused-value').textContent,'9','late prior-account reads cannot update the screen');
+  assert.equal(element('guild-profile-alpha-infused-value').innerHTML,'9<small class="sui-unit">g</small>','late prior-account reads cannot update the screen');
   controller.abort();let afterClose=0;api.getInfusionByPlayerId=async()=>{afterClose++;return updated;};
   changed();window.dispatchEvent(new Event('focus'));await pause(5);assert.equal(afterClose,0);
 }
@@ -284,7 +283,7 @@ async function main() {
     assert.equal(reactorRefreshReady(rounded,player(),committed,4796000),true,'Readiness never assumes requested delta equals native result');
   }
   const success=await flow();success.click('manage-alpha-subtract');success.click('manage-alpha-subtract');
-  assert.equal(success.view.targetFuel,2000000n);assert.equal(success.element('manage-alpha-energy-value').innerHTML,'1k');
+  assert.equal(success.view.targetFuel,2000000n);assert.equal(success.element('manage-alpha-energy-value').innerHTML,'1<small class="sui-unit">kw</small>');
   const pending=success.view.save();success.view.save();await success.queue.transactOnBlock();await pending;
   assert.equal(success.control.sends,1);assert.equal(success.router.currentPage,'reactor');assert.equal(success.control.sets,1);
 
@@ -292,9 +291,9 @@ async function main() {
   const fraction=await flow();const half=indexed();
   half.fuel_p='1500000';half.owner_power_p='750000';half.power_p='1500000';half.positions=[{...half.positions[1],fuel_p:'1500000',power_p:'1500000',owner_power_p:'750000'}];
   fraction.view.state=reactorState(half,context());fraction.view.targetFuel=1500000n;fraction.view.postToggleRender();
-  const shown=()=>fraction.element('manage-alpha-alpha-infused-value').innerText;
-  assert.equal(shown(),'1.5');fraction.click('manage-alpha-subtract');assert.equal(shown(),'0.5');
-  fraction.click('manage-alpha-subtract');assert.equal(shown(),'0');assert.equal(fraction.element('manage-alpha-subtract').disabled,true);
+  const shown=()=>fraction.element('manage-alpha-alpha-infused-value').innerHTML.replace('<small class="sui-unit">g</small>','g');
+  assert.equal(shown(),'1.5g');fraction.click('manage-alpha-subtract');assert.equal(shown(),'0.5g');
+  fraction.click('manage-alpha-subtract');assert.equal(shown(),'0g');assert.equal(fraction.element('manage-alpha-subtract').disabled,true);
   const fractionWait=fraction.view.save();await fraction.queue.transactOnBlock();await fractionWait;
   assert.deepEqual(fraction.control.intents.map(({direction,amount})=>[direction,amount]),[['defuse','1500000']]);
 
@@ -332,13 +331,14 @@ async function main() {
   notificationLag.router.goto('Guild','reactor');
 
   const display=new ReactorViewModel({thisGuild:{id:'0-1'}},{});display.infusion={power_p:'9007199254740993000',preview_commission:'0.999999999999999999'};
-  assert.equal(display.powerDisplay(),'9P');assert.equal(display.commissionDisplay(),'99%');
+  assert.equal(display.powerDisplay(),'9<small class="sui-unit">Pw</small>');assert.equal(display.commissionDisplay(),'99%');
   display.infusion.power_p=null;assert.equal(display.powerDisplay(),'');
   Object.assign(display.infusion,{fuel_p:'1500000',defusing_p:'1234567890',join_infusion_minimum_p:null});
-  assert.equal(display.alphaDisplay('fuel_p'),'1.5');assert.equal(display.alphaDisplay('defusing_p'),'1234.56789');
+  const unit=label=>`<small class="sui-unit">${label}</small>`;
+  assert.equal(display.alphaDisplay('fuel_p'),`1.5${unit('g')}`);assert.equal(display.alphaDisplay('defusing_p'),`1.23${unit('kg')}`);
   assert.equal(display.alphaDisplay('join_infusion_minimum_p'),'');
-  const profile=join_infusion_minimum_p=>GuildProfileViewModel.prototype.guildMinimumDisplay.call({guild:{join_infusion_minimum_p}});
-  assert.deepEqual([profile('1500000'),profile('0'),profile(null)],['1.5','0',''],'The guild page shows the same exact minimum');
+  const profile=join_infusion_minimum_p=>GuildProfileViewModel.prototype.guildMinimumDisplay.call({guild:{join_infusion_minimum_p},numberFormatter:display.numberFormatter});
+  assert.deepEqual([profile('1500000'),profile('0'),profile(null)],[`1.5${unit('g')}`,`0${unit('g')}`,''],'The guild page shows the same exact minimum');
   console.log('Reactor controls passed: exact native preview context, per-position rounding/health, vault limits, real Alpha/queue/view signing flow, whole-group committed correlation, rejection, unknown/reload, missed notifications, delayed indexing and navigation cleanup. No chain broadcast.');
 }
 main().then(()=>{process.exitCode=0;},error=>{console.error(error);process.exitCode=1;});

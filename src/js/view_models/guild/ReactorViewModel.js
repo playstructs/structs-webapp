@@ -6,7 +6,7 @@ import {PLAYER_TYPES} from "../../constants/PlayerTypes";
 import {CHAIN} from "../../constants/ChainConstants";
 import {exactQueryHeight, maxQueryHeight, validateSigningSnapshot} from "../../util/ChainProtocol";
 import {exactAlphaAmount} from "../../util/ReactorIntent";
-import {alphaDecimal, commissionAtoms} from "../../util/ReactorState";
+import {commissionAtoms} from "../../util/ReactorState";
 import {abortableDelay} from "../../util/AbortableDelay";
 import {EVENTS} from "../../constants/Events";
 import {startupReads} from "../../managers/StartupRecovery";
@@ -94,7 +94,7 @@ export class ReactorViewModel extends AbstractViewModel {
       [this.commissionId, this.commissionDisplay()],
       [this.guildMinimumId, this.alphaDisplay('join_infusion_minimum_p')],
     ]) {
-      document.getElementById(`${id}-value`).textContent = value;
+      document.getElementById(`${id}-value`).innerHTML = value;
     }
     document.getElementById(this.manageAlphaBtnId).classList.toggle('sui-mod-disabled', !this.canManage());
   }
@@ -199,21 +199,21 @@ export class ReactorViewModel extends AbstractViewModel {
 
   /**
    * @param {string} field an infusion field in ualpha
-   * @return {string} the exact amount in Alpha, since a fraction still counts
+   * @return {string} HTML: the exact amount in grams, since a fraction still counts
    */
   alphaDisplay(field) {
     const value = this.infusion[field];
-    return value === null || value === undefined ? '' : alphaDecimal(exactAlphaAmount(value));
+    return value === null || value === undefined ? '' : this.numberFormatter.formatAlphaHTML(exactAlphaAmount(value));
   }
 
   /**
-   * @return {string} the reactor's power in watts
+   * @return {string} HTML: the reactor's power
    */
   powerDisplay() {
     const value = this.infusion.power_p;
     return value === null || value === undefined
       ? ''
-      : this.numberFormatter.formatExact(exactAlphaAmount(value) / 1000n);
+      : this.numberFormatter.formatPowerHTML(exactAlphaAmount(value) / 1000n);
   }
 
   /**
@@ -361,8 +361,8 @@ export class ReactorViewModel extends AbstractViewModel {
                   </a>
                 </div>
                 <div>
-                  ${this.numberFormatter.format(this.guild.reactor_ratio)} <i class="sui-icon sui-icon-md sui-icon-energy"></i> /
-                  1 <i class="sui-icon sui-icon-md sui-icon-alpha-matter"></i>
+                  ${this.numberFormatter.formatPowerHTML(this.guild.reactor_ratio)} <i class="sui-icon sui-icon-md sui-icon-energy"></i> /
+                  ${this.numberFormatter.formatGramsHTML(1)} <i class="sui-icon sui-icon-md sui-icon-alpha-matter"></i>
                 </div>
               </div>
               <div class="sui-data-card-row">

@@ -130,7 +130,7 @@ export class AccountTransactionViewModel extends AbstractViewModel {
                       this.amountId,
                       'sui-icon-alpha-matter',
                       'Alpha Matter',
-                      this.numberFormatter.format(transaction.amount)
+                      this.numberFormatter.formatGramsHTML(transaction.amount)
                     )
                   }
                 </div>

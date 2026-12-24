@@ -41,15 +41,6 @@ export function reactorOwnerPower(power, commission) {
 }
 
 /**
- * @param {bigint} amount in ualpha
- * @return {string} the amount in Alpha, without trailing zeros
- */
-export function alphaDecimal(amount) {
-  const fraction = (amount % ALPHA).toString().padStart(6, '0').replace(/0+$/, '');
-  return `${amount / ALPHA}${fraction ? '.' + fraction : ''}`;
-}
-
-/**
  * Combine the native reactor context with the indexed infusion row. Both must
  * refer to the same height; the BigInt values stay local to the caller.
  *

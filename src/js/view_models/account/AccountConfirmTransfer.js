@@ -110,7 +110,7 @@ export class AccountConfirmTransfer extends AbstractViewModel {
   }
 
   render () {
-    const amount = this.numberFormatter.format(this.gameState.transferAmount);
+    const amount = this.numberFormatter.formatGramsHTML(this.gameState.transferAmount);
 
     MenuPage.enablePageTemplate(MenuPage.navItemAccountId);
 

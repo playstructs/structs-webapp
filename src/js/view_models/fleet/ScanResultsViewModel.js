@@ -96,7 +96,7 @@ export class ScanResultsViewModel extends AbstractViewModel {
   renderResourcesHTML(playerSearchResultDTO) {
     const ore = `
             <div class="sui-resource">
-              <span>${this.numberFormatter.format(playerSearchResultDTO.ore)}</span>
+              <span>${this.numberFormatter.formatGramsHTML(playerSearchResultDTO.ore)}</span>
               <i class="sui-icon sui-icon-alpha-ore"></i>
             </div>
     `;
@@ -118,7 +118,7 @@ export class ScanResultsViewModel extends AbstractViewModel {
 
     return `
             <div class="sui-resource">
-              <span>${this.numberFormatter.format(playerSearchResultDTO.undiscovered_ore)}</span>
+              <span>${this.numberFormatter.formatGramsHTML(playerSearchResultDTO.undiscovered_ore)}</span>
               <i class="sui-icon sui-icon-undiscovered-ore"></i>
             </div>
             ${ore}

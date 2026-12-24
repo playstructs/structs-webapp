@@ -39,6 +39,7 @@ import {ObjectivesFoundationTest} from "./ObjectivesFoundationTest";
 import {TickerTest} from "./TickerTest";
 import {JournalTest} from "./JournalTest";
 import {ObjectivesTest} from "./ObjectivesTest";
+import {AlphaAmountsTest} from "./AlphaAmountsTest";
 
 (new NumberFormatterTest()).run();
 (new PermissionManagerTest()).run();
@@ -80,5 +81,6 @@ import {ObjectivesTest} from "./ObjectivesTest";
 (new TickerTest()).run();
 (new JournalTest()).run();
 (new ObjectivesTest()).run();
+(new AlphaAmountsTest()).run();
 
 (new APIReadinessTest()).run();

@@ -7,7 +7,7 @@ import {MenuWaitingOptions} from "../../options/MenuWaitingOptions";
 import {MenuWaitingViewModel} from "../generic/MenuWaitingViewModel";
 import {PLAYER_TYPES} from "../../constants/PlayerTypes";
 import {TX_STATUS} from "../../models/SigningTransaction";
-import {reactorPreview, reactorStep, alphaDecimal} from "../../util/ReactorState";
+import {reactorPreview, reactorStep} from "../../util/ReactorState";
 import {waitForReactorRefresh} from "../../util/ReactorCompletion";
 import {pollUntil} from "../../util/PollUntil";
 
@@ -56,21 +56,21 @@ export class ManageAlphaViewModel extends AbstractViewModel {
   }
 
   /**
-   * @return {string} the expected energy at the current target, or '' when it cannot be previewed
+   * @return {string} HTML: the expected energy at the current target, or '' when it cannot be previewed
    */
   calculateEnergy() {
     try {
-      return this.state ? this.numberFormatter.formatExact(reactorPreview(this.state, this.targetFuel)) : '';
+      return this.state ? this.numberFormatter.formatPowerHTML(reactorPreview(this.state, this.targetFuel)) : '';
     } catch {
       return '';
     }
   }
 
   /**
-   * @return {string} the exact Alpha at the current target
+   * @return {string} HTML: the exact grams at the current target, so every step shows
    */
   targetDisplay() {
-    return this.targetFuel === null ? '' : alphaDecimal(this.targetFuel);
+    return this.targetFuel === null ? '' : this.numberFormatter.formatAlphaExactHTML(this.targetFuel);
   }
 
   /**
@@ -148,7 +148,7 @@ export class ManageAlphaViewModel extends AbstractViewModel {
         this.infusion = infusion;
         this.state = state;
         this.targetFuel = state.fuel;
-        this.joinInfusionMinimum = alphaDecimal(state.minimum);
+        this.joinInfusionMinimum = this.numberFormatter.formatAlphaExactHTML(state.minimum);
         this.ready = true;
         this.postToggleRender();
         return true;
@@ -194,8 +194,8 @@ export class ManageAlphaViewModel extends AbstractViewModel {
       errorElm.classList.add('hidden');
     }
 
-    document.querySelector('.manage-alpha-error span').innerText = `The Guild Minimum is ${this.joinInfusionMinimum} Alpha Matter.`;
-    alphaInfusedValue.innerText = this.targetDisplay();
+    document.querySelector('.manage-alpha-error span').innerHTML = `The Guild Minimum is ${this.joinInfusionMinimum} Alpha Matter.`;
+    alphaInfusedValue.innerHTML = this.targetDisplay();
     energyValue.innerHTML = `${this.calculateEnergy()}`;
   }
 

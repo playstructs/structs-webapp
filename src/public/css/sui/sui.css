@@ -2711,6 +2711,12 @@ label.sui-form-element-group-label {
   line-height: 12px;
 }
 
+/* Headers are all caps, where a gram would read as a giga: "1G". */
+.sui-text-header .sui-unit {
+  font-family: 'DirectiveZero', sans-serif;
+  text-transform: none;
+}
+
 /*
  * Map ticker (Figma Ticker 1618:383794): one translucent box, 8px padding and
  * 8px between lines. The text shadow is part of the design.
