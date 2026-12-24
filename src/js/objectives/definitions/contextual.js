@@ -1,5 +1,6 @@
 import {lines, needs, reward, SPEAKERS} from "./builders";
 import {TASK_TYPES} from "../../constants/TaskTypes";
+import {OBJECTIVE_FACTS} from "../../grass_listeners/ObjectiveFactListener";
 
 const {SNCORP, NOTICE} = SPEAKERS;
 
@@ -8,7 +9,7 @@ export const CONTEXTUAL_OBJECTIVES = [
   {
     id: 'contextual.new-cmd-ship',
     branch: 'contextual',
-    // Triggered by seeing the CMD Ship destroyed, or by starting without one.
+    // Triggered by seeing the CMD Ship destroyed, or by returning to find it gone.
     prerequisites: [needs.triggerSeen('intro'), needs.triggerSeen('cmd-ship-destroyed')],
     completion: needs.commandShipAlive(),
     acquisitionDialogue: lines('contextual.new-cmd-ship', 'acq', 3, [SNCORP, SNCORP, NOTICE]),
@@ -19,7 +20,8 @@ export const CONTEXTUAL_OBJECTIVES = [
   {
     id: 'contextual.new-planet',
     branch: 'contextual',
-    prerequisites: [needs.triggerSeen('intro'), needs.planetDepleted()],
+    // An ore count that has not arrived reads as none left, so the player must have mined.
+    prerequisites: [needs.triggerSeen('intro'), needs.history(OBJECTIVE_FACTS.MINED), needs.planetDepleted()],
     context: {planetId: 'currentPlanetId'},
     completion: needs.planetChanged(),
     acquisitionDialogue: lines('contextual.new-planet', 'acq', 4, [SNCORP, SNCORP, SNCORP, NOTICE]),

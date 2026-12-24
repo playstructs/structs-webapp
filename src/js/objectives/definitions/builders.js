@@ -8,6 +8,7 @@
 export const SPEAKERS = {
   SNCORP: 'sncorp',
   NOTICE: 'notice',
+  HINT: 'hint',
   JOURNAL: 'journal',
   ARRIVAL: 'arrival',
   RELAY: 'relay',

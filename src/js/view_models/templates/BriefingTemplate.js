@@ -13,8 +13,8 @@ import {MapDialogueInterrupted} from "../../framework/MapDialogue";
  * 10762:1179432). Built like HRBotTalkingTemplate: a title-only nav, a screen,
  * and the menu's dialogue panel for the line.
  *
- * Those prototype frames are flattened images in Figma, so their inner spacing
- * is matched by eye.
+ * Those prototype frames are flattened images in Figma, so their spacing and
+ * colours are measured from the pixels.
  */
 export class BriefingTemplate {
 
@@ -25,16 +25,24 @@ export class BriefingTemplate {
   static ALPHA_BASE_COLUMNS = [
     ['Command Ship', null, null],
     ['Ore Extractor', 'Ore Refinery', 'Planetary Defense Cannon'],
-    ['Destroyer', 'Starfighter', 'Tank'],
-    ['Frigate', 'Pursuit Fighter', 'Mobile Artillery'],
+    ['Battleship', 'Stealth Bomber', 'Tank'],
+    ['Frigate', 'High Altitude Interceptor', 'Mobile Artillery'],
   ];
 
-  /** Which columns each Alpha Base step fills, and which it highlights. */
+  /** Which columns each Alpha Base step fills, and which it highlights. The grid draws in on the first. */
   static ALPHA_BASE_STEPS = {
-    'alpha-base-1': {filled: 1, highlighted: [0]},
+    'alpha-base-1': {filled: 1, highlighted: [0], drawsIn: true},
     'alpha-base-2': {filled: 2, highlighted: [1]},
     'alpha-base-3': {filled: 4, highlighted: [2, 3]},
   };
+
+  /** Washes the Structs in the grid with teal, less so in the highlighted columns (main.css). */
+  static TINTS_HTML = `
+    <svg class="briefing-tints" aria-hidden="true" color-interpolation-filters="sRGB">
+      <filter id="briefing-tint"><feColorMatrix values="0.68 0 0 0 0.05  0 0.68 0 0 0.31  0 0 0.68 0 0.25  0 0 0 1 0"/></filter>
+      <filter id="briefing-tint-active"><feColorMatrix values="0.65 0 0 0 0.2  0 0.65 0 0 0.345  0 0 0.65 0 0.32  0 0 0 1 0"/></filter>
+    </svg>
+  `;
 
   /**
    * @param {GameState} gameState
@@ -69,6 +77,7 @@ export class BriefingTemplate {
       return {
         label: this.planetName(),
         html: `
+          <div class="generic-space-background"></div>
           <div class="briefing-screen briefing-planet-scan">
             <div class="briefing-planet-art" aria-hidden="true">
               <img src="/img/briefing/planet-scan.png" alt="">
@@ -111,11 +120,31 @@ export class BriefingTemplate {
       `).join('');
       return {
         label: t('briefing.alpha-base'),
-        html: `<div class="briefing-screen briefing-alpha-base"><div class="briefing-grid">${columns}</div></div>`,
+        html: `
+          <div class="briefing-dark-background"></div>
+          ${step.drawsIn ? '<div class="lottie-scan-lines-wrapper"><div id="lottie-scan-lines"></div></div>' : ''}
+          ${BriefingTemplate.TINTS_HTML}
+          <div class="briefing-screen briefing-alpha-base"><div class="briefing-grid">${columns}</div></div>
+        `,
       };
     }
 
     return {label: '', html: ''};
+  }
+
+  /** The transition the signup orientation uses, for a screen that draws in. */
+  static playScanLines() {
+    const container = document.getElementById('lottie-scan-lines');
+    if (!container || !window.lottie) {
+      return;
+    }
+    window.lottie.loadAnimation({
+      container,
+      renderer: 'svg',
+      loop: false,
+      autoplay: true,
+      path: '/lottie/transition-scan-lines/data.json'
+    }).addEventListener('complete', () => container.classList.add('hidden'));
   }
 
   /**
@@ -135,6 +164,9 @@ export class BriefingTemplate {
     MenuPage.disableCloseBtn();
     MenuPage.setBodyContent(`<div class="full-screen-content-container briefing-container">${html}</div>`);
     MenuPage.useOpaqueBackground();
+    if (BriefingTemplate.ALPHA_BASE_STEPS[screenId]?.drawsIn) {
+      BriefingTemplate.playScanLines();
+    }
 
     MenuPage.setDialogueIndicatorContent(speaker.indicatorHTML);
     speaker.onIndicatorMounted?.(document.getElementById(MenuPage.dialogueIndicatorContentId));

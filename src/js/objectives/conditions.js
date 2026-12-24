@@ -25,6 +25,7 @@ export const STRUCT_PREDICATES = {
 /** Values an objective captures when acquired (definition.context = {key: source}). */
 export const CONTEXT_SOURCES = {
   commandShipAmbit: gameState => commandShip(gameState)?.operating_ambit ?? null,
+  commandShipId: gameState => commandShip(gameState)?.id ?? null,
   currentPlanetId: gameState => loadedPlanetId(gameState),
 };
 
@@ -110,10 +111,19 @@ const CHECKS = {
     const id = keyPlayer(gameState).fleet?.command_struct;
     return !!id && builtStructs(gameState).some(struct => struct.protected_struct_id === id);
   },
-  'cmd-ship-moved': (requirement, {gameState, entry}) => {
-    const ambit = commandShip(gameState)?.operating_ambit;
-    const from = entry?.x?.cmdAmbit;
-    return !!ambit && !!from && ambit !== from;
+  /**
+   * The ship was seen moving, or is not where it was when the objective was given.
+   * Only the same ship can be compared: a replacement deployed to another
+   * battleground has not moved there.
+   */
+  'cmd-ship-moved': (requirement, {state, gameState, entry, objectiveId}) => {
+    if (state.s?.[`signal.${objectiveId}`]) {
+      return true;
+    }
+    const ship = commandShip(gameState);
+    const {cmdAmbit: from, cmdShipId} = entry?.x ?? {};
+    return !!ship?.operating_ambit && !!from && ship.operating_ambit !== from
+      && (cmdShipId === undefined || cmdShipId === ship.id);
   },
   'command-ship-alive': (requirement, {gameState}) => keyPlayer(gameState).isCommandStructAlive?.() === true,
   'planet-depleted': (requirement, {gameState}) => {

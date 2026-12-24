@@ -406,6 +406,7 @@ export class ObjectivesTest extends DTestSuite {
     // Planet depleted, then a new planet. As NewPlanetListener does it, the
     // player's planet_id changes before the new planet loads; picked up in that
     // gap, the objective still records the depleted planet.
+    engine.recordFact('mined', NOW);
     keyPlayer.planet.undiscovered_ore = 0;
     keyPlayer.player.planet_id = '2-7';
     engine.evaluate();
@@ -667,6 +668,118 @@ export class ObjectivesTest extends DTestSuite {
     } finally {
       engine.stop();
     }
+  });
+
+  aShipThatHasNotLoadedIsNotLostTest = new DTest('aShipThatHasNotLoadedIsNotLostTest', async function() {
+    const none = {command_struct: ''};
+    const cases = [
+      // Signup: the fleet is here, the ship is not in the history yet.
+      {fleet: none, facts: {struct_types: {}}, lost: false},
+      // In the history, but too new for its absence to mean anything.
+      {fleet: none, facts: {struct_types: {'Command Ship': NOW - 60000}}, lost: false},
+      // The fleet names a ship this page has not loaded.
+      {fleet: {command_struct: '5-1'}, facts: {struct_types: {'Command Ship': NOW - 86400000}}, lost: false},
+      // The ship reaches the page while its history is being read.
+      {fleet: none, facts: {struct_types: {'Command Ship': NOW - 86400000}}, late: true, lost: false},
+      // Lost while the page was closed: they had one yesterday.
+      {fleet: none, facts: {struct_types: {'Command Ship': NOW - 86400000}}, lost: true},
+    ];
+
+    for (const {fleet, facts, late, lost} of cases) {
+      const {gameState, keyPlayer} = makeWorld();
+      const ship = keyPlayer.structs['5-1'];
+      const arrive = () => {
+        keyPlayer.fleet = {command_struct: '5-1'};
+        keyPlayer.structs = {'5-1': ship};
+      };
+      keyPlayer.fleet = fleet;
+      keyPlayer.structs = {};
+      const store = makeStore({v: 1, e: 0, s: {catchup: NOW, arrival: NOW, intro: NOW, 'trigger.intro': NOW}});
+      const {engine} = makeEngine(store, gameState);
+      engine.ready = false;
+      engine.guildAPI = {getObjectiveFacts: async () => {
+        if (late) {
+          arrive();
+        }
+        return facts;
+      }};
+
+      await engine.start();
+      await settle();
+      engine.stop();
+      this.assertEquals(!!store.state.s['trigger.cmd-ship-destroyed'], lost);
+      this.assertEquals(has(store.state, 'contextual.new-cmd-ship', 'a'), lost);
+
+      // Its arrival is not the replacement of a ship nobody lost.
+      arrive();
+      engine.evaluate();
+      this.assertEquals(has(store.state, 'contextual.new-cmd-ship', 'c'), lost);
+    }
+  });
+
+  arrivalPlaysUntilItHasBeenSeenTest = new DTest('arrivalPlaysUntilItHasBeenSeenTest', async function() {
+    const cases = [
+      // New, with or without the tutorial, and again after a reload part way through.
+      {seen: {}, plays: 'arrival,intro'},
+      {seen: {arrival: NOW}, plays: 'intro'},
+      {seen: {arrival: NOW, intro: NOW}, plays: ''},
+      // Playing already, from before every new player got the briefing.
+      {seen: {intro: NOW}, plays: ''},
+    ];
+
+    for (const {seen, plays} of cases) {
+      const {gameState} = makeWorld();
+      const store = makeStore({v: 1, e: 0, s: {catchup: NOW, ...seen}});
+      const {engine, sequences} = makeEngine(store, gameState);
+      engine.ready = false;
+
+      await engine.start();
+      engine.stop();
+      this.assertEquals(sequences.map(sequence => sequence.id).join(), plays);
+    }
+  });
+
+  aReplacementCmdShipHasNotMovedTest = new DTest('aReplacementCmdShipHasNotMovedTest', function() {
+    const {gameState, keyPlayer} = makeWorld();
+    const store = makeStore({v: 1, e: 0, s: {catchup: NOW, arrival: NOW, intro: NOW, 'trigger.intro': NOW}, o: {
+      'combat.deploy-tank': {a: NOW, c: NOW}, 'combat.defend-cmd-ship': {a: NOW, c: NOW},
+    }});
+    const {engine} = makeEngine(store, gameState);
+    engine.start();
+    try {
+      engine.evaluate();
+      this.assertEquals(has(store.state, 'combat.move-cmd-ship', 'a'), true);
+
+      // The ship in space is lost and its replacement is deployed on land.
+      keyPlayer.structs = {'5-9': makeStruct('5-9', 'Command Ship', {operating_ambit: 'land'})};
+      keyPlayer.fleet.command_struct = '5-9';
+      engine.evaluate();
+      this.assertEquals(has(store.state, 'combat.move-cmd-ship', 'c'), false);
+
+      const moved = (struct, previousAmbit) => window.dispatchEvent(gameEvent(EVENTS.STRUCT_MOVED, {struct, previousAmbit}));
+      moved(makeStruct('5-4', 'Tank'), 'air');
+      this.assertEquals(has(store.state, 'combat.move-cmd-ship', 'c'), false);
+
+      // Moving the replacement counts, even back to where the first one was.
+      keyPlayer.structs['5-9'].operating_ambit = 'space';
+      moved(keyPlayer.structs['5-9'], 'land');
+      this.assertEquals(has(store.state, 'combat.move-cmd-ship', 'c'), true);
+    } finally {
+      engine.stop();
+    }
+  });
+
+  anOreCountThatHasNotArrivedIsNotADepletedPlanetTest = new DTest('anOreCountThatHasNotArrivedIsNotADepletedPlanetTest', function() {
+    const {gameState, keyPlayer} = makeWorld();
+    const store = makeStore({v: 1, e: 0, s: {catchup: NOW, arrival: NOW, intro: NOW, 'trigger.intro': NOW}});
+    const {engine} = makeEngine(store, gameState);
+
+    keyPlayer.planet.undiscovered_ore = 0;
+    engine.evaluate();
+    this.assertEquals(has(store.state, 'contextual.new-planet', 'a'), false);
+
+    engine.recordFact('mined', NOW);
+    this.assertEquals(has(store.state, 'contextual.new-planet', 'a'), true);
   });
 
   gameEventsDriveTheEngineAndNothingIsLostBeforeStartTest = new DTest('gameEventsDriveTheEngineAndNothingIsLostBeforeStartTest', function() {

@@ -415,8 +415,6 @@ async function startApplication() {
   } else {
     const tutorialExit = TutorialMode.consumeExited();
     const returningFromTutorial = tutorialExit !== null;
-    // The Performance Review opens with the arrival briefing after the tutorial's FTL jump.
-    objectiveServices.arrivedFromTutorial = tutorialExit === TutorialMode.EXIT_COMPLETED;
     const savedAddress = gameState.signingAccount?.address;
     const savedPlayerId = gameState.keyPlayers[PLAYER_TYPES.PLAYER].id;
     const current = startupRecovery.current;

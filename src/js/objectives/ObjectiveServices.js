@@ -63,8 +63,6 @@ export class ObjectiveServices {
     this.lifecycle = null;
     this.engine = null;
     this.director = null;
-    /** Set by index.js on the first boot after finishing the tutorial. */
-    this.arrivedFromTutorial = false;
   }
 
   /** Listens for the moments the player has a planet. Call once at startup. */
@@ -153,7 +151,7 @@ export class ObjectiveServices {
         this.engine?.requestEvaluate();
       }
     });
-    this.engine.start({arrivedFromTutorial: this.arrivedFromTutorial})
+    this.engine.start()
       .then(() => this.updateObjectivesButton())
       .catch(error => console.warn('[Objectives] engine failed to start:', error));
   }
