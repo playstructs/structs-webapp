@@ -2,6 +2,7 @@
 
 namespace App\Oidc;
 
+use App\Constant\RegexPattern;
 use RuntimeException;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -52,7 +53,9 @@ class OidcConfig
         #[Autowire(env: 'OIDC_ENCRYPTION_KEY')]
         private readonly string $encryptionKey,
         #[Autowire('%kernel.project_dir%')]
-        private readonly string $projectDir
+        private readonly string $projectDir,
+        #[Autowire(env: 'OIDC_MAS_GUILD_IDS')]
+        private readonly string $masGuildIds = ''
     ) {
     }
 
@@ -83,6 +86,22 @@ class OidcConfig
     public function getMasRedirectUri(): string
     {
         return $this->masRedirectUri;
+    }
+
+    /**
+     * Guilds that share the default client's Matrix server, on top of the one
+     * that client was seeded with.
+     *
+     * Stated by the operator rather than read from guild metadata: a guild
+     * writes its own metadata, so naming this server there must not be enough
+     * to be let in. A malformed entry is dropped here, and reported by
+     * findConfigurationErrors(), so a typo never widens access.
+     *
+     * @return string[]
+     */
+    public function getMasGuildIds(): array
+    {
+        return array_values(array_unique(array_filter($this->masGuildIdEntries(), $this->isGuildId(...))));
     }
 
     public function getKeyId(): string
@@ -158,6 +177,12 @@ class OidcConfig
             $errors[] = 'OIDC_MAS_REDIRECT_URI is not set';
         }
 
+        foreach ($this->masGuildIdEntries() as $entry) {
+            if (!$this->isGuildId($entry)) {
+                $errors[] = "OIDC_MAS_GUILD_IDS contains '{$entry}', which is not a guild id such as 0-5";
+            }
+        }
+
         if ($this->encryptionKey === '') {
             $errors[] = 'OIDC_ENCRYPTION_KEY is not set';
         }
@@ -171,6 +196,22 @@ class OidcConfig
         }
 
         return $errors;
+    }
+
+    /**
+     * @return string[]
+     */
+    private function masGuildIdEntries(): array
+    {
+        return array_values(array_filter(
+            array_map('trim', explode(',', $this->masGuildIds)),
+            static fn (string $entry): bool => $entry !== ''
+        ));
+    }
+
+    private function isGuildId(string $value): bool
+    {
+        return preg_match(RegexPattern::GUILD_ID, $value) === 1;
     }
 
     private function absolutePath(string $path): string

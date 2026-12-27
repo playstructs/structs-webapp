@@ -195,7 +195,7 @@ class OidcController extends AbstractController
         // guild left after the token was issued must stop resolving identity
         // before the token's own hour is up.
         $player = is_string($playerId) && $client instanceof ClientEntity
-            ? $this->claimsManager->findEligiblePlayer($playerId, $client->getGuildId())
+            ? $this->claimsManager->findEligiblePlayer($playerId, $client->getGuildIds())
             : null;
 
         if ($player === null) {
@@ -238,20 +238,23 @@ class OidcController extends AbstractController
                 return $this->redirectToLogin($queryParameters);
             }
 
-            $guildId = $this->guildIdFor($authRequest);
+            $client = $this->clientFor($authRequest);
+            $guildId = $this->sessionGuildId($request);
 
             // The session records which guild the player signed in to. On a
-            // webapp serving several guilds it can disagree with the guild this
-            // client serves, and a session for one guild must not authorise a
-            // login to another guild's chat.
-            if ($this->sessionGuildId($request) !== $guildId) {
+            // webapp serving several guilds it can be one this client does not
+            // serve, and a session for one guild must not authorise a login to
+            // another guild's chat.
+            if ($guildId === null || !$client->servesGuild($guildId)) {
                 throw OAuthServerException::accessDenied(
-                    'This session was not established for the guild this client serves',
+                    'This session was not established for a guild this client serves',
                     $authRequest->getRedirectUri()
                 );
             }
 
-            $player = $this->claimsManager->findEligiblePlayer($playerId, $guildId);
+            // Only the session's guild, not every guild the client serves: the
+            // player must belong to the guild they signed in to.
+            $player = $this->claimsManager->findEligiblePlayer($playerId, [$guildId]);
 
             if ($player === null) {
                 throw OAuthServerException::accessDenied(
@@ -392,13 +395,13 @@ class OidcController extends AbstractController
     }
 
     /**
-     * The guild a client is registered to serve. Anything other than our own
+     * The client, which knows the guilds it serves. Anything other than our own
      * client entity cannot be scoped to a guild, so it is refused rather than
      * defaulted.
      *
      * @throws OAuthServerException
      */
-    private function guildIdFor(AuthorizationRequestInterface $authRequest): string
+    private function clientFor(AuthorizationRequestInterface $authRequest): ClientEntity
     {
         $client = $authRequest->getClient();
 
@@ -406,7 +409,7 @@ class OidcController extends AbstractController
             throw OAuthServerException::serverError('OAuth client is not bound to a guild');
         }
 
-        return $client->getGuildId();
+        return $client;
     }
 
     /**

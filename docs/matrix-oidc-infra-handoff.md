@@ -21,15 +21,36 @@ return 404. That is the intended state for a guild that does not run chat.
 
 ## Deployment shapes
 
-Two are supported, and they differ only in how many clients get registered.
+Three are supported. They differ in how many Matrix servers there are, and so in
+how many clients get registered.
 
 **A guild running its own webapp.** One issuer, one registered client, one
 Matrix server. `bin/console app:oidc:seed-client` with no arguments does the
 right thing: it reads the client from the environment and infers the guild from
 whichever guild is flagged as this deployment's own infrastructure.
 
-**A shared, white-labeled webapp serving several guilds.** One issuer, one
-signing key, and one registered client per guild — run the seed command once per
+**Several guilds sharing one Matrix server.** One issuer, one registered client,
+one Matrix server. Seed the client as above, then list the other guilds in
+`OIDC_MAS_GUILD_IDS`:
+
+```bash
+OIDC_MAS_GUILD_IDS='0-5,0-14'
+```
+
+Players of every listed guild can then sign in through the client named by
+`OIDC_MAS_CLIENT_ID`, and `/api/chat/room/ensure` makes fleet and planet rooms
+for them. The guild the client was seeded with is always included. Nothing
+changes in MAS or Synapse and the client does not need re-seeding; the list is
+read from the environment, so it takes effect when the webapp restarts with it.
+
+Sharing is safe for identities because the Matrix localpart is the chain player
+ID, which is unique across guilds. The list is deliberately not derived from
+`guild_meta`: a guild writes its own metadata, so naming this server there must
+not be enough to be let in. Remove a guild from the list and its players can no
+longer sign in; Matrix sessions they already hold are not ended.
+
+**A shared, white-labeled webapp serving guilds with their own Matrix servers.**
+One issuer, one signing key, and one registered client per guild — run the seed command once per
 guild with explicit options. Each client is bound to a `guild_id` and can only
 authenticate players of that guild, so a guild can have Matrix chat without
 running the API infrastructure and without gaining any ability to mint
@@ -98,7 +119,7 @@ bin/console app:oidc:seed-client \
     --secret="$MAS_CLIENT_SECRET"
 ```
 
-Repeat step 3 per guild on a shared webapp. Each guild needs its own
+Repeat step 3 per Matrix server on a shared webapp. Each one needs its own
 `--client-id` and its own secret; reusing either would let one guild's MAS
 present as another's.
 
@@ -116,6 +137,7 @@ Set on the guild webapp:
 | `OIDC_ENABLED` | `true` |
 | `OIDC_ISSUER` | `https://<webapp-host>`, no trailing slash |
 | `OIDC_MAS_CLIENT_ID` | default client id; ignored when `--client-id` is passed |
+| `OIDC_MAS_GUILD_IDS` | comma-separated guilds that share the default client's Matrix server; empty means only the guild it was seeded with |
 | `OIDC_MAS_CLIENT_SECRET` | default secret; ignored when `--secret` is passed |
 | `OIDC_MAS_REDIRECT_URI` | default callback; ignored when `--redirect-uri` is passed |
 | `OIDC_JWT_PRIVATE_KEY_PATH` | path to the mounted private key |
@@ -172,7 +194,7 @@ Present in the ID token and at the userinfo endpoint:
 | `preferred_username` | `player.username` | omitted when unset; players may change it |
 | `name` | `player.username` | same value, for clients that read `name` |
 | `picture` | `player.pfp` | omitted when unset |
-| `guild_id` | `player.guild_id` | always equals the guild the client is registered to |
+| `guild_id` | `player.guild_id` | the player's own guild, always one the client serves |
 | `primary_address` | `player.primary_address` | descriptive only, never identifying |
 
 Everything except `sub` requires the `profile` scope, and everything except
@@ -186,7 +208,8 @@ authorization request.
 A code is issued only when the player, at that moment:
 
 - has a live webapp session established by a Cosmos signature login;
-- signed in to the same guild the requesting client is registered for;
+- signed in to a guild the requesting client serves: the one it is registered
+  for, or one listed in `OIDC_MAS_GUILD_IDS` if it is the default client;
 - is a member of that guild; and
 - holds at least one `structs.player_address` row with status `approved` there.
 
@@ -249,7 +272,8 @@ error, never a redirect.
 
 `continue` is optional and is not an open redirect: it is accepted only when its
 origin (scheme, host, port) matches a redirect URI registered for an enabled OIDC
-client of the `guild_id` being logged in to — in practice, the guild's own MAS.
+client that serves the `guild_id` being logged in to — in practice, the MAS that
+guild uses.
 Anything else is refused with `400` and `continue_not_allowed`, before the
 signature is checked and before any cookie is set. A guild with
 `OIDC_ENABLED=false` refuses every `continue`.
@@ -311,7 +335,7 @@ Checks, in order, and what each refuses with:
 | 401 | `timestamp_expired` | `unix_timestamp` older than 600 s |
 | 401 | `signature_validation_failed` | the signature does not verify |
 | 502 | `signature_validation_unavailable` | structsd could not be asked |
-| 403 | `not_guild_member` | the guild's MAS is not the one registered here, the address is not approved for the guild, or the player is not an eligible member (the `/oauth/userinfo` rule) |
+| 403 | `not_guild_member` | the guild is not served by the MAS registered here (see `OIDC_MAS_GUILD_IDS`), the address is not approved for the guild, or the player is not an eligible member (the `/oauth/userinfo` rule) |
 | 401 | `signature_reused` | the same signature already produced a session; each is single-use for its 600 s |
 | 502 | `matrix_unavailable` | MAS or the homeserver failed; the message names the step: `authorize`, `guild_authorize`, `consent`, `callback`, `token`, `whoami` |
 

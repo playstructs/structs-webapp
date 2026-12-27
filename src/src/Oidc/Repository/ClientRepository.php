@@ -3,6 +3,7 @@
 namespace App\Oidc\Repository;
 
 use App\Oidc\Entity\ClientEntity;
+use App\Oidc\OidcConfig;
 use Doctrine\DBAL\Exception;
 use Doctrine\ORM\EntityManagerInterface;
 use League\OAuth2\Server\Entities\ClientEntityInterface;
@@ -17,8 +18,10 @@ class ClientRepository implements ClientRepositoryInterface
      */
     public const array GRANT_TYPES = ['authorization_code'];
 
-    public function __construct(private readonly EntityManagerInterface $entityManager)
-    {
+    public function __construct(
+        private readonly EntityManagerInterface $entityManager,
+        private readonly OidcConfig $config
+    ) {
     }
 
     public function getClientEntity(string $clientIdentifier): ?ClientEntityInterface
@@ -54,7 +57,8 @@ class ClientRepository implements ClientRepositoryInterface
     }
 
     /**
-     * Every redirect URI registered by an enabled client bound to this guild.
+     * Every redirect URI registered by an enabled client that serves this
+     * guild: one bound to it, or the shared client when the guild is listed.
      *
      * Used to work out where the guild's own auth server lives without a
      * second piece of configuration: MAS's callback is already registered here,
@@ -66,14 +70,22 @@ class ClientRepository implements ClientRepositoryInterface
      */
     public function findRedirectUrisForGuild(string $guildId): array
     {
+        $filter = 'guild_id = :guild_id';
+        $params = ['guild_id' => $guildId];
+
+        if (in_array($guildId, $this->config->getMasGuildIds(), true)) {
+            $filter = '(guild_id = :guild_id OR client_id = :shared_client_id)';
+            $params['shared_client_id'] = $this->config->getMasClientId();
+        }
+
         $rows = $this->entityManager->getConnection()->fetchAllAssociative(
-            '
+            "
             SELECT redirect_uris
             FROM oidc_client
-            WHERE guild_id = :guild_id
+            WHERE {$filter}
               AND enabled = TRUE
-            ',
-            ['guild_id' => $guildId]
+            ",
+            $params
         );
 
         $uris = [];
@@ -161,13 +173,26 @@ class ClientRepository implements ClientRepositoryInterface
     {
         return new ClientEntity(
             (string) $row['client_id'],
-            (string) $row['guild_id'],
+            $this->guildIdsFor((string) $row['client_id'], (string) $row['guild_id']),
             (string) ($row['name'] ?? $row['client_id']),
             $this->toList($row['redirect_uris']),
             self::GRANT_TYPES,
             $this->toList($row['scopes']),
             (bool) $row['is_confidential']
         );
+    }
+
+    /**
+     * The guild a client is bound to, plus the listed ones when it is the
+     * client the list belongs to. Any other client keeps to its own guild.
+     *
+     * @return string[]
+     */
+    public function guildIdsFor(string $clientIdentifier, string $boundGuildId): array
+    {
+        $shared = $clientIdentifier === $this->config->getMasClientId() ? $this->config->getMasGuildIds() : [];
+
+        return array_values(array_unique([$boundGuildId, ...$shared]));
     }
 
     /**

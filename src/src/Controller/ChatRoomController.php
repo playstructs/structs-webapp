@@ -18,7 +18,7 @@ use Throwable;
 /**
  * Chat clients call this instead of creating fleet/planet rooms themselves.
  *
- * Players of this guild use their webapp session. Players of other guilds have
+ * Players of guilds hosted here use their webapp session. Other players have
  * no session here, so they sign CHATROOM{kind}{id}ADDRESS{address}DATETIME{ts}
  * with their chain key. The route sits outside the session firewall for that
  * reason and authenticates here instead.
@@ -56,7 +56,7 @@ class ChatRoomController extends AbstractController
             return $this->error(Response::HTTP_NOT_FOUND, 'object_not_found', "No {$kind} {$id} on chain");
         }
 
-        if ($owner['owner_guild_id'] !== $chatRoomManager->findLocalGuildId()) {
+        if (!$chatRoomManager->hostsGuild($owner['owner_guild_id'])) {
             $content = new ApiResponseContentDto();
             $content->errors = ['owner_in_other_guild' => 'Ask the owner guild'];
             $content->data = [

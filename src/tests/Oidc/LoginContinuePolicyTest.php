@@ -80,6 +80,19 @@ class LoginContinuePolicyTest extends TestCase
         self::assertTrue($policy->isAllowed('https://auth.other-guild.example/authorize', '0-2'));
     }
 
+    public function testAListedGuildContinuesToTheSharedAuthServer(): void
+    {
+        $policy = $this->policy([self::GUILD_ID => [self::MAS_CALLBACK]], masGuildIds: '0-1,0-14');
+
+        self::assertTrue($policy->isAllowed('https://auth.beta.playstructs.com/authorize', self::GUILD_ID));
+        self::assertTrue($policy->isAllowed('https://auth.beta.playstructs.com/authorize', '0-14'));
+        self::assertFalse($policy->isAllowed('https://evil.example/authorize', '0-14'));
+        self::assertFalse(
+            $policy->isAllowed('https://auth.beta.playstructs.com/authorize', '0-9'),
+            'A guild that is not listed must stay refused'
+        );
+    }
+
     public function testNothingIsAllowedWhenTheProviderIsDisabled(): void
     {
         $policy = $this->policy([self::GUILD_ID => [self::MAS_CALLBACK]], enabled: false);
@@ -98,7 +111,10 @@ class LoginContinuePolicyTest extends TestCase
         $connection->method('fetchAllAssociative')
             ->willThrowException(new class('relation "oidc_client" does not exist') extends DbalException {});
 
-        $policy = new LoginContinuePolicy($this->config(true), new ClientRepository($this->entityManager($connection)));
+        $policy = new LoginContinuePolicy(
+            $this->config(true),
+            new ClientRepository($this->entityManager($connection), $this->config(true))
+        );
 
         self::assertFalse($policy->isAllowed('https://auth.beta.playstructs.com/authorize', self::GUILD_ID));
     }
@@ -106,7 +122,7 @@ class LoginContinuePolicyTest extends TestCase
     /**
      * @param array<string, string[]> $redirectUrisByGuild
      */
-    private function policy(array $redirectUrisByGuild, bool $enabled = true): LoginContinuePolicy
+    private function policy(array $redirectUrisByGuild, bool $enabled = true, string $masGuildIds = ''): LoginContinuePolicy
     {
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchAllAssociative')
@@ -114,15 +130,21 @@ class LoginContinuePolicyTest extends TestCase
                 self::assertStringContainsString('oidc_client', $sql);
 
                 // Postgres hands array columns back as a literal.
-                return array_map(
-                    static fn (string $uri): array => ['redirect_uris' => '{"' . $uri . '"}'],
-                    $redirectUrisByGuild[$params['guild_id']] ?? []
-                );
+                $uris = $redirectUrisByGuild[$params['guild_id']] ?? [];
+
+                // The default client is the one bound to GUILD_ID.
+                if (isset($params['shared_client_id'])) {
+                    self::assertSame('matrix-auth-service', $params['shared_client_id']);
+                    self::assertStringContainsString('client_id = :shared_client_id', $sql);
+                    $uris = array_merge($uris, $redirectUrisByGuild[self::GUILD_ID]);
+                }
+
+                return array_map(static fn (string $uri): array => ['redirect_uris' => '{"' . $uri . '"}'], $uris);
             });
 
         return new LoginContinuePolicy(
             $this->config($enabled),
-            new ClientRepository($this->entityManager($connection))
+            new ClientRepository($this->entityManager($connection), $this->config($enabled, $masGuildIds))
         );
     }
 
@@ -134,7 +156,7 @@ class LoginContinuePolicyTest extends TestCase
         return $entityManager;
     }
 
-    private function config(bool $enabled): OidcConfig
+    private function config(bool $enabled, string $masGuildIds = ''): OidcConfig
     {
         return new OidcConfig(
             $enabled,
@@ -146,7 +168,8 @@ class LoginContinuePolicyTest extends TestCase
             '/nonexistent/public.key',
             'test-key',
             'a-thirty-two-byte-test-encryption',
-            '/nonexistent'
+            '/nonexistent',
+            $masGuildIds
         );
     }
 }

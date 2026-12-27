@@ -56,7 +56,7 @@ class IdTokenResponse extends BearerTokenResponse
             return [];
         }
 
-        $player = $this->claimsManager->findEligiblePlayer($playerId, $client->getGuildId());
+        $player = $this->claimsManager->findEligiblePlayer($playerId, $client->getGuildIds());
 
         if ($player === null) {
             // Eligibility was checked at authorize time. Losing it between then

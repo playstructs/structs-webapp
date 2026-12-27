@@ -11,6 +11,9 @@ class RegexPattern
     /** A Matrix device id as MAS accepts it in a device scope. */
     public const string DEVICE_ID = '/^[A-Za-z0-9]{4,32}$/';
 
+    /** A guild object id: type prefix 0, e.g. 0-5. */
+    public const string GUILD_ID = '/^0-\d+$/D';
+
     public const string ID = '/^[a-zA-Z0-9\-]+$/';
 
     public const string INET = '/^([a-fA-F0-9]{0,4}(:[a-fA-F0-9]{0,4}){0,7})?(\d{1,3}(\.\d{1,3}){0,3}(\/\d{1,2})?)?$/';

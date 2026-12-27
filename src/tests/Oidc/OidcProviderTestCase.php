@@ -56,6 +56,8 @@ abstract class OidcProviderTestCase extends TestCase
 
     protected OidcController $controller;
 
+    private string $masGuildIds = '';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -122,6 +124,16 @@ abstract class OidcProviderTestCase extends TestCase
         return $entityManager;
     }
 
+    /**
+     * Rebuilds the provider with OIDC_MAS_GUILD_IDS set, so the default client
+     * serves these guilds as well as its own.
+     */
+    protected function shareDefaultClientWith(string $guildIds): void
+    {
+        $this->masGuildIds = $guildIds;
+        $this->controller = $this->buildController();
+    }
+
     private function buildController(): OidcController
     {
         $config = $this->buildConfig();
@@ -129,7 +141,7 @@ abstract class OidcProviderTestCase extends TestCase
 
         $idTokenContext = new IdTokenContext();
         $claimsManager = new OidcClaimsManager($entityManager);
-        $clientRepository = new ClientRepository($entityManager);
+        $clientRepository = new ClientRepository($entityManager, $config);
         $accessTokenRepository = new AccessTokenRepository($entityManager, $idTokenContext);
         $authCodeRepository = new AuthCodeRepository($entityManager, $accessTokenRepository);
         $scopeRepository = new ScopeRepository($config, $idTokenContext);
@@ -169,7 +181,8 @@ abstract class OidcProviderTestCase extends TestCase
             $directory . '/public.key',
             'test-key-1',
             'a-thirty-two-byte-test-encryption',
-            $directory
+            $directory,
+            $this->masGuildIds
         );
     }
 

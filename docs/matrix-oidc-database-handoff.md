@@ -267,8 +267,9 @@ ROLLBACK;
 ### `structs.oidc_client`
 
 The registry of OAuth clients permitted to use this webapp as an identity
-provider. A guild that runs its own webapp holds exactly one row; a shared,
-white-labeled webapp serving several guilds holds one row per guild.
+provider. There is one row per Matrix server: a guild that runs its own webapp
+holds exactly one, and a shared webapp holds one for each Matrix server its
+guilds use. Guilds that share a server share its row.
 
 `guild_id` is the guild whose players a client may authenticate, and it is the
 reason this table is not simply a list of secrets. The webapp refuses to issue a
@@ -276,6 +277,11 @@ code unless the player's guild matches the client's `guild_id`, so registering a
 client for Guild A gives it no ability to mint identities for Guild B's players
 even though both flow through the same issuer. It is `NOT NULL` deliberately:
 a nullable column would reintroduce exactly the ambiguity it exists to remove.
+
+When guilds share a Matrix server, the webapp's `OIDC_MAS_GUILD_IDS` lists the
+further guilds that the client named by `OIDC_MAS_CLIENT_ID` serves. That is
+deployment configuration and needs no schema change; every other row still
+serves its `guild_id` alone.
 
 Rows are seeded by the webapp from deployment configuration, not by a
 migration. The migration must not contain client IDs, redirect URIs, or

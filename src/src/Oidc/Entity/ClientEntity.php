@@ -22,13 +22,14 @@ class ClientEntity implements ClientEntityInterface
     private array $scopes = [];
 
     /**
+     * @param string[] $guildIds
      * @param string[] $redirectUris
      * @param string[] $grantTypes
      * @param string[] $scopes
      */
     public function __construct(
         string $identifier,
-        private readonly string $guildId,
+        private readonly array $guildIds,
         string $name,
         array $redirectUris,
         array $grantTypes,
@@ -44,15 +45,23 @@ class ClientEntity implements ClientEntityInterface
     }
 
     /**
-     * The only guild whose players this client may authenticate.
+     * The only guilds whose players this client may authenticate.
      *
-     * One webapp can serve several guilds' Matrix deployments through a single
-     * issuer, so this is what keeps one guild's identity provider from minting
-     * tokens for another guild's players.
+     * Usually one. Several when guilds share a Matrix server, in which case the
+     * operator has listed them. One webapp can serve several Matrix deployments
+     * through a single issuer, so this is what keeps one deployment's identity
+     * provider from minting tokens for players of a guild it does not host.
+     *
+     * @return string[]
      */
-    public function getGuildId(): string
+    public function getGuildIds(): array
     {
-        return $this->guildId;
+        return $this->guildIds;
+    }
+
+    public function servesGuild(string $guildId): bool
+    {
+        return in_array($guildId, $this->guildIds, true);
     }
 
     /**

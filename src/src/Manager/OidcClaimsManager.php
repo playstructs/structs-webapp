@@ -3,12 +3,13 @@
 namespace App\Manager;
 
 use App\Oidc\OidcConfig;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Exception;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * Decides whether a logged-in player may receive OIDC tokens for this guild,
- * and produces the claims that describe them.
+ * Decides whether a logged-in player may receive OIDC tokens for a guild, and
+ * produces the claims that describe them.
  *
  * `username` and `pfp` live on the player table but are not mapped on
  * App\Entity\Player, so they are read with SQL the same way PlayerManager does.
@@ -21,22 +22,24 @@ class OidcClaimsManager
 
     /**
      * Load a player only if they are eligible to authenticate to the Matrix
-     * deployment belonging to a given guild: they must be a member of that
-     * guild and still hold an approved address there.
+     * deployment serving the given guilds: they must be a member of one of them
+     * and still hold an approved address there.
      *
-     * The guild comes from the OAuth client, not from this deployment. One
+     * The guilds come from the OAuth client, not from this deployment. One
      * webapp can serve several guilds behind one issuer, so binding eligibility
-     * to the requesting client is what stops Guild A's Matrix server from
-     * authenticating Guild B's players.
+     * to the requesting client is what stops a Matrix server from
+     * authenticating players of a guild it does not host.
      *
      * A revoked device or a player who has left the guild gets nothing back, so
      * every caller has a single condition to check.
+     *
+     * @param string[] $guildIds
      *
      * @return array<string, mixed>|null
      *
      * @throws Exception
      */
-    public function findEligiblePlayer(string $playerId, string $guildId): ?array
+    public function findEligiblePlayer(string $playerId, array $guildIds): ?array
     {
         $row = $this->entityManager->getConnection()->fetchAssociative(
             '
@@ -54,7 +57,7 @@ class OidcClaimsManager
               ) AS username_shared
             FROM player p
             WHERE p.id = :player_id
-              AND p.guild_id = :guild_id
+              AND p.guild_id IN (:guild_ids)
               AND EXISTS (
                 SELECT 1
                 FROM player_address pa
@@ -66,8 +69,9 @@ class OidcClaimsManager
             ',
             [
                 'player_id' => $playerId,
-                'guild_id'  => $guildId,
-            ]
+                'guild_ids' => $guildIds,
+            ],
+            ['guild_ids' => ArrayParameterType::STRING]
         );
 
         return $row === false ? null : $row;

@@ -79,10 +79,9 @@ class InMemoryOidcDatabase
         if ($this->targets($sql, 'FROM player p')) {
             $player = $this->eligiblePlayers[$params['player_id']] ?? null;
 
-            // The real query scopes eligibility to the requesting client's
-            // guild, so the double has to as well or the cross-guild tests
+            // The real query scopes eligibility to the guilds it is given, so the double has to as well or the cross-guild tests
             // would pass for the wrong reason.
-            return $player === null || $player['guild_id'] !== $params['guild_id'] ? false : $player;
+            return $player === null || !in_array($player['guild_id'], $params['guild_ids'], true) ? false : $player;
         }
 
         throw new \LogicException("Unrecognised SELECT in test double: {$sql}");

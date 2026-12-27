@@ -2,6 +2,7 @@
 
 namespace App\Manager;
 
+use App\Oidc\OidcConfig;
 use Doctrine\DBAL\Exception;
 use Doctrine\ORM\EntityManagerInterface;
 use RuntimeException;
@@ -11,13 +12,14 @@ use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Creates the public Matrix room for a fleet or planet on this guild's
+ * Creates the public Matrix room for a fleet or planet on this deployment's
  * homeserver, as @guild-bot, and keeps its owner in step with the chain.
  *
  * Players cannot create these rooms themselves: the homeserver refuses public
  * rooms and aliases from anyone but the bot, because a room v12 creator keeps
- * top power forever. Rooms live on the owner's guild, so a request for an
- * object owned elsewhere is turned away with a pointer to that guild.
+ * top power forever. Rooms live on the owner's guild's homeserver, which
+ * several guilds may share, so a request for an object owned by a guild not
+ * hosted here is turned away with a pointer to that guild.
  */
 class ChatRoomManager
 {
@@ -41,6 +43,7 @@ class ChatRoomManager
         private readonly string $synapseUrl,
         #[Autowire(env: 'GUILD_BOT_TOKEN')]
         private readonly string $botToken,
+        private readonly OidcConfig $oidcConfig,
     ) {
     }
 
@@ -87,9 +90,25 @@ class ChatRoomManager
     }
 
     /**
+     * True for this deployment's own guild and for every guild listed as
+     * sharing its Matrix server.
+     *
      * @throws Exception
      */
-    public function findLocalGuildId(): ?string
+    public function hostsGuild(?string $guildId): bool
+    {
+        if ($guildId === null) {
+            return false;
+        }
+
+        return in_array($guildId, $this->oidcConfig->getMasGuildIds(), true)
+            || $guildId === $this->findLocalGuildId();
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function findLocalGuildId(): ?string
     {
         $guildId = $this->entityManager->getConnection()->fetchOne(
             'SELECT id FROM guild_meta WHERE this_infrastructure = TRUE LIMIT 1'

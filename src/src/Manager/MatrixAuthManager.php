@@ -169,7 +169,7 @@ class MatrixAuthManager
             return null;
         }
 
-        $player = $this->claimsManager->findEligiblePlayer($playerAddress->getPlayerId(), $guildId);
+        $player = $this->claimsManager->findEligiblePlayer($playerAddress->getPlayerId(), [$guildId]);
 
         return $player === null ? null : (string) $player['id'];
     }

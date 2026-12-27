@@ -17,8 +17,10 @@ use Throwable;
  * Registers a Matrix Authentication Service deployment as an OAuth client.
  *
  * With no options this reconciles the single client described by the
- * environment, which is what a guild running its own webapp needs. A shared,
- * white-labeled webapp runs it once per guild with explicit options instead.
+ * environment, which is what a guild running its own webapp needs. Guilds that
+ * share that client's Matrix server are listed in OIDC_MAS_GUILD_IDS and need no
+ * client of their own. A guild with its own Matrix server gets its own client,
+ * registered by running this again with explicit options.
  *
  * The client registry is configuration rather than data, so this is expected to
  * run on deploy. The secret is stored only as a hash; the plaintext stays in the
@@ -88,19 +90,22 @@ class OidcSeedClientCommand extends Command
             return Command::FAILURE;
         }
 
+        $guildIds = implode(', ', $this->clientRepository->guildIdsFor($clientId, $guildId));
+
         $io->success("Registered {$clientId} for guild {$guildId}.");
         $io->definitionList(
             ['Issuer' => $this->config->getIssuer()],
             ['Discovery' => $this->config->url('/.well-known/openid-configuration')],
             ['Client ID' => $clientId],
             ['Guild ID' => $guildId],
+            ['Guilds served' => $guildIds],
             ['Redirect URI' => $redirectUri],
             ['Scopes' => implode(' ', $this->config->getSupportedScopes())]
         );
 
         $io->note([
             'The redirect URI must match what MAS sends byte for byte, including any trailing slash.',
-            "This client can only authenticate players of guild {$guildId}.",
+            "This client can only authenticate players of: {$guildIds}.",
         ]);
 
         return Command::SUCCESS;
