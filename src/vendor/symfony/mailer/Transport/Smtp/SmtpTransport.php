@@ -23,6 +23,7 @@ use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\AbstractStream;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
+use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\RawMessage;
 
 /**
@@ -142,10 +143,21 @@ class SmtpTransport extends AbstractTransport
             $message = parent::send($message, $envelope);
         } catch (TransportExceptionInterface $e) {
             if ($this->started) {
-                try {
-                    $this->executeCommand("RSET\r\n", [250]);
-                } catch (TransportExceptionInterface) {
-                    // ignore this exception as it probably means that the server error was final
+                if ($e instanceof UnexpectedResponseException && 421 !== $e->getCode()) {
+                    // The server replied with an unexpected code: the connection is
+                    // still in sync, so it can be reused after resetting the session.
+                    try {
+                        $this->executeCommand("RSET\r\n", [250]);
+                    } catch (TransportExceptionInterface) {
+                        // ignore this exception as it probably means that the server error was final
+                    }
+                } else {
+                    // A 421 means the server is closing the channel, and any other
+                    // failure (timeout, broken pipe, ...) may have left an
+                    // unread reply in the socket buffer. Reusing the connection would
+                    // desync every following command, so close it and reconnect on the
+                    // next message.
+                    $this->stop();
                 }
             }
 
@@ -159,7 +171,8 @@ class SmtpTransport extends AbstractTransport
 
     protected function parseMessageId(string $mtaResult): string
     {
-        return preg_match('/^250 (?:\S+ )?Ok:?+ (?:queued as |id=)?+(?P<id>[A-Z0-9._-]++)/im', $mtaResult, $matches) ? $matches['id'] : '';
+        // an id without a prefix must contain a digit, so that a word like "queued" is not taken as the id
+        return preg_match('/^250 (?:\S+ )?Ok:?+ (?:queued as |ids?=|(?=[A-Z._-]*+\d))(?P<id>[A-Z0-9._-]++)/im', $mtaResult, $matches) ? $matches['id'] : '';
     }
 
     public function __toString(): string
@@ -205,14 +218,15 @@ class SmtpTransport extends AbstractTransport
             }
 
             $envelope = $message->getEnvelope();
+            $recipients = array_map(static fn (Address $recipient) => $recipient->getEncodedAddress(), $envelope->getRecipients());
             $this->doMailFromCommand($envelope->getSender()->getEncodedAddress(), $envelope->anyAddressHasUnicodeLocalpart());
-            foreach ($envelope->getRecipients() as $recipient) {
-                $this->doRcptToCommand($recipient->getEncodedAddress());
+            foreach ($recipients as $recipient) {
+                $this->doRcptToCommand($recipient);
             }
 
             $this->executeCommand("DATA\r\n", [354]);
             try {
-                foreach (AbstractStream::replace("\r\n.", "\r\n..", $message->toIterable()) as $chunk) {
+                foreach (self::encodeData($message->toIterable()) as $chunk) {
                     $this->stream->write($chunk, false);
                 }
                 $this->stream->flush();
@@ -270,8 +284,16 @@ class SmtpTransport extends AbstractTransport
         $this->getLogger()->debug(\sprintf('Email transport "%s" starting', __CLASS__));
 
         $this->stream->initialize();
-        $this->assertResponseCode($this->getFullResponse(), [220]);
-        $this->doHeloCommand();
+
+        try {
+            $this->assertResponseCode($this->getFullResponse(), [220]);
+            $this->doHeloCommand();
+        } catch (TransportExceptionInterface $e) {
+            $this->stream->terminate();
+
+            throw $e;
+        }
+
         $this->started = true;
         $this->lastMessageTime = 0;
 
@@ -311,6 +333,12 @@ class SmtpTransport extends AbstractTransport
 
         try {
             $this->executeCommand("NOOP\r\n", [250]);
+
+            if ($this->stream->hasPendingData()) {
+                // The server queued another reply, typically a 421 closing the channel.
+                // The next command would read it as its own reply, so reconnect instead.
+                $this->stop();
+            }
         } catch (TransportExceptionInterface) {
             $this->stop();
         }
@@ -345,6 +373,41 @@ class SmtpTransport extends AbstractTransport
         } while ($line && isset($line[3]) && ' ' !== $line[3]);
 
         return $response;
+    }
+
+    private static function encodeData(iterable $chunks): \Generator
+    {
+        $atLineStart = true;
+        $carry = '';
+
+        foreach ($chunks as $chunk) {
+            $chunk = $carry.$chunk;
+            $carry = '';
+
+            if ("\r" === substr($chunk, -1)) {
+                $carry = "\r";
+                $chunk = substr($chunk, 0, -1);
+            }
+
+            if ('' === $chunk) {
+                continue;
+            }
+
+            $chunk = str_replace("\n", "\r\n", str_replace(["\r\n", "\r"], "\n", $chunk));
+            $chunk = str_replace("\r\n.", "\r\n..", $chunk);
+
+            if ($atLineStart && '.' === $chunk[0]) {
+                $chunk = '.'.$chunk;
+            }
+
+            $atLineStart = "\n" === substr($chunk, -1);
+
+            yield $chunk;
+        }
+
+        if ('' !== $carry) {
+            yield "\r\n";
+        }
     }
 
     private function checkRestartThreshold(): void

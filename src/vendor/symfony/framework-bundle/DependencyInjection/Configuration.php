@@ -99,7 +99,7 @@ class Configuration implements ConfigurationInterface
                     ->stringPrototype()->end()
                     ->defaultNull()
                     ->validate()
-                        ->ifTrue(static fn ($v) => array_intersect($v, ['GET', 'HEAD', 'CONNECT', 'TRACE']))
+                        ->ifTrue(static fn ($v) => null !== $v && array_intersect($v, ['GET', 'HEAD', 'CONNECT', 'TRACE']))
                         ->thenInvalid('The HTTP methods "GET", "HEAD", "CONNECT", and "TRACE" cannot be overridden.')
                     ->end()
                 ->end()
@@ -130,7 +130,7 @@ class Configuration implements ConfigurationInterface
                 ->variableNode('trusted_proxies')
                     ->beforeNormalization()
                         ->ifTrue(static fn ($v) => 'private_ranges' === $v || 'PRIVATE_SUBNETS' === $v)
-                        ->then(static fn () => IpUtils::PRIVATE_SUBNETS)
+                        ->then(static fn () => IpUtils::PRIVATE_RANGES)
                     ->end()
                     ->defaultValue(['%env(default::SYMFONY_TRUSTED_PROXIES)%'])
                 ->end()
@@ -375,6 +375,7 @@ class Configuration implements ConfigurationInterface
             ->children()
                 ->arrayNode('workflows', 'workflow')
                     ->canBeEnabled()
+                    ->normalizeKeys(false)
                     ->beforeNormalization()
                         ->ifArray()
                         ->then(static function ($v) {
@@ -386,7 +387,7 @@ class Configuration implements ConfigurationInterface
                                     $workflows = [];
                                 }
 
-                                if (1 === \count($workflows) && isset($workflows['workflows']) && !array_is_list($workflows['workflows']) && array_diff_key($workflows['workflows'], ['audit_trail' => 1, 'type' => 1, 'marking_store' => 1, 'supports' => 1, 'support_strategy' => 1, 'initial_marking' => 1, 'places' => 1, 'transitions' => 1])) {
+                                if (1 === \count($workflows) && isset($workflows['workflows']) && !array_is_list($workflows['workflows']) && array_diff_key($workflows['workflows'], ['audit_trail' => 1, 'type' => 1, 'marking_store' => 1, 'supports' => 1, 'definition_validators' => 1, 'support_strategy' => 1, 'initial_marking' => 1, 'events_to_dispatch' => 1, 'places' => 1, 'transitions' => 1, 'metadata' => 1])) {
                                     $workflows = $workflows['workflows'];
                                 }
 
@@ -395,7 +396,9 @@ class Configuration implements ConfigurationInterface
                                         throw new LogicException(\sprintf('Cannot disable a single workflow. Remove the configuration for the workflow "%s" instead.', $key));
                                     }
 
-                                    unset($workflows[$key]['enabled']);
+                                    if (\is_array($workflow)) {
+                                        unset($workflows[$key]['enabled']);
+                                    }
                                 }
 
                                 $v = [
@@ -409,6 +412,7 @@ class Configuration implements ConfigurationInterface
                     ->end()
                     ->children()
                         ->arrayNode('workflows', 'workflow')
+                            ->normalizeKeys(false)
                             ->useAttributeAsKey('name')
                             ->prototype('array')
                                 ->children()
@@ -483,7 +487,7 @@ class Configuration implements ConfigurationInterface
                                         ->stringPrototype()->end()
                                         ->validate()
                                             ->ifTrue(static function ($v) {
-                                                if (!class_exists(WorkflowEvents::class)) {
+                                                if (null === $v || !class_exists(WorkflowEvents::class)) {
                                                     return false;
                                                 }
 
@@ -501,6 +505,7 @@ class Configuration implements ConfigurationInterface
                                         ->example(['workflow.enter', 'workflow.transition'])
                                     ->end()
                                     ->arrayNode('places', 'place')
+                                        ->normalizeKeys(false)
                                         ->beforeNormalization()
                                             ->ifString()
                                             ->then(static function ($places) {
@@ -559,6 +564,7 @@ class Configuration implements ConfigurationInterface
                                         ->end()
                                     ->end()
                                     ->arrayNode('transitions', 'transition')
+                                        ->normalizeKeys(false)
                                         ->beforeNormalization()
                                             ->ifArray()
                                             ->then(static function ($transitions) {
@@ -791,7 +797,7 @@ class Configuration implements ConfigurationInterface
                         ->scalarNode('gc_probability')->end()
                         ->scalarNode('gc_maxlifetime')->end()
                         ->scalarNode('save_path')
-                            ->info('Defaults to "%kernel.cache_dir%/sessions" if the "handler_id" option is not null.')
+                            ->info('Defaults to "%kernel.share_dir%/sessions" if the "handler_id" option is not null.')
                         ->end()
                         ->integerNode('metadata_update_threshold')
                             ->defaultValue(0)
@@ -822,6 +828,7 @@ class Configuration implements ConfigurationInterface
                     ->canBeEnabled()
                     ->children()
                         ->arrayNode('formats', 'format')
+                            ->normalizeKeys(false)
                             ->useAttributeAsKey('name')
                             ->prototype('array')
                                 ->acceptAndWrap(['string'])
@@ -1081,6 +1088,7 @@ class Configuration implements ConfigurationInterface
                         ->end()
                         ->arrayNode('providers', 'provider')
                             ->info('Translation providers you can read/write your translations from.')
+                            ->normalizeKeys(false)
                             ->useAttributeAsKey('name')
                             ->prototype('array')
                                 ->children()
@@ -1104,7 +1112,11 @@ class Configuration implements ConfigurationInterface
                             ->normalizeKeys(false)
                             ->useAttributeAsKey('name')
                             ->arrayPrototype()
-                                ->acceptAndWrap(['string'], 'value')
+                                ->acceptAndWrap(['string', 'int'], 'value')
+                                ->beforeNormalization()
+                                    ->ifTrue(\is_float(...))
+                                    ->then(static fn ($v) => ['value' => $v])
+                                ->end()
                                 ->children()
                                     ->variableNode('value')->end()
                                     ->stringNode('message')->end()
@@ -1179,11 +1191,11 @@ class Configuration implements ConfigurationInterface
                                 ->ifArray()
                                 ->then(static function ($values) {
                                     foreach ($values as $k => $v) {
-                                        if (isset($v['service'])) {
+                                        if (isset($v['service']) || \is_array($v['services'] ?? null)) {
                                             continue;
                                         }
 
-                                        if (isset($v['namespace'])) {
+                                        if (isset($v['namespace']) || (null === $v && \is_string($k))) {
                                             $values[$k]['services'] = [];
                                             continue;
                                         }
@@ -1264,6 +1276,7 @@ class Configuration implements ConfigurationInterface
                         ->end()
                         ->append($defaultContextNode())
                         ->arrayNode('named_serializers', 'named_serializer')
+                            ->normalizeKeys(false)
                             ->useAttributeAsKey('name')
                             ->arrayPrototype()
                                 ->children()
@@ -1337,7 +1350,7 @@ class Configuration implements ConfigurationInterface
                 ->then(static function ($v) {
                     $v['property_info']['with_constructor_extractor'] = false;
 
-                    trigger_deprecation('symfony/framework-bundle', '7.3', 'Not setting the "property_info.with_constructor_extractor" option explicitly is deprecated because its default value will change in version 8.0.');
+                    trigger_deprecation('symfony/framework-bundle', '7.3', 'Not setting the "framework.property_info.with_constructor_extractor" option explicitly is deprecated because its default value will change in version 8.0.');
 
                     return $v;
                 })
@@ -1396,6 +1409,7 @@ class Configuration implements ConfigurationInterface
                         ->scalarNode('default_doctrine_dbal_provider')->defaultValue('database_connection')->end()
                         ->scalarNode('default_pdo_provider')->defaultValue($willBeAvailable('doctrine/dbal', Connection::class) && class_exists(DoctrineAdapter::class) ? 'database_connection' : null)->end()
                         ->arrayNode('pools', 'pool')
+                            ->normalizeKeys(false)
                             ->useAttributeAsKey('name')
                             ->prototype('array')
                                 ->validate()
@@ -1404,6 +1418,7 @@ class Configuration implements ConfigurationInterface
                                 ->end()
                                 ->children()
                                     ->arrayNode('adapters', 'adapter')
+                                        ->normalizeKeys(false)
                                         ->performNoDeepMerging()
                                         ->info('One or more adapters to chain for creating the pool, defaults to "cache.app".')
                                         ->acceptAndWrap(['string'])
@@ -1552,6 +1567,7 @@ class Configuration implements ConfigurationInterface
             ->children()
                 ->arrayNode('lock')
                     ->info('Lock configuration')
+                    ->normalizeKeys(false)
                     ->acceptAndWrap(['string'], 'resources')
                     ->{$enableIfStandalone('symfony/lock', Lock::class)}()
                     ->beforeNormalization()
@@ -1618,6 +1634,7 @@ class Configuration implements ConfigurationInterface
             ->children()
                 ->arrayNode('semaphore')
                     ->info('Semaphore configuration')
+                    ->normalizeKeys(false)
                     ->acceptAndWrap(['string'], 'resources')
                     ->{$enableIfStandalone('symfony/semaphore', Semaphore::class)}()
                     ->beforeNormalization()
@@ -1673,7 +1690,7 @@ class Configuration implements ConfigurationInterface
             ->children()
                 ->arrayNode('web_link')
                     ->info('Web links configuration')
-                    ->{$enableIfStandalone('symfony/weblink', HttpHeaderSerializer::class)}()
+                    ->{$enableIfStandalone('symfony/web-link', HttpHeaderSerializer::class)}()
                 ->end()
             ->end()
         ;
@@ -1855,6 +1872,7 @@ class Configuration implements ConfigurationInterface
                                         ->end()
                                     ->end()
                                     ->arrayNode('middleware')
+                                        ->normalizeKeys(false)
                                         ->performNoDeepMerging()
                                         ->acceptAndWrap(['string'])
                                         ->beforeNormalization()
@@ -1863,6 +1881,7 @@ class Configuration implements ConfigurationInterface
                                         ->end()
                                         ->defaultValue([])
                                         ->arrayPrototype()
+                                            ->normalizeKeys(false)
                                             ->acceptAndWrap(['string'], 'id')
                                             ->beforeNormalization()
                                                 ->ifArray()
@@ -2093,7 +2112,7 @@ class Configuration implements ConfigurationInterface
                                 ->end()
                                 ->children()
                                     ->scalarNode('scope')
-                                        ->info('The regular expression that the request URL must match before adding the other options. When none is provided, the base URI is used instead.')
+                                        ->info('The regular expression that the request URL must match before adding the other options. When none is provided, the base URI is used instead. The regular expression should end with a "/", for example "https://api\.github\.com/", so that it doesn\'t match other hosts.')
                                         ->cannotBeEmpty()
                                     ->end()
                                     ->scalarNode('base_uri')
@@ -2278,16 +2297,19 @@ class Configuration implements ConfigurationInterface
                         ->beforeNormalization()
                             ->ifArray()
                             ->then(static function ($v) {
+                                $isList = array_is_list($v);
                                 $list = [];
                                 foreach ($v as $key => $val) {
                                     if (is_numeric($val)) {
                                         $list[] = ['code' => $val];
                                     } elseif (\is_array($val)) {
                                         if (isset($val['code']) || isset($val['methods'])) {
-                                            $list[] = $val;
+                                            $list[] = $isList ? $val : $val + ['code' => $key];
                                         } else {
                                             $list[] = ['code' => $key, 'methods' => $val];
                                         }
+                                    } elseif (\is_string($val)) {
+                                        $list[] = ['code' => $key, 'methods' => $val];
                                     } elseif (true === $val || null === $val) {
                                         $list[] = ['code' => $key];
                                     }
@@ -2330,13 +2352,14 @@ class Configuration implements ConfigurationInterface
                     ->info('Mailer configuration')
                     ->{$enableIfStandalone('symfony/mailer', Mailer::class)}()
                     ->validate()
-                        ->ifTrue(static fn ($v) => isset($v['dsn']) && \count($v['transports']))
+                        ->ifTrue(static fn ($v) => isset($v['dsn']) && $v['transports'])
                         ->thenInvalid('"dsn" and "transports" cannot be used together.')
                     ->end()
                     ->children()
                         ->scalarNode('message_bus')->defaultNull()->info('The message bus to use. Defaults to the default bus if the Messenger component is installed.')->end()
                         ->scalarNode('dsn')->defaultNull()->end()
                         ->arrayNode('transports', 'transport')
+                            ->normalizeKeys(false)
                             ->useAttributeAsKey('name')
                             ->prototype('scalar')->end()
                         ->end()
@@ -2371,6 +2394,8 @@ class Configuration implements ConfigurationInterface
                             ->useAttributeAsKey('name')
                             ->prototype('array')
                                 ->normalizeKeys(false)
+                                ->treatNullLike(null)
+                                ->treatTrueLike(true)
                                 ->acceptAndWrap(['string'], 'value')
                                 ->beforeNormalization()
                                     ->ifArray()
@@ -2443,16 +2468,18 @@ class Configuration implements ConfigurationInterface
                                     ->defaultNull()
                                     ->beforeNormalization()
                                         ->ifString()
-                                        ->then(static function ($v): ?int {
-                                            if (\defined('OPENSSL_CIPHER_'.$v)) {
-                                                return \constant('OPENSSL_CIPHER_'.$v);
+                                        ->then(static function ($v): int {
+                                            $ciphers = self::getOpensslCiphers();
+
+                                            if (!isset($ciphers[$v])) {
+                                                throw new \InvalidArgumentException(\sprintf('"%s" is not a valid OPENSSL cipher.', $v));
                                             }
 
-                                            throw new \InvalidArgumentException(\sprintf('"%s" is not a valid OPENSSL cipher.', $v));
+                                            return $ciphers[$v];
                                         })
                                     ->end()
                                     ->validate()
-                                        ->ifTrue(static fn ($v) => \extension_loaded('openssl') && null !== $v && !\defined('OPENSSL_CIPHER_'.$v))
+                                        ->ifTrue(static fn ($v) => null !== $v && ($ciphers = self::getOpensslCiphers()) && !\in_array($v, $ciphers, true))
                                         ->thenInvalid('You must provide a valid cipher.')
                                     ->end()
                                 ->end()
@@ -2474,15 +2501,18 @@ class Configuration implements ConfigurationInterface
                     ->children()
                         ->scalarNode('message_bus')->defaultNull()->info('The message bus to use. Defaults to the default bus if the Messenger component is installed.')->end()
                         ->arrayNode('chatter_transports', 'chatter_transport')
+                            ->normalizeKeys(false)
                             ->useAttributeAsKey('name')
                             ->prototype('scalar')->end()
                         ->end()
                         ->arrayNode('texter_transports', 'texter_transport')
+                            ->normalizeKeys(false)
                             ->useAttributeAsKey('name')
                             ->prototype('scalar')->end()
                         ->end()
                         ->booleanNode('notification_on_failed_messages')->defaultFalse()->end()
                         ->arrayNode('channel_policy')
+                            ->normalizeKeys(false)
                             ->useAttributeAsKey('name')
                             ->prototype('array')
                                 ->acceptAndWrap(['string'])
@@ -2523,6 +2553,7 @@ class Configuration implements ConfigurationInterface
                                 ->end()
                                 ->scalarNode('secret')
                                     ->defaultValue('')
+                                    ->info('The secret used to verify incoming request signatures. It must be set in production: with an empty value, depending on the parser, requests from any sender are accepted or every request is rejected.')
                                 ->end()
                             ->end()
                         ->end()
@@ -2536,7 +2567,7 @@ class Configuration implements ConfigurationInterface
     {
         $rootNode
             ->children()
-                ->arrayNode('remote-event')
+                ->arrayNode('remote_event')
                     ->info('RemoteEvent configuration')
                     ->{$enableIfStandalone('symfony/remote-event', RemoteEvent::class)}()
                 ->end()
@@ -2551,6 +2582,7 @@ class Configuration implements ConfigurationInterface
                 ->arrayNode('rate_limiter')
                     ->info('Rate limiter configuration')
                     ->{$enableIfStandalone('symfony/rate-limiter', TokenBucketLimiter::class)}()
+                    ->normalizeKeys(false)
                     ->beforeNormalization()
                         ->ifArray()
                         ->then(static function ($v) {
@@ -2567,6 +2599,7 @@ class Configuration implements ConfigurationInterface
                     ->end()
                     ->children()
                         ->arrayNode('limiters', 'limiter')
+                            ->normalizeKeys(false)
                             ->useAttributeAsKey('name')
                             ->arrayPrototype()
                                 ->children()
@@ -2662,6 +2695,7 @@ class Configuration implements ConfigurationInterface
                     ->{$enableIfStandalone('symfony/html-sanitizer', HtmlSanitizerInterface::class)}()
                     ->children()
                         ->arrayNode('sanitizers', 'sanitizer')
+                            ->normalizeKeys(false)
                             ->useAttributeAsKey('name')
                             ->arrayPrototype()
                                 ->children()
@@ -2795,5 +2829,21 @@ class Configuration implements ConfigurationInterface
                 ->end()
             ->end()
         ;
+    }
+
+    /**
+     * @return array<string, int> The values of the OPENSSL_CIPHER_* constants, keyed by their unprefixed name
+     */
+    private static function getOpensslCiphers(): array
+    {
+        $ciphers = [];
+
+        foreach (get_defined_constants(true)['openssl'] ?? [] as $name => $value) {
+            if (str_starts_with($name, 'OPENSSL_CIPHER_')) {
+                $ciphers[substr($name, \strlen('OPENSSL_CIPHER_'))] = $value;
+            }
+        }
+
+        return $ciphers;
     }
 }

@@ -195,6 +195,10 @@ class ClassMetadata extends GenericMetadata implements ClassMetadataInterface
                     continue;
                 }
 
+                if (\PHP_VERSION_ID >= 80400 && $property->isVirtual() && !$property->hasHook(\PropertyHookType::Get)) {
+                    continue;
+                }
+
                 if ($this->canCascade($property->getType())) {
                     $this->addPropertyConstraint($property->getName(), new Valid());
                 }
@@ -329,7 +333,7 @@ class ClassMetadata extends GenericMetadata implements ClassMetadataInterface
      */
     public function mergeConstraints(self $source): void
     {
-        if ($source->isGroupSequenceProvider()) {
+        if (!$this->isGroupSequenceProvider() && $source->isGroupSequenceProvider()) {
             $this->setGroupProvider($source->getGroupProvider());
             $this->setGroupSequenceProvider(true);
         }
@@ -363,6 +367,34 @@ class ClassMetadata extends GenericMetadata implements ClassMetadataInterface
                 } else {
                     $this->addPropertyMetadata($member);
                 }
+            }
+        }
+    }
+
+    /**
+     * Drops the auto-mapping placeholders the loaders left untouched, and moves
+     * the remaining ones last, where merging the parent's metadata would have put them.
+     *
+     * @param array<string, array{PropertyMetadata, int}> $placeholders
+     *
+     * @internal
+     */
+    public function removeUnusedAutoMappingPlaceholders(array $placeholders): void
+    {
+        foreach ($placeholders as $property => [$placeholder, $strategy]) {
+            if (!$placeholder->getConstraints() && $strategy === $placeholder->getAutoMappingStrategy() && CascadingStrategy::NONE === $placeholder->getCascadingStrategy()) {
+                $this->members[$property] = array_values(array_filter($this->members[$property], static fn (MemberMetadata $member) => $member !== $placeholder));
+
+                if ($placeholder === ($this->properties[$property] ?? null)) {
+                    unset($this->properties[$property]);
+                }
+            }
+
+            $members = $this->members[$property];
+            unset($this->members[$property]);
+
+            if ($members) {
+                $this->members[$property] = $members;
             }
         }
     }
@@ -416,7 +448,7 @@ class ClassMetadata extends GenericMetadata implements ClassMetadataInterface
 
     public function hasGroupSequence(): bool
     {
-        return isset($this->groupSequence) && \count($this->groupSequence->groups) > 0;
+        return isset($this->groupSequence) && $this->groupSequence->groups;
     }
 
     public function getGroupSequence(): ?GroupSequence

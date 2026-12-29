@@ -35,7 +35,7 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
     private ?int $remaining = null;
 
     private ?Dechunker $dechunker;
-    private float $pauseExpiry = 0.0;
+    private Canary $countCanary;
 
     /**
      * @internal
@@ -66,12 +66,20 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
         $info['user_data'] = $options['user_data'];
         $info['max_duration'] = $options['max_duration'];
         ++$multi->responseCount;
+        // Decorators can call __destruct() before PHP does, so the count is decremented when the response is freed
+        $this->countCanary = new Canary(static function () use ($multi) {
+            // Clear the DNS cache when all requests completed
+            if (0 >= --$multi->responseCount) {
+                $multi->responseCount = 0;
+                $multi->dnsCache = [];
+            }
+        });
 
         $this->initializer = static fn (self $response) => null === $response->remaining;
 
         $pauseExpiry = &$this->pauseExpiry;
         $info['pause_handler'] = static function (float $duration) use (&$pauseExpiry) {
-            $pauseExpiry = 0 < $duration ? hrtime(true) / 1E9 + $duration : 0;
+            $pauseExpiry = 0 < $duration ? hrtime(true) / 1E9 + $duration : min($pauseExpiry, hrtime(true) / 1E9);
         };
 
         $this->canary = new Canary(static function () use ($multi, $id) {
@@ -99,15 +107,7 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
 
     public function __destruct()
     {
-        try {
-            $this->doDestruct();
-        } finally {
-            // Clear the DNS cache when all requests completed
-            if (0 >= --$this->multi->responseCount) {
-                $this->multi->responseCount = 0;
-                $this->multi->dnsCache = [];
-            }
-        }
+        $this->doDestruct();
     }
 
     private function open(): void
@@ -126,6 +126,10 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
             $this->info['start_time'] = microtime(true);
 
             [$resolver, $url] = ($this->resolver)($this->multi);
+
+            if ($this->maxDurationExpiry) {
+                stream_context_set_option($this->context, 'http', 'timeout', max(0.001, min(stream_context_get_options($this->context)['http']['timeout'], $this->maxDurationExpiry - hrtime(true) / 1E9)));
+            }
 
             while (true) {
                 $context = stream_context_get_options($this->context);
@@ -148,7 +152,18 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
 
                 // Send request and follow redirects when needed
                 $this->handle = $h = fopen($url, 'r', false, $this->context);
-                self::addResponseHeaders(stream_get_meta_data($h)['wrapper_data'], $this->info, $this->headers, $this->info['debug']);
+                $meta = stream_get_meta_data($h);
+                self::addResponseHeaders($meta['wrapper_data'], $this->info, $this->headers, $this->info['debug']);
+
+                // fopen() doesn't fail when the connection closes or times out before the end of the headers
+                if ($meta['eof']) {
+                    throw new TransportException(\sprintf('Connection closed before the end of the response headers for "%s".', implode('', $this->info['url'])));
+                }
+
+                if ($meta['timed_out']) {
+                    throw new TransportException(\sprintf('Idle timeout reached for "%s".', implode('', $this->info['url'])));
+                }
+
                 $url = $resolver($this->multi, $this->headers['location'][0] ?? null, $this->context);
 
                 if (null === $url) {
@@ -225,12 +240,12 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
     private static function perform(ClientState $multi, ?array $responses = null): void
     {
         foreach ($multi->openHandles as $i => [$pauseExpiry, $h, $dechunker, $onProgress]) {
-            if ($pauseExpiry) {
-                if (hrtime(true) / 1E9 < $pauseExpiry) {
-                    continue;
-                }
+            if (null === $h) {
+                continue;
+            }
 
-                $multi->openHandles[$i][0] = 0;
+            if ($pauseExpiry && hrtime(true) / 1E9 < $pauseExpiry) {
+                continue;
             }
 
             $hasActivity = false;
@@ -311,15 +326,15 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
                 continue;
             }
 
-            if ($response->pauseExpiry && hrtime(true) / 1E9 < $response->pauseExpiry) {
-                // Create empty open handles to tell we still have pending requests
-                $multi->openHandles[$i] = [\INF, null, null, null];
-            } elseif ($maxHosts && $maxHosts > ($multi->hosts[parse_url($response->url, \PHP_URL_HOST)] ?? 0)) {
+            if ($maxHosts && $response->pauseExpiry <= hrtime(true) / 1E9 && $maxHosts > ($multi->hosts[parse_url($response->url, \PHP_URL_HOST)] ?? 0)) {
                 // Open the next pending request - this is a blocking operation so we do only one of them
                 $response->open();
                 $multi->sleep = false;
                 self::perform($multi);
                 $maxHosts = 0;
+            } else {
+                // Create empty open handles to tell we still have pending requests
+                $multi->openHandles[$i] = [&$response->pauseExpiry, null, null, null];
             }
         }
     }
@@ -337,16 +352,11 @@ final class NativeResponse implements ResponseInterface, StreamableInterface
         $now = null;
 
         foreach ($multi->openHandles as [$pauseExpiry, $h]) {
-            if (null === $h) {
-                continue;
-            }
-
             if ($pauseExpiry && ($now ??= hrtime(true) / 1E9) < $pauseExpiry) {
                 $timeout = min($timeout, $pauseExpiry - $now);
-                continue;
+            } elseif (null !== $h) {
+                $handles[] = $h;
             }
-
-            $handles[] = $h;
         }
 
         if (!$handles) {
