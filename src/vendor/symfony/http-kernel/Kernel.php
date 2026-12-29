@@ -68,17 +68,18 @@ abstract class Kernel implements KernelInterface, RebootableInterface, Terminabl
     private int $requestStackSize = 0;
     private bool $resetServices = false;
     private bool $handlingHttpCache = false;
+    private ?string $remoteAddrTrustedProxy = null;
 
     /**
      * @var array<string, bool>
      */
     private static array $freshCache = [];
 
-    public const VERSION = '7.4.16';
-    public const VERSION_ID = 70416;
+    public const VERSION = '7.4.27';
+    public const VERSION_ID = 70427;
     public const MAJOR_VERSION = 7;
     public const MINOR_VERSION = 4;
-    public const RELEASE_VERSION = 16;
+    public const RELEASE_VERSION = 27;
     public const EXTRA_VERSION = '';
 
     public const END_OF_MAINTENANCE = '11/2028';
@@ -143,6 +144,18 @@ abstract class Kernel implements KernelInterface, RebootableInterface, Terminabl
             return;
         }
 
+        if (!$this->handlingHttpCache && $this->container->has('http_cache') && ($httpCache = $this->container->get('http_cache')) instanceof TerminableInterface) {
+            $this->handlingHttpCache = true;
+
+            try {
+                $httpCache->terminate($request, $response);
+            } finally {
+                $this->handlingHttpCache = false;
+            }
+
+            return;
+        }
+
         if ($this->getHttpKernel() instanceof TerminableInterface) {
             $this->getHttpKernel()->terminate($request, $response);
         }
@@ -170,6 +183,16 @@ abstract class Kernel implements KernelInterface, RebootableInterface, Terminabl
     {
         if (!$this->container) {
             $this->preBoot();
+        }
+
+        // Resolve REMOTE_ADDR again for each main request, except for the ones forwarded by HttpCache, which come from 127.0.0.1
+        if (null !== $this->remoteAddrTrustedProxy && !$this->requestStackSize && !$this->handlingHttpCache && HttpKernelInterface::MAIN_REQUEST === $type && !$request->server->has(Request::SUB_REQUEST_TRUSTED_HEADER_SET)) {
+            $trustedProxies = Request::getTrustedProxies();
+
+            if (false !== $i = array_search($this->remoteAddrTrustedProxy, $trustedProxies, true)) {
+                $trustedProxies[$i] = $this->remoteAddrTrustedProxy = (string) $request->server->get('REMOTE_ADDR');
+                Request::setTrustedProxies($trustedProxies, Request::getTrustedHeaderSet());
+            }
         }
 
         if (HttpKernelInterface::MAIN_REQUEST === $type && !$this->handlingHttpCache && $this->container->has('http_cache')) {
@@ -434,6 +457,8 @@ abstract class Kernel implements KernelInterface, RebootableInterface, Terminabl
 
         $oldContainer = \is_object($this->container) ? new \ReflectionClass($this->container) : $this->container = null;
 
+        $lock = null;
+
         try {
             is_dir($buildDir) ?: mkdir($buildDir, 0o777, true);
 
@@ -443,7 +468,7 @@ abstract class Kernel implements KernelInterface, RebootableInterface, Terminabl
                     $lock = null;
                 } elseif (!is_file($cachePath) || !\is_object($this->container = include $cachePath)) {
                     $this->container = null;
-                } elseif (!$oldContainer || $this->container::class !== $oldContainer->name) {
+                } elseif (!$oldContainer || $this->container::class !== $oldContainer->name || $cache->isFresh()) {
                     flock($lock, \LOCK_UN);
                     fclose($lock);
                     $this->container->set('kernel', $this);
@@ -456,78 +481,82 @@ abstract class Kernel implements KernelInterface, RebootableInterface, Terminabl
             error_reporting($errorLevel);
         }
 
-        if ($collectDeprecations = $this->debug && !\defined('PHPUNIT_COMPOSER_INSTALL')) {
-            $collectedLogs = [];
-            $previousHandler = set_error_handler(static function ($type, $message, $file, $line) use (&$collectedLogs, &$previousHandler) {
-                if (\E_USER_DEPRECATED !== $type && \E_DEPRECATED !== $type) {
-                    return $previousHandler ? $previousHandler($type, $message, $file, $line) : false;
-                }
-
-                if (isset($collectedLogs[$message])) {
-                    ++$collectedLogs[$message]['count'];
-
-                    return null;
-                }
-
-                $backtrace = debug_backtrace(\DEBUG_BACKTRACE_IGNORE_ARGS, 5);
-                // Clean the trace by removing first frames added by the error handler itself.
-                for ($i = 0; isset($backtrace[$i]); ++$i) {
-                    if (isset($backtrace[$i]['file'], $backtrace[$i]['line']) && $backtrace[$i]['line'] === $line && $backtrace[$i]['file'] === $file) {
-                        $backtrace = \array_slice($backtrace, 1 + $i);
-                        break;
-                    }
-                }
-                for ($i = 0; isset($backtrace[$i]); ++$i) {
-                    if (!isset($backtrace[$i]['file'], $backtrace[$i]['line'], $backtrace[$i]['function'])) {
-                        continue;
-                    }
-                    if (!isset($backtrace[$i]['class']) && 'trigger_deprecation' === $backtrace[$i]['function']) {
-                        $file = $backtrace[$i]['file'];
-                        $line = $backtrace[$i]['line'];
-                        $backtrace = \array_slice($backtrace, 1 + $i);
-                        break;
-                    }
-                }
-
-                // Remove frames added by DebugClassLoader.
-                for ($i = \count($backtrace) - 2; 0 < $i; --$i) {
-                    if (DebugClassLoader::class === ($backtrace[$i]['class'] ?? null)) {
-                        $backtrace = [$backtrace[$i + 1]];
-                        break;
-                    }
-                }
-
-                $collectedLogs[$message] = [
-                    'type' => $type,
-                    'message' => $message,
-                    'file' => $file,
-                    'line' => $line,
-                    'trace' => [$backtrace[0]],
-                    'count' => 1,
-                ];
-
-                return null;
-            });
-        }
+        $this->container = null;
 
         try {
-            $container = null;
-            $container = $this->buildContainer();
-            $container->compile();
-        } finally {
-            if ($collectDeprecations) {
-                restore_error_handler();
+            if ($collectDeprecations = $this->debug && !\defined('PHPUNIT_COMPOSER_INSTALL')) {
+                $collectedLogs = [];
+                $previousHandler = set_error_handler(static function ($type, $message, $file, $line) use (&$collectedLogs, &$previousHandler) {
+                    if (\E_USER_DEPRECATED !== $type && \E_DEPRECATED !== $type) {
+                        return $previousHandler ? $previousHandler($type, $message, $file, $line) : false;
+                    }
 
-                @file_put_contents($buildDir.'/'.$class.'Deprecations.log', serialize(array_values($collectedLogs)));
-                @file_put_contents($buildDir.'/'.$class.'Compiler.log', null !== $container ? implode("\n", $container->getCompiler()->getLog()) : '');
+                    if (isset($collectedLogs[$message])) {
+                        ++$collectedLogs[$message]['count'];
+
+                        return null;
+                    }
+
+                    $backtrace = debug_backtrace(\DEBUG_BACKTRACE_IGNORE_ARGS, 5);
+                    // Clean the trace by removing first frames added by the error handler itself.
+                    for ($i = 0; isset($backtrace[$i]); ++$i) {
+                        if (isset($backtrace[$i]['file'], $backtrace[$i]['line']) && $backtrace[$i]['line'] === $line && $backtrace[$i]['file'] === $file) {
+                            $backtrace = \array_slice($backtrace, 1 + $i);
+                            break;
+                        }
+                    }
+                    for ($i = 0; isset($backtrace[$i]); ++$i) {
+                        if (!isset($backtrace[$i]['file'], $backtrace[$i]['line'], $backtrace[$i]['function'])) {
+                            continue;
+                        }
+                        if (!isset($backtrace[$i]['class']) && 'trigger_deprecation' === $backtrace[$i]['function']) {
+                            $file = $backtrace[$i]['file'];
+                            $line = $backtrace[$i]['line'];
+                            $backtrace = \array_slice($backtrace, 1 + $i);
+                            break;
+                        }
+                    }
+
+                    // Remove frames added by DebugClassLoader.
+                    for ($i = \count($backtrace) - 2; 0 < $i; --$i) {
+                        if (DebugClassLoader::class === ($backtrace[$i]['class'] ?? null)) {
+                            $backtrace = [$backtrace[$i + 1]];
+                            break;
+                        }
+                    }
+
+                    $collectedLogs[$message] = [
+                        'type' => $type,
+                        'message' => $message,
+                        'file' => $file,
+                        'line' => $line,
+                        'trace' => [$backtrace[0]],
+                        'count' => 1,
+                    ];
+
+                    return null;
+                });
             }
-        }
 
-        $this->dumpContainer($cache, $container, $class, $this->getContainerBaseClass());
+            try {
+                $container = null;
+                $container = $this->buildContainer();
+                $container->compile();
+            } finally {
+                if ($collectDeprecations) {
+                    restore_error_handler();
 
-        if ($lock) {
-            flock($lock, \LOCK_UN);
-            fclose($lock);
+                    @file_put_contents($buildDir.'/'.$class.'Deprecations.log', serialize(array_values($collectedLogs)));
+                    @file_put_contents($buildDir.'/'.$class.'Compiler.log', null !== $container ? implode("\n", $container->getCompiler()->getLog()) : '');
+                }
+            }
+
+            $this->dumpContainer($cache, $container, $class, $this->getContainerBaseClass());
+        } finally {
+            if ($lock) {
+                flock($lock, \LOCK_UN);
+                fclose($lock);
+            }
         }
 
         $this->container = require $cachePath;
@@ -578,16 +607,20 @@ abstract class Kernel implements KernelInterface, RebootableInterface, Terminabl
         $bundles = [];
         $bundlesMetadata = [];
 
+        // filesystem paths are literals: a percent sign in them must be escaped
+        // so that the parameter bag does not read it as a parameter reference
+        $escape = static fn (string $path): string => str_replace('%', '%%', $path);
+
         foreach ($this->bundles as $name => $bundle) {
             $bundles[$name] = $bundle::class;
             $bundlesMetadata[$name] = [
-                'path' => $bundle->getPath(),
+                'path' => $escape($bundle->getPath()),
                 'namespace' => $bundle->getNamespace(),
             ];
         }
 
         return [
-            'kernel.project_dir' => realpath($this->getProjectDir()) ?: $this->getProjectDir(),
+            'kernel.project_dir' => $escape(realpath($this->getProjectDir()) ?: $this->getProjectDir()),
             'kernel.environment' => $this->environment,
             'kernel.runtime_environment' => '%env(default:kernel.environment:APP_RUNTIME_ENV)%',
             'kernel.runtime_mode' => '%env(query_string:default:container.runtime_mode:APP_RUNTIME_MODE)%',
@@ -595,14 +628,14 @@ abstract class Kernel implements KernelInterface, RebootableInterface, Terminabl
             'kernel.runtime_mode.cli' => '%env(not:default:kernel.runtime_mode.web:)%',
             'kernel.runtime_mode.worker' => '%env(bool:default::key:worker:default:kernel.runtime_mode:)%',
             'kernel.debug' => $this->debug,
-            'kernel.build_dir' => realpath($dir = $this->warmupDir ?: $this->getBuildDir()) ?: $dir,
-            'kernel.cache_dir' => realpath($dir = ($this->getCacheDir() === $this->getBuildDir() ? ($this->warmupDir ?: $this->getCacheDir()) : $this->getCacheDir())) ?: $dir,
-            'kernel.logs_dir' => realpath($dir = $this->getLogDir()) ?: $dir,
+            'kernel.build_dir' => $escape(realpath($buildDir = $this->warmupDir ?: $this->getBuildDir()) ?: $buildDir),
+            'kernel.cache_dir' => $escape(realpath($cacheDir = ($this->getCacheDir() === $this->getBuildDir() ? ($this->warmupDir ?: $this->getCacheDir()) : $this->getCacheDir())) ?: $cacheDir),
+            'kernel.logs_dir' => $escape(realpath($this->getLogDir()) ?: $this->getLogDir()),
             'kernel.bundles' => $bundles,
             'kernel.bundles_metadata' => $bundlesMetadata,
             'kernel.charset' => $this->getCharset(),
             'kernel.container_class' => $this->getContainerClass(),
-        ] + (null !== ($dir = $this->getShareDir()) ? ['kernel.share_dir' => realpath($dir) ?: $dir] : []);
+        ] + (null !== ($dir = $this->getShareDir()) ? ['kernel.share_dir' => $escape(realpath($dir) ?: $dir)] : []);
     }
 
     /**
@@ -767,6 +800,8 @@ abstract class Kernel implements KernelInterface, RebootableInterface, Terminabl
             Request::setTrustedHosts(\is_array($trustedHosts) ? $trustedHosts : preg_split('/\s*+,\s*+(?![^{]*})/', $trustedHosts));
         }
 
+        $this->remoteAddrTrustedProxy = null;
+
         if ($container->hasParameter('kernel.trusted_proxies') && $container->hasParameter('kernel.trusted_headers') && $trustedProxies = $container->getParameter('kernel.trusted_proxies')) {
             $trustedHeaders = $container->getParameter('kernel.trusted_headers');
 
@@ -787,7 +822,13 @@ abstract class Kernel implements KernelInterface, RebootableInterface, Terminabl
                 $trustedHeaderSet = $trustedHeaders ?? (Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO);
             }
 
-            Request::setTrustedProxies(\is_array($trustedProxies) ? $trustedProxies : array_map('trim', explode(',', $trustedProxies)), $trustedHeaderSet);
+            $trustedProxies = \is_array($trustedProxies) ? $trustedProxies : array_map('trim', explode(',', $trustedProxies));
+
+            if (false !== $i = array_search('REMOTE_ADDR', $trustedProxies, true)) {
+                $trustedProxies[$i] = $this->remoteAddrTrustedProxy = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+            }
+
+            Request::setTrustedProxies($trustedProxies, $trustedHeaderSet);
         }
 
         return $container;
