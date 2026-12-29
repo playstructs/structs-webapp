@@ -738,16 +738,16 @@ export class ActionBarComponent extends AbstractViewModelComponent {
       };
     }
 
-    // Extractors and refineries stay off for the rest of the day after a step.
+    // Extractors and refineries stay disabled for the rest of the day after a step.
     const isBlocked = !struct.isOnline()
       && !!this.getProductionCategory(struct, structType)
       && !!this.getProduction(struct)?.activation_blocker;
 
-    if (isBlocked || this.canActivate(struct, structType)) {
+    if (!isBlocked && this.canActivate(struct, structType)) {
       return {
         image: '/img/sui/panel/panel-switch-off.png',
         state: 'off',
-        canToggle: !isBlocked
+        canToggle: true
       };
     }
 

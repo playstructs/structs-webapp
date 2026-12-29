@@ -1,5 +1,5 @@
 # Base image
-FROM php:8.3.36-apache
+FROM php:8.3.38-apache
 
 # Information
 LABEL maintainer="Slow Ninja <info@slow.ninja>"
@@ -30,8 +30,7 @@ RUN git config --global user.email structs-webapp@slow.ninja && \
     git config --global user.name structs-webapp
 
 # Install symfony
-RUN curl -sS https://get.symfony.com/cli/installer | bash && \
-    mv /root/.symfony5/bin/symfony /usr/local/bin/symfony
+RUN curl -sS https://get.symfony.com/cli/installer | bash -s -- --install-dir=/usr/local/bin
 
 # Set the document root
 ENV APACHE_DOCUMENT_ROOT /src/public

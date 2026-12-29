@@ -110,7 +110,10 @@ export class ProductionOffcanvas extends AbstractViewModelComponent {
    * @return {string}
    */
   renderLoading() {
-    return this.renderJob('<i></i><i></i><i></i>', 'production-loading');
+    return this.renderJob(
+      '<img src="/img/loading-3-dots.gif" class="loading-3-dots" alt="3 dots loading animation"/>',
+      'production-loading'
+    );
   }
 
   /**
