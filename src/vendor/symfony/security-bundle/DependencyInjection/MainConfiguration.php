@@ -126,6 +126,7 @@ class MainConfiguration implements ConfigurationInterface
         $rootNode
             ->children()
                 ->arrayNode('role_hierarchy', 'role')
+                    ->normalizeKeys(false)
                     ->useAttributeAsKey('id')
                     ->prototype('array')
                         ->performNoDeepMerging()
@@ -159,6 +160,7 @@ class MainConfiguration implements ConfigurationInterface
                                 ->prototype('scalar')->end()
                             ->end()
                             ->arrayNode('attributes', 'attribute')
+                                ->normalizeKeys(false)
                                 ->useAttributeAsKey('key')
                                 ->prototype('scalar')->end()
                             ->end()
@@ -167,7 +169,10 @@ class MainConfiguration implements ConfigurationInterface
                                 ->beforeNormalization()->ifString()->then(static fn ($v) => preg_split('/\s*,\s*/', $v))->end()
                                 ->prototype('scalar')->end()
                             ->end()
-                            ->scalarNode('allow_if')->defaultNull()->end()
+                            ->scalarNode('allow_if')
+                                ->beforeNormalization()->ifTrue(function ($v) { return \is_bool($v); })->then(function ($v) { return $v ? 'true' : 'false'; })->end()
+                                ->defaultNull()
+                            ->end()
                         ->end()
                         ->children()
                             ->arrayNode('roles', 'role')
@@ -192,6 +197,7 @@ class MainConfiguration implements ConfigurationInterface
                     ->isRequired()
                     ->requiresAtLeastOneElement()
                     ->disallowNewKeysInSubsequentConfigs()
+                    ->normalizeKeys(false)
                     ->useAttributeAsKey('name')
                     ->prototype('array')
                         ->children()
@@ -331,7 +337,7 @@ class MainConfiguration implements ConfigurationInterface
         $firewallNodeBuilder
             ->end()
             ->validate()
-                ->ifTrue(static fn ($v) => true === $v['security'] && isset($v['pattern']) && !isset($v['request_matcher']))
+                ->ifTrue(static fn ($v) => $v['security'] && isset($v['pattern']) && !isset($v['request_matcher']))
                 ->then(static function ($firewall) use ($abstractFactoryKeys) {
                     foreach ($abstractFactoryKeys as $k) {
                         if (!isset($firewall[$k]['check_path'])) {
@@ -366,6 +372,7 @@ class MainConfiguration implements ConfigurationInterface
                         'my_entity_provider' => ['entity' => ['class' => 'SecurityBundle:User', 'property' => 'username']],
                     ])
                     ->requiresAtLeastOneElement()
+                    ->normalizeKeys(false)
                     ->useAttributeAsKey('name')
                     ->prototype('array')
         ;
@@ -397,7 +404,7 @@ class MainConfiguration implements ConfigurationInterface
                 ->thenInvalid('You cannot set multiple provider types for the same provider')
             ->end()
             ->validate()
-                ->ifTrue(static fn ($v) => 0 === \count($v))
+                ->ifTrue(static fn ($v) => !$v)
                 ->thenInvalid('You must set a provider definition for the provider.')
             ->end()
         ;
@@ -417,6 +424,7 @@ class MainConfiguration implements ConfigurationInterface
                         ],
                     ])
                     ->requiresAtLeastOneElement()
+                    ->normalizeKeys(false)
                     ->useAttributeAsKey('class')
                     ->prototype('array')
                         ->canBeUnset()

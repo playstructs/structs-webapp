@@ -38,18 +38,24 @@ abstract class KernelTestCase extends TestCase
 
     protected function tearDown(): void
     {
-        static::ensureKernelShutdown();
-        static::$class = null;
-        static::$kernel = null;
-        static::$booted = false;
+        try {
+            static::ensureKernelShutdown();
+        } finally {
+            static::$class = null;
+            static::$kernel = null;
+            static::$booted = false;
+        }
     }
 
     public static function tearDownAfterClass(): void
     {
-        static::ensureKernelShutdown();
-        static::$class = null;
-        static::$kernel = null;
-        static::$booted = false;
+        try {
+            static::ensureKernelShutdown();
+        } finally {
+            static::$class = null;
+            static::$kernel = null;
+            static::$booted = false;
+        }
     }
 
     /**
@@ -175,6 +181,9 @@ abstract class KernelTestCase extends TestCase
             if ($container instanceof ResetInterface) {
                 $container->reset();
             }
+
+            // Collect cycles once the container released its services, so that they are destroyed now and not one test later
+            gc_collect_cycles();
 
             if (null !== $httpCacheDir && is_dir($httpCacheDir)) {
                 (new Filesystem())->remove($httpCacheDir);

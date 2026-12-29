@@ -13,11 +13,17 @@ namespace Symfony\Component\Security\Http;
 
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\Exception\ExceptionInterface;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
+use Symfony\Component\Routing\Generator\ConfigurableRequirementsInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\Matcher\RequestMatcherInterface;
 use Symfony\Component\Routing\Matcher\UrlMatcherInterface;
+use Symfony\Component\Routing\Route;
+use Symfony\Component\Routing\RouteCollection;
+use Symfony\Component\Routing\Router;
+use Symfony\Component\Routing\RouterInterface;
 
 /**
  * Encapsulates the logic needed to create sub-requests, redirect the user, and match URLs.
@@ -48,10 +54,12 @@ class HttpUtils
      */
     public function createRedirectResponse(Request $request, string $path, int $status = 302): RedirectResponse
     {
-        if (null !== $this->secureDomainRegexp && 'https' === $this->urlMatcher->getContext()->getScheme() && preg_match('#^https?:[/\\\\]{2,}+[^/]++#i', $path, $host) && !preg_match(\sprintf($this->secureDomainRegexp, preg_quote($request->getHttpHost())), $host[0])) {
+        // The host ends at the first "/", "\", "?" or "#", as in browsers.
+        // A "\" right after the host fails the check, because other URL parsers don't end the host there.
+        if (null !== $this->secureDomainRegexp && 'https' === $this->urlMatcher->getContext()->getScheme() && preg_match('#^https?:[/\\\\]{2,}+[^/\\\\?\#]*+\\\\?#i', $path, $host) && !preg_match(\sprintf($this->secureDomainRegexp, preg_quote($request->getHttpHost())), $host[0])) {
             $path = '/';
         }
-        if (null !== $this->domainRegexp && preg_match('#^https?:[/\\\\]{2,}+[^/]++#i', $path, $host) && !preg_match(\sprintf($this->domainRegexp, preg_quote($request->getHttpHost())), $host[0])) {
+        if (null !== $this->domainRegexp && preg_match('#^https?:[/\\\\]{2,}+[^/\\\\?\#]*+\\\\?#i', $path, $host) && !preg_match(\sprintf($this->domainRegexp, preg_quote($request->getHttpHost())), $host[0])) {
             $path = '/';
         }
 
@@ -65,9 +73,12 @@ class HttpUtils
      */
     public function createRequest(Request $request, string $path): Request
     {
+        $server = $request->server->all();
+
         if ($trustedProxies = Request::getTrustedProxies()) {
             Request::setTrustedProxies([], Request::getTrustedHeaderSet());
         }
+        $request->server->remove('SYMFONY_SUB_REQUEST_TRUSTED_HEADER_SET');
 
         // Trusted proxies are disabled above, so getBaseUrl() now returns only the
         // webserver-derived portion of the base URL (e.g. an Apache "Alias /myapp …"
@@ -83,10 +94,14 @@ class HttpUtils
         }
 
         try {
-            $newRequest = Request::create($this->generateUri($request, $path), 'get', [], $request->cookies->all(), [], $request->server->all());
+            // an empty content keeps the sub-request from reading the body of the main request from php://input
+            $newRequest = Request::create($this->generateUri($request, $path), 'get', [], $request->cookies->all(), [], $server, '');
         } finally {
             if ($trustedProxies) {
                 Request::setTrustedProxies($trustedProxies, Request::getTrustedHeaderSet());
+            }
+            if (isset($server['SYMFONY_SUB_REQUEST_TRUSTED_HEADER_SET'])) {
+                $request->server->set('SYMFONY_SUB_REQUEST_TRUSTED_HEADER_SET', $server['SYMFONY_SUB_REQUEST_TRUSTED_HEADER_SET']);
             }
             if ($resetBaseUrl) {
                 $context->setBaseUrl($contextBaseUrl);
@@ -130,7 +145,7 @@ class HttpUtils
         if ('/' !== $path[0]) {
             // Shortcut if request has already been matched before
             if ($request->attributes->has('_route')) {
-                return $path === $request->attributes->get('_route');
+                return $path === $request->attributes->get('_route') || $this->targetsMatchedRoute($request, $path, $request->attributes->get('_route'), $request->attributes->get('_route_params', []));
             }
 
             try {
@@ -141,7 +156,7 @@ class HttpUtils
                     $parameters = $this->urlMatcher->match($request->getPathInfo());
                 }
 
-                return isset($parameters['_route']) && $path === $parameters['_route'];
+                return isset($parameters['_route']) && ($path === $parameters['_route'] || $this->targetsMatchedRoute($request, $path, $parameters['_route'], $parameters));
             } catch (MethodNotAllowedException|ResourceNotFoundException) {
                 return false;
             }
@@ -173,7 +188,17 @@ class HttpUtils
             throw new \LogicException('You must provide a UrlGeneratorInterface instance to be able to use routes.');
         }
 
-        $url = $this->urlGenerator->generate($path, $request->attributes->all(), UrlGeneratorInterface::ABSOLUTE_URL);
+        // only scalars and stringables can fill path variables, the query string is removed below
+        $parameters = [];
+        foreach ($request->attributes->all() as $key => $value) {
+            if ($value instanceof \Stringable) {
+                $parameters[$key] = (string) $value;
+            } elseif (!\is_array($value) && !\is_object($value)) {
+                $parameters[$key] = $value;
+            }
+        }
+
+        $url = $this->urlGenerator->generate($path, $parameters, UrlGeneratorInterface::ABSOLUTE_URL);
 
         // unnecessary query string parameters must be removed from URL
         // (ie. query parameters that are presents in $attributes)
@@ -189,5 +214,59 @@ class HttpUtils
         }
 
         return $url;
+    }
+
+    /**
+     * Tells whether the given route name designates the route that matched the current request.
+     *
+     * This makes route aliases work, since matching a request always yields the canonical route name.
+     */
+    private function targetsMatchedRoute(Request $request, string $route, mixed $matchedRoute, array $parameters): bool
+    {
+        if (!$this->urlGenerator instanceof RouterInterface || !\is_string($matchedRoute)) {
+            return false;
+        }
+
+        unset($parameters['_route'], $parameters['_controller']);
+
+        // a parameter that doesn't match the requirements of the route should fail the check instead of logging an error
+        $generator = $this->urlGenerator instanceof Router ? $this->urlGenerator->getGenerator() : $this->urlGenerator;
+        $generator = $generator instanceof ConfigurableRequirementsInterface ? $generator : null;
+        $strictRequirements = $generator?->isStrictRequirements();
+        $generator?->setStrictRequirements(true);
+
+        try {
+            $url = $this->urlGenerator->generate($route, $parameters);
+        } catch (ExceptionInterface) {
+            return false;
+        } finally {
+            $generator?->setStrictRequirements($strictRequirements);
+        }
+
+        if ($url !== $request->getBaseUrl().$request->getPathInfo()) {
+            return false;
+        }
+
+        // another route can have the same path, with other methods or conditions: generating a URL ignores them
+        $routes = $this->urlGenerator->getRouteCollection();
+        $locale = $parameters['_locale'] ?? $this->urlGenerator->getContext()->getParameter('_locale');
+
+        return null !== ($target = self::getRoute($routes, $matchedRoute, $locale)) && $target === self::getRoute($routes, $route, $locale);
+    }
+
+    /**
+     * Returns the route that the URL generator uses for the given name.
+     */
+    private static function getRoute(RouteCollection $routes, string $name, mixed $locale): ?Route
+    {
+        if (\is_string($locale) && '' !== $locale) {
+            do {
+                if (null !== ($route = $routes->get($name.'.'.$locale)) && $route->getDefault('_canonical_route') === $name) {
+                    return $route;
+                }
+            } while (false !== $locale = strstr($locale, '_', true));
+        }
+
+        return $routes->get($name);
     }
 }

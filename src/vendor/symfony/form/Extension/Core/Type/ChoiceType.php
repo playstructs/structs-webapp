@@ -67,7 +67,7 @@ class ChoiceType extends AbstractType
 
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        $unknownValues = [];
+        $unknownValuesByForm = new \WeakMap();
         $choiceList = $this->createChoiceList($options);
         $builder->setAttribute('choice_list', $choiceList);
 
@@ -86,7 +86,7 @@ class ChoiceType extends AbstractType
 
             // Check if the choices already contain the empty value
             // Only add the placeholder option if this is not the case
-            if (null !== $options['placeholder'] && 0 === \count($choiceList->getChoicesForValues(['']))) {
+            if (null !== $options['placeholder'] && !$choiceList->getChoicesForValues([''])) {
                 $placeholderView = new ChoiceView(null, '', $options['placeholder'], $options['placeholder_attr']);
 
                 // "placeholder" is a reserved name
@@ -100,7 +100,7 @@ class ChoiceType extends AbstractType
         if ($options['expanded'] || $options['multiple']) {
             // Make sure that scalar, submitted values are converted to arrays
             // which can be submitted to the checkboxes/radio buttons
-            $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (PreSubmitEvent $event) use ($choiceList, $options, &$unknownValues) {
+            $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (PreSubmitEvent $event) use ($choiceList, $options, $unknownValuesByForm) {
                 $form = $event->getForm();
                 $data = $event->getData();
 
@@ -158,8 +158,12 @@ class ChoiceType extends AbstractType
                 unset($unknownValues['']);
 
                 // Throw exception if unknown values were submitted (multiple choices will be handled in a different event listener below)
-                if (\count($unknownValues) > 0 && !$options['multiple']) {
+                if ($unknownValues && !$options['multiple']) {
                     throw new TransformationFailedException(\sprintf('The choices "%s" do not exist in the choice list.', implode('", "', array_keys($unknownValues))));
+                }
+
+                if ($unknownValues) {
+                    $unknownValuesByForm[$form] = $unknownValues;
                 }
 
                 $event->setData($knownValues);
@@ -170,11 +174,13 @@ class ChoiceType extends AbstractType
             $messageTemplate = $options['invalid_message'] ?? 'The value {{ value }} is not valid.';
             $translator = $this->translator;
 
-            $builder->addEventListener(FormEvents::POST_SUBMIT, static function (FormEvent $event) use (&$unknownValues, $messageTemplate, $translator) {
-                // Throw exception if unknown values were submitted
-                if (\count($unknownValues) > 0) {
-                    $form = $event->getForm();
+            $builder->addEventListener(FormEvents::POST_SUBMIT, static function (FormEvent $event) use ($unknownValuesByForm, $messageTemplate, $translator) {
+                $form = $event->getForm();
+                $unknownValues = $unknownValuesByForm[$form] ?? [];
+                unset($unknownValuesByForm[$form]);
 
+                // Throw exception if unknown values were submitted
+                if ($unknownValues) {
                     $clientDataAsString = \is_scalar($form->getViewData()) ? (string) $form->getViewData() : (\is_array($form->getViewData()) ? implode('", "', array_keys($unknownValues)) : \gettype($form->getViewData()));
 
                     if ($translator) {
