@@ -546,6 +546,11 @@ Animation events do not replay damage into indexed state; involved structs are
 refetched. The tutorial also supplies its volley total, and its test uses the
 real animation factory to verify the counter's intermediate health.
 
+`combat-attack-run.json` holds two Starfighter Attack Runs read from
+structstestnet-111 (`tx_search`; heights and hashes are in the file). The chain
+reports one row per projectile and puts the counters and total damage on the last
+row only, so the listener plays each volley once, from that row.
+
 ## Reactor API fixture
 
 `reactor-unprovisioned-api.json` is the restricted-role PHP response for an owner

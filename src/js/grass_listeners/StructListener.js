@@ -538,6 +538,35 @@ export class StructListener extends AbstractGrassListener {
   }
 
   /**
+   * A multi-shot weapon (e.g. the Starfighter's Attack Run) reports one row per
+   * projectile, but only the volley's last row carries its counters and total
+   * damage. Playing every row would show the attack before the defender counters
+   * that preceded it, so keep just the last row and animate the volley once.
+   *
+   * A row that leads up to the last one has no outcome of its own, and is
+   * followed by a row for the same target at the same starting health.
+   *
+   * @param {object[]} shotDetails
+   * @return {object[]} one row per volley
+   */
+  getVolleyResults(shotDetails) {
+    return shotDetails.filter((shot, index) => {
+      const nextShot = shotDetails[index + 1];
+
+      return !(
+        nextShot
+        && nextShot.targetStructId === shot.targetStructId
+        && nextShot.targetHealthBefore === shot.targetHealthBefore
+        && !shot.evaded
+        && !shot.evadedByPlanetaryDefenses
+        && !shot.targetCountered
+        && !shot.eventAttackDefenderCounterDetail.length
+        && parseInt(shot.damage || 0) === 0
+      );
+    });
+  }
+
+  /**
    * @param {string} subject
    * @param {object} messageData
    */
@@ -563,9 +592,8 @@ export class StructListener extends AbstractGrassListener {
     // the first counter animation.
     let runningAttackerHealth = parseInt('' + (messageData.detail.attackerHealthBefore || 0));
 
-    for (let i = 0; i < messageData.detail.eventAttackShotDetail.length; i++) {
+    for (const eventAttackShotDetail of this.getVolleyResults(messageData.detail.eventAttackShotDetail)) {
 
-      const eventAttackShotDetail = messageData.detail.eventAttackShotDetail[i];
       structIdsToRefresh.add(eventAttackShotDetail.targetStructId);
 
       // Final target health includes rebound from an explosive attacker killed
