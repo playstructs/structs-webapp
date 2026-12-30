@@ -19,10 +19,10 @@ export class JournalIndexViewModel extends AbstractViewModel {
     super();
     this.services = services;
     this.rows = [
-      {list: JOURNAL_LISTS.CODEX, labelKey: 'journal.codex', icon: 'journal-folder', buttonId: 'journal-index-codex'},
-      {list: JOURNAL_LISTS.HOWTO, labelKey: 'journal.howto', icon: 'journal-how-to-play', buttonId: 'journal-index-howto'},
+      {list: JOURNAL_LISTS.CODEX, labelKey: 'journal.codex', icon: 'folder', buttonId: 'journal-index-codex'},
+      {list: JOURNAL_LISTS.HOWTO, labelKey: 'journal.howto', icon: 'unknown', buttonId: 'journal-index-howto'},
     ];
-    this.performanceReviewRow = {list: null, labelKey: 'journal.performance-review', icon: 'journal-performance-review', buttonId: 'journal-index-performance-review'};
+    this.performanceReviewRow = {list: null, labelKey: 'journal.performance-review', icon: 'stats', buttonId: 'journal-index-performance-review'};
   }
 
   renderRowHTML(row, state) {
@@ -33,7 +33,7 @@ export class JournalIndexViewModel extends AbstractViewModel {
 
     return `
       <a id="${row.buttonId}" class="menu-index-btn journal-index-row" href="javascript: void(0)">
-        <i class="sui-icon sui-icon-${row.icon} journal-index-icon"></i>
+        <i class="sui-icon icon-${row.icon} sui-icon-lg sui-text-primary"></i>
         <span class="journal-index-row-body">
           <span class="journal-index-label sui-text-label">
             ${RichText.escape(t(row.labelKey))}
