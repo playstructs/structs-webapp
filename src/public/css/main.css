@@ -935,6 +935,14 @@ body.is-map-panning * {
   width: 100%;
 }
 
+/* Animated 16px icons, shown at twice their size. */
+.notification-dialogue-animation {
+  display: block;
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+
 /* Notification Dialogue Component Styling End */
 
 /* Loading Screen Start */

@@ -204,14 +204,22 @@ export class Ticker {
    *   HUD is hidden: everything that covers it except the dialogue panel
    */
   static isMapCoveredByScreen(doc) {
+    const hudContainer = doc?.getElementById?.('hud-container');
+
+    return Ticker.isMenuOrLoadingScreenOpen(doc)
+      || (!!hudContainer && hudContainer.classList.contains('hidden'));
+  }
+
+  /**
+   * @param {Document} doc
+   * @return {boolean}
+   */
+  static isMenuOrLoadingScreenOpen(doc) {
     const visible = id => {
       const element = doc?.getElementById?.(id);
       return !!element && !element.classList.contains('hidden');
     };
-    const hudContainer = doc?.getElementById?.('hud-container');
 
-    return visible('menu-page-layout')
-      || visible('loading-screen')
-      || (!!hudContainer && hudContainer.classList.contains('hidden'));
+    return visible('menu-page-layout') || visible('loading-screen');
   }
 }

@@ -5,6 +5,8 @@ import {DefenderVictoryDialogueSequence} from "../view_models/components/sequenc
 import {
   DefeatedByDefenderDialogueSequence
 } from "../view_models/components/sequences/DefeatedByDefenderDialogueSequence";
+import {ExtractionCompleteDialogueSequence} from "../view_models/components/sequences/ExtractionCompleteDialogueSequence";
+import {RefinementCompleteDialogueSequence} from "../view_models/components/sequences/RefinementCompleteDialogueSequence";
 import {NotificationDialogueSequence} from "../framework/NotificationDialogueSequence";
 
 export class NotificationDialogueSequenceFactory {
@@ -24,6 +26,10 @@ export class NotificationDialogueSequenceFactory {
         return new DefeatedByAttackerDialogueSequence(params?.alphaOreLost);
       case NOTIFICATION_DIALOGUE_SEQUENCES.DEFEATED_BY_DEFENDER:
         return new DefeatedByDefenderDialogueSequence();
+      case NOTIFICATION_DIALOGUE_SEQUENCES.EXTRACTION_COMPLETE:
+        return new ExtractionCompleteDialogueSequence(params?.alphaOreGained);
+      case NOTIFICATION_DIALOGUE_SEQUENCES.REFINEMENT_COMPLETE:
+        return new RefinementCompleteDialogueSequence(params?.alphaMatterGained);
       default:
         throw new Error(`NotificationDialogueSequenceFactory: No notification dialogue sequence with name: ${sequenceName}`);
     }
