@@ -116,7 +116,7 @@ export class JournalEntryViewModel extends AbstractViewModel {
       `
       : `
         <div class="journal-entry-title-row">
-          <i class="sui-icon sui-icon-journal-document journal-row-icon"></i>
+          <i class="sui-icon sui-icon-md icon-document sui-text-secondary journal-row-icon"></i>
           <h1 class="journal-entry-title">${title}</h1>
         </div>
       `;

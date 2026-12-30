@@ -28,14 +28,14 @@ export class JournalListViewModel extends AbstractViewModel {
 
   renderRowHTML(entry, title, state) {
     const unread = JournalState.isUnread(entry, state);
-    const icon = unread ? 'journal-document-unread' : 'journal-document';
+    const iconColor = unread ? 'sui-text-primary' : 'sui-text-secondary';
     const newHTML = unread
       ? `<span class="journal-row-new sui-text-label">${RichText.escape(t('journal.new'))}</span>`
       : '';
 
     return `
       <a class="journal-row" href="javascript: void(0)" data-journal-entry="${RichText.escape(entry.id)}">
-        <i class="sui-icon sui-icon-${icon} journal-row-icon"></i>
+        <i class="sui-icon sui-icon-md icon-document ${iconColor} journal-row-icon"></i>
         ${newHTML}
         <span class="journal-row-title sui-text-label">${RichText.escape(title)}</span>
         <span class="journal-chevron"><i class="sui-icon sui-icon-journal-chevron-right"></i></span>
