@@ -71,6 +71,7 @@
   --text-neutral-primary: #EBAA49;
   --text-player-primary: #43CDB6;
   --text-player-highlight: #86DFC6;
+  --text-success: #86DFC6;
   --text-player-inverted: #133546;
   --text-body: #C5D7D9;
   --text-hint: #A7C0C6;
@@ -293,6 +294,10 @@ a.sui-mod-disabled:visited {
 .sui-text-warning,
 .sui-mod-warning {
   color: var(--text-warning);
+}
+
+.sui-text-success {
+  color: var(--text-success);
 }
 
 .sui-text-neutral-primary {

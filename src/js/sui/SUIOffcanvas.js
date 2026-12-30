@@ -1,4 +1,5 @@
 import {SUIFeature} from "./SUIFeature.js";
+import {EVENTS} from "../constants/Events";
 
 export class SUIOffcanvas extends SUIFeature {
 
@@ -55,8 +56,12 @@ export class SUIOffcanvas extends SUIFeature {
     this.viewController.abort();
     clearTimeout(this.outsideClickTimer);
     document.removeEventListener('click', this.handleOutsideClick);
+    const wasOpen = !this.offcanvasElm.classList.contains('hidden');
     this.offcanvasElm.classList.add('hidden');
     this.clearWidth();
+    if (wasOpen) {
+      window.dispatchEvent(new CustomEvent(EVENTS.OFFCANVAS_CLOSED));
+    }
   }
 
   unhide() {

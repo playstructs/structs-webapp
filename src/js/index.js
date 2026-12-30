@@ -56,6 +56,7 @@ import {DeviceRegistrationStore} from "./managers/DeviceRegistrationStore";
 import {InfluenceAPI} from "./api/InfluenceAPI";
 import {SectorBlitzManager} from "./managers/SectorBlitzManager";
 import {SectorBlitzAlertManager} from "./managers/SectorBlitzAlertManager";
+import {ProductionCompleteDialogueManager} from "./managers/ProductionCompleteDialogueManager";
 import {SpectatorMode} from "./spectator/SpectatorMode";
 import {SpectatorGuildAPI} from "./spectator/SpectatorGuildAPI";
 import {SpectatorGrassManager} from "./spectator/SpectatorGrassManager";
@@ -372,6 +373,9 @@ async function startApplication() {
   new Ticker().mount(document.getElementById(HUD_IDS.ACTION_BAR_PLAYER));
   if (!offlineMode) {
     new TickerFeed(gameState).start();
+    const productionCompleteDialogueManager = new ProductionCompleteDialogueManager(gameState, grassManager);
+    productionCompleteDialogueManager.init();
+    global.productionCompleteDialogueManager = productionCompleteDialogueManager;
     HUDViewModel.topLeftStatusBar.objectivesButtonComponent.clickHandler = () => objectiveServices.openObjectivesPanel();
   }
 
