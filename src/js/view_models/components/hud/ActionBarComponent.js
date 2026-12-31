@@ -56,7 +56,8 @@ export class ActionBarComponent extends AbstractViewModelComponent {
     this.numberFormatter = new NumberFormatter();
 
     /* Style */
-    this.themeClass = `sui-theme-${this.playerType === PLAYER_TYPES.PLAYER ? 'player' : 'enemy'}`;
+    this.theme = this.playerType === PLAYER_TYPES.PLAYER ? 'player' : 'enemy';
+    this.themeClass = `sui-theme-${this.theme}`;
     this.align = align;
 
     /* IDs */
@@ -1755,7 +1756,7 @@ export class ActionBarComponent extends AbstractViewModelComponent {
 
     return `
       <div id="${this.id}" class="sui-panel-wrapper-fit-content action-bar-bottom-${this.align}">
-        <div class="sui-panel ${this.themeClass}">
+        <div class="sui-panel ${this.themeClass}" data-sui-theme="${this.theme}">
           <div class="sui-panel-edge-left"></div>
           
             ${actionChunkLeftHTML}

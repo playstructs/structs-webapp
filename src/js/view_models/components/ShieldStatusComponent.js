@@ -1,5 +1,6 @@
 import {AbstractViewModelComponent} from "../../framework/AbstractViewModelComponent";
 import {EVENTS} from "../../constants/Events";
+import {PLAYER_TYPES} from "../../constants/PlayerTypes";
 
 export class ShieldStatusComponent extends AbstractViewModelComponent {
 
@@ -27,6 +28,7 @@ export class ShieldStatusComponent extends AbstractViewModelComponent {
   ) {
     super(gameState);
     this.planetOwnerPlayerType = planetOwnerPlayerType;
+    this.theme = planetOwnerPlayerType === PLAYER_TYPES.PLAYER ? 'player' : 'enemy';
     this.elementId = elementId;
     this.elementIconWrapperId = `${this.elementId}-icon-wrapper`;
     this.elementValueContainerId = `${this.elementId}-value`;
@@ -99,6 +101,7 @@ export class ShieldStatusComponent extends AbstractViewModelComponent {
         class="sui-resource"
         href="javascript: void(0)" 
         data-sui-mod-placement="bottom"
+        data-sui-theme="${this.theme}"
       >
         <div id="${this.elementIconWrapperId}" class="planetary-shield-symbol-wrapper"></div>
         <span id="${this.elementValueContainerId}" class="sui-text-warning"></span>
