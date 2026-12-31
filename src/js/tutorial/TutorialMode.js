@@ -1,5 +1,6 @@
 import {onboardingTelemetry} from "../telemetry/OnboardingTelemetry";
 import {MenuPage} from "../framework/MenuPage";
+import {PfpClientRenderAttributes} from "../models/PfpClientRenderAttributes";
 
 /**
  * The tutorial is a fully simulated session: the page boots with in-memory
@@ -33,6 +34,8 @@ export class TutorialMode {
 
   static PLAYER_ENERGY_KEY = 'tutorialPlayerEnergy';
 
+  static PLAYER_PFP_KEY = 'tutorialPlayerPfp';
+
   /** The player's energy figures; the simulation shows these instead of made-up ones. */
   static PLAYER_ENERGY_FIELDS = ['load', 'structs_load', 'capacity', 'connection_capacity'];
 
@@ -55,6 +58,7 @@ export class TutorialMode {
     onboardingTelemetry.startTutorialRun(global.gameState?.keyPlayers?.player?.id, isReplay);
     onboardingTelemetry.flushNow();
     TutorialMode.rememberPlayerEnergy(global.gameState?.keyPlayers?.player?.player);
+    TutorialMode.rememberPlayerPfp(global.gameState?.keyPlayers?.player?.player);
     sessionStorage.setItem(TutorialMode.ACTIVE_KEY, '1');
     sessionStorage.removeItem(TutorialMode.EXITED_KEY);
     if (isReplay) {
@@ -126,6 +130,7 @@ export class TutorialMode {
     onboardingTelemetry.flushNow();
     sessionStorage.removeItem(TutorialMode.ACTIVE_KEY);
     sessionStorage.removeItem(TutorialMode.PLAYER_ENERGY_KEY);
+    sessionStorage.removeItem(TutorialMode.PLAYER_PFP_KEY);
     sessionStorage.removeItem(TutorialMode.REPLAY_KEY);
     sessionStorage.setItem(TutorialMode.EXITED_KEY, how);
 
@@ -161,6 +166,31 @@ export class TutorialMode {
     } catch (error) {
       return null;
     }
+  }
+
+  /**
+   * Carries the player's profile picture across the reload into the simulation.
+   *
+   * @param {Player|null|undefined} player
+   */
+  static rememberPlayerPfp(player) {
+    if (!player) {
+      sessionStorage.removeItem(TutorialMode.PLAYER_PFP_KEY);
+      return;
+    }
+    sessionStorage.setItem(
+      TutorialMode.PLAYER_PFP_KEY,
+      JSON.stringify(PfpClientRenderAttributes.fromJson(player.pfp_client_render_attributes))
+    );
+  }
+
+  /**
+   * @return {PfpClientRenderAttributes|null|undefined} the picture saved by
+   *   rememberPlayerPfp(): null for a player without one, undefined when there was no player
+   */
+  static getPlayerPfp() {
+    const saved = sessionStorage.getItem(TutorialMode.PLAYER_PFP_KEY);
+    return saved === null ? undefined : PfpClientRenderAttributes.fromJson(saved);
   }
 
   /**

@@ -140,13 +140,16 @@ export class TutorialWorld {
   }
 
   buildPlayers() {
+    const playerPfp = TutorialMode.getPlayerPfp();
+
     this.player = Object.assign(new TutorialPlayer(), {
       id: TUTORIAL_IDS.PLAYER,
       primary_address: 'structs1tutorial',
       planet_id: TUTORIAL_IDS.PLANET,
       fleet_id: TUTORIAL_IDS.PLAYER_FLEET,
       username: 'Trainee',
-      pfp_client_render_attributes: new PfpViewerComponent(null, true).pfp,
+      // Random only when there is no real player; one without a picture keeps the placeholder.
+      pfp_client_render_attributes: playerPfp === undefined ? new PfpViewerComponent(null, true).pfp : playerPfp,
       alpha: 54,
       ore: 3,
       // Shown when there is no real player to take the figures from, e.g. a
