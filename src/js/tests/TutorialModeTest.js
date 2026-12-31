@@ -1,5 +1,6 @@
 import {DTest, DTestSuite} from "../framework/DTestFramework";
 import {TutorialMode} from "../tutorial/TutorialMode";
+import {TutorialWorld} from "../tutorial/TutorialWorld";
 import {onboardingTelemetry} from "../telemetry/OnboardingTelemetry";
 
 /**
@@ -163,6 +164,40 @@ export class TutorialModeTest extends DTestSuite {
 
     this.assertEquals(JSON.parse(sessionStorage.getItem('onboardingQueue'))[0].player_id, undefined);
 
+    onboardingTelemetry.endSession();
+  });
+
+  simulationShowsThePlayersPfpTest = new DTest('simulationShowsThePlayersPfpTest', function() {
+    TutorialModeTest.givenFreshBrowser();
+    const pfp = {head: 3, neck: 2, body: 5, arms: 7, background: 1};
+    global.gameState = {keyPlayers: {player: {id: '1-101', player: {pfp_client_render_attributes: pfp}}}};
+
+    TutorialMode.launch();
+    // The reload leaves the simulation without the real player.
+    delete global.gameState;
+
+    const simulated = new TutorialWorld().player;
+    this.assertEquals(JSON.stringify(simulated.pfp_client_render_attributes), JSON.stringify(pfp));
+    this.assertEquals(simulated.username, 'Trainee');
+
+    TutorialMode.restart();
+    this.assertEquals(JSON.stringify(new TutorialWorld().player.pfp_client_render_attributes), JSON.stringify(pfp));
+
+    TutorialMode.exit(TutorialMode.EXIT_COMPLETED);
+    this.assertEquals(TutorialMode.getPlayerPfp(), undefined);
+    onboardingTelemetry.endSession();
+  });
+
+  simulationPfpWithoutAPictureOrPlayerTest = new DTest('simulationPfpWithoutAPictureOrPlayerTest', function() {
+    TutorialModeTest.givenFreshBrowser();
+    global.gameState = {keyPlayers: {player: {id: '1-101', player: {pfp_client_render_attributes: null}}}};
+    TutorialMode.launch();
+    this.assertEquals(new TutorialWorld().player.pfp_client_render_attributes, null);
+
+    // No real player, e.g. opened directly by URL: a random picture.
+    delete global.gameState;
+    TutorialMode.launch();
+    this.assertEquals(new TutorialWorld().player.pfp_client_render_attributes.head > 0, true);
     onboardingTelemetry.endSession();
   });
 }
