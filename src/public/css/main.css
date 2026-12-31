@@ -935,6 +935,11 @@ body.is-map-panning * {
   width: 100%;
 }
 
+/* A long player name would otherwise push the OK button off a phone screen. */
+#notification-dialogue-screen-content {
+  overflow-wrap: anywhere;
+}
+
 /* Animated 16px icons, shown at twice their size. */
 .notification-dialogue-animation {
   display: block;

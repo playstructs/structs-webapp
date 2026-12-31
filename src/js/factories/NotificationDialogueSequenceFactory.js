@@ -21,9 +21,9 @@ export class NotificationDialogueSequenceFactory {
       case NOTIFICATION_DIALOGUE_SEQUENCES.ATTACKER_VICTORY:
         return new AttackerVictoryDialogueSequence(params?.alphaOreRecovered);
       case NOTIFICATION_DIALOGUE_SEQUENCES.DEFENDER_VICTORY:
-        return new DefenderVictoryDialogueSequence();
+        return new DefenderVictoryDialogueSequence(params?.attacker);
       case NOTIFICATION_DIALOGUE_SEQUENCES.DEFEATED_BY_ATTACKER:
-        return new DefeatedByAttackerDialogueSequence(params?.alphaOreLost);
+        return new DefeatedByAttackerDialogueSequence(params?.alphaOreLost, params?.attacker);
       case NOTIFICATION_DIALOGUE_SEQUENCES.DEFEATED_BY_DEFENDER:
         return new DefeatedByDefenderDialogueSequence();
       case NOTIFICATION_DIALOGUE_SEQUENCES.EXTRACTION_COMPLETE:
