@@ -116,14 +116,19 @@ export class PlanetRaidStatusListener extends AbstractGrassListener {
       ? messageData.detail.seized_ore
       : 0;
 
+    const attacker = this.gameState.keyPlayers[PLAYER_TYPES.PLANET_RAIDER];
+
     let dialogue = null;
     if (this.raidStatusUtil.isRaidSuccessful(messageData.detail.status)) {
       dialogue = this.notificationDialogueSequenceFactory.make(
         NOTIFICATION_DIALOGUE_SEQUENCES.DEFEATED_BY_ATTACKER,
-        {alphaOreLost: seizedOre}
+        {alphaOreLost: seizedOre, attacker}
       );
     } else if (this.raidStatusUtil.isAttackerDefeated(messageData.detail.status)) {
-      dialogue = this.notificationDialogueSequenceFactory.make(NOTIFICATION_DIALOGUE_SEQUENCES.DEFENDER_VICTORY);
+      dialogue = this.notificationDialogueSequenceFactory.make(
+        NOTIFICATION_DIALOGUE_SEQUENCES.DEFENDER_VICTORY,
+        {attacker}
+      );
     }
 
     if (dialogue) {
