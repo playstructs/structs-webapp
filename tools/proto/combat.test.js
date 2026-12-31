@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import captured from './combat-v022.json';
+import attackRuns from './combat-attack-run.json';
 
 globalThis.window = new EventTarget();
 globalThis.CustomEvent = class extends Event { constructor(name) { super(name); } };
@@ -14,7 +15,49 @@ function freeze(value) {
   return value;
 }
 
+// The real listener and animation factory, as [struct id, first animation name] in play order.
+function playOrder(detail) {
+  const events = [];
+  const gameState = {keyPlayers: {player: {planetMapType: 'home'}}, home: {mapId: 'home-map'},
+    actionBarLock: {getCurrentAction: () => null}, animationEventQueue: {enqueue: event => events.push(event)}};
+  const listener = new StructListener(gameState, {}, {refreshStruct: async () => null});
+  listener.handleStructAttack('fixture', {category: 'struct_attack', subject: 'fixture', detail: freeze(detail)});
+  return events.map(event => [event.structId, event.animationNames[0]]);
+}
+
+function testAttackRuns() {
+  const {ATTACK, IMPACT} = ANIMATION.NAMES;
+  assert.equal(attackRuns.fixtures.length, 2);
+  for (const {name, detail} of attackRuns.fixtures) {
+    assert.equal(detail.eventAttackShotDetail.length, 3);
+    const attacker = detail.attackerStructId;
+    const volley = detail.eventAttackShotDetail.at(-1);
+    const defender = volley.eventAttackDefenderCounterDetail[0].counterByStructId;
+    const order = playOrder(detail);
+    const damaged = volley.blocked ? volley.blockedByStructId : volley.targetStructId;
+    assert.deepEqual([order[0], order[1][0], ...order.slice(2, 5)], [
+      [defender, ATTACK.PRIMARY_WEAPON],
+      attacker,
+      [attacker, ATTACK.SECONDARY_WEAPON],
+      [damaged, IMPACT.HORIZONTAL.GATLING],
+      [volley.targetStructId, ATTACK.SECONDARY_WEAPON],
+    ], `${name}: defender counters, then one attack, then its damage and the target counter`);
+    assert.equal(order.length, 6, `${name}: nothing repeats per projectile`);
+  }
+
+  // Separate volleys each keep their own attack, even against the same target.
+  for (const [name, attacks] of [['multiple_projectiles_overkill', 1], ['multiple_targets_and_projectiles', 2],
+    ['distinct_targets_preserve_their_own_health', 2], ['repeated_target_starts_from_previous_volley', 2],
+    ['multi_projectile_blocker_leaves_target_untouched', 1]]) {
+    const fixture = captured.fixtures.find(fixture => fixture.name.endsWith(`/${name}`));
+    const detail = JSON.parse(fixture.event.attributes.find(row => row.key === 'eventAttackDetail').value);
+    const listener = new StructListener({}, {}, {});
+    assert.equal(listener.getVolleyResults(detail.eventAttackShotDetail).length, attacks, name);
+  }
+}
+
 async function main() {
+  testAttackRuns();
   assert.equal(captured.release, '0cc3a0b9ec0974dcfd668ab862f9ab562ec0575d');
   assert.equal(captured.fixtures.length, 14);
   for (const fixture of captured.fixtures) {
@@ -64,6 +107,6 @@ async function main() {
     assert.equal(gameState.canonical, canonical, 'Animation replay cannot replace indexed state');
     assert.ok(refreshes.has(detail.attackerStructId));
   }
-  console.log('Combat: 14 captured release scenarios preserve counters, evasion, observed health, rebound ordering and one destruction per struct.');
+  console.log('Combat: 14 captured release scenarios preserve counters, evasion, observed health, rebound ordering and one destruction per struct; 2 live Attack Runs play counters before a single attack.');
 }
 main().then(()=>{process.exitCode=0;},error=>{console.error(error);process.exitCode=1;});
