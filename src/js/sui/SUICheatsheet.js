@@ -75,8 +75,11 @@ export class SUICheatsheet extends SUIFeature {
         cheatsheetElm.classList.remove(themeClass);
       });
 
-      if (cheatsheetTriggerElm.dataset.suiTheme) {
-        cheatsheetElm.classList.add(`sui-theme-${cheatsheetTriggerElm.dataset.suiTheme}`);
+      // The theme can be set on the trigger itself or on any container around it.
+      const theme = cheatsheetTriggerElm.closest('[data-sui-theme]')?.dataset.suiTheme;
+
+      if (theme) {
+        cheatsheetElm.classList.add(`sui-theme-${theme}`);
       } else {
         cheatsheetElm.classList.add(this.suiThemes[0]);
       }
