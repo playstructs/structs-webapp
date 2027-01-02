@@ -16,6 +16,13 @@ import {TX_STATUS} from "../models/SigningTransaction";
 import {workMessageIdentity, workSubmissionMatches, workSubmissionNonce, workSubmissionCommit, workAttemptHeight} from "../util/WorkSubmission";
 
 
+/** The indexer has not reached a block the next work snapshot must include. */
+class WorkSnapshotBehindError extends Error {
+    constructor() {
+        super('Work snapshot is older than the current state');
+    }
+}
+
 /*
  * The Task Manager
  */
@@ -990,7 +997,7 @@ export class TaskManager {
             height < this.workHeightFloor
             || (this.workSnapshot?.ownerId === ownerId && height < BigInt(this.workSnapshot.height))
         ) {
-            throw new Error('Work snapshot is older than the current state');
+            throw new WorkSnapshotBehindError();
         }
         const rows = JSON.stringify(work
             .map(({snapshot_meta, ...item}) => item)
@@ -1069,7 +1076,12 @@ export class TaskManager {
             this.outstanding_work_lookup = this.fetchAndSpawnOutstandingWork()
                 .then(() => true)
                 .catch((error) => {
-                    console.warn('[TaskManager] could not pick up outstanding work:', error);
+                    if (error instanceof WorkSnapshotBehindError) {
+                        // Expected until the indexer reaches the required block. lookUpWork() asks again.
+                        console.debug('[TaskManager] waiting for the indexer:', error.message);
+                    } else {
+                        console.warn('[TaskManager] could not pick up outstanding work:', error);
+                    }
                     return false;
                 })
                 .finally(() => {
