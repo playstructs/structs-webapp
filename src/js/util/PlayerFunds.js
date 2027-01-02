@@ -1,14 +1,18 @@
 import {availableAlpha} from "./AvailableAlpha";
 import {CHAIN} from "../constants/ChainConstants";
-import {maxQueryHeight, validateSigningSnapshot} from "./ChainProtocol";
+import {maxQueryHeight, validateReadSnapshot} from "./ChainProtocol";
 import {transferAddress} from "./TransferIntent";
 import {isObjectId} from "./ExactInteger";
 
-/** A display snapshot is exact, but never substitutes for native spend preflight. */
+/**
+ * A display snapshot is exact, but never substitutes for native spend preflight.
+ * It stays readable while the indexer catches up; each spend separately requires
+ * a snapshot that is ready for signing.
+ */
 export function playerFunds(player, observedHeight = null) {
   const meta = player?.snapshot_meta;
   const observed = maxQueryHeight(meta?.observed_tip, observedHeight || meta?.observed_tip);
-  validateSigningSnapshot(meta,{chainId:CHAIN.ID,height:observed},['inventory']);
+  validateReadSnapshot(meta,{chainId:CHAIN.ID,height:observed},['inventory']);
   if (!isObjectId(player?.id,1)) throw new Error('Invalid funds owner');
   if (player.funds_meta?.ready !== true || player.funds_meta.height !== meta.height
       || typeof player.funds_meta.provisioned !== 'boolean') throw new Error('Vault funds unavailable');
